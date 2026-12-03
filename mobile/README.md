@@ -114,6 +114,8 @@ Commit it with the backend change. CI fails if they don't match.
 | `Animated` (`useNativeDriver`) | Fades, count-ups and the confetti, run on the native side | A DOTween tween / an `Animator` |
 | `AccessibilityInfo.isReduceMotionEnabled` | The phone's Reduce motion setting: show everything at once | Checking an accessibility option before playing a cutscene |
 | `useIsFocused` | Is this screen the one in front? | `gameObject.activeInHierarchy` |
+| `react-native-reanimated` (`useFrameCallback`, `useAnimatedProps`) | The buddy's layers move on the UI thread from one clock, with no redraws | An `Animator` playing bone curves, `Update()` off the main thread |
+| `src/features/buddy/art/*.json` | The buddy drawn as data by `art/character/export_app.py` | A prefab exported from Blender, never edited by hand |
 
 ```
 src/
