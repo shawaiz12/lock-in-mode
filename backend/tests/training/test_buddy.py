@@ -1,0 +1,98 @@
+"""The buddy's build stage (ADR 0038): kept weeks, the quiet long-break drop, the win-back."""
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+
+from lock_in_mode_api.models.enums import Goal
+from lock_in_mode_api.training import buddy as rules
+from lock_in_mode_api.training.week import monday
+
+START = datetime(2026, 1, 5, 18, 0, tzinfo=UTC)  # a Monday evening
+
+
+def kept_weeks_of(n: int, start: datetime = START, per_week: int = 2) -> list[datetime]:
+    """`n` kept weeks in a row: `per_week` workouts each, a day apart."""
+    return [start + timedelta(weeks=w, days=d) for w in range(n) for d in range(per_week)]
+
+
+def build(times: list[datetime], now: datetime, goal: Goal = Goal.BUILD_MUSCLE) -> rules.Build:
+    return rules.build(times, [monday(t.date()) for t in times], goal, now)
+
+
+def after(times: list[datetime], days: int = 1) -> datetime:
+    return max(times) + timedelta(days=days)
+
+
+@pytest.mark.parametrize(
+    ("kept", "stage", "next_at"),
+    [(0, 1, 4), (3, 1, 4), (4, 2, 12), (11, 2, 12), (12, 3, None), (40, 3, None)],
+)
+def test_the_stage_follows_kept_weeks(kept: int, stage: int, next_at: int | None) -> None:
+    times = kept_weeks_of(kept)
+    b = build(times, after(times) if times else START)
+    assert (b.stage, b.kept_weeks, b.next_stage_at) == (stage, kept, next_at)
+
+
+def test_a_week_with_one_workout_does_not_count() -> None:
+    times = kept_weeks_of(5, per_week=1)
+    assert build(times, after(times)).kept_weeks == 0
+
+
+def test_gaps_pause_the_count_and_never_reset_it() -> None:
+    first = kept_weeks_of(2)
+    # two weeks off (short of a long break), then two more kept weeks
+    later = kept_weeks_of(2, start=max(first) + timedelta(days=20))
+    b = build(first + later, after(later))
+    assert (b.kept_weeks, b.stage) == (4, 2)
+
+
+def test_the_week_in_progress_counts_once_its_kept() -> None:
+    times = kept_weeks_of(4)
+    in_progress = times[:-1]  # this week has 1 workout so far
+    assert build(in_progress, after(in_progress, 0)).stage == 1
+    assert build(times, after(times, 0)).stage == 2
+
+
+def test_the_fat_loss_goal_starts_on_the_chubby_path() -> None:
+    assert build([], START, Goal.LOSE_FAT).path == "chubby"
+    for goal in Goal:
+        if goal is not Goal.LOSE_FAT:
+            assert build([], START, goal).path == "lean"
+
+
+def test_a_long_break_drops_one_stage_quietly() -> None:
+    times = kept_weeks_of(12)
+    assert build(times, after(times, 28)).stage == 3  # 28 days: still the easy-week band
+    away = build(times, after(times, 29))
+    assert (away.stage, away.resting_drop, away.win_back_left) == (2, True, 3)
+    assert away.kept_weeks == 12  # the count itself is never touched
+
+
+def test_never_below_stage_one() -> None:
+    times = kept_weeks_of(2)
+    away = build(times, after(times, 60))
+    assert (away.stage, away.resting_drop, away.win_back_left) == (1, False, 0)
+
+
+def test_three_workouts_win_the_stage_back() -> None:
+    before = kept_weeks_of(4)
+    back = [max(before) + timedelta(days=40 + d) for d in range(3)]
+    for n, left in ((1, 2), (2, 1), (3, 0)):
+        b = build(before + back[:n], after(back[:n]))
+        assert b.win_back_left == left
+        assert b.stage == (1 if left else 2)
+
+
+def test_only_the_latest_break_counts() -> None:
+    before = kept_weeks_of(12)
+    once = [max(before) + timedelta(days=40 + d) for d in range(3)]  # won back
+    again = [max(once) + timedelta(days=50)]  # a second break, one workout back
+    b = build(before + once + again, after(again))
+    assert (b.stage, b.win_back_left) == (2, 2)  # one stage down at most, never two
+
+
+def test_kept_weeks_counts_by_calendar_week() -> None:
+    sunday, next_monday = date(2026, 1, 11), date(2026, 1, 12)
+    assert rules.kept_weeks([monday(sunday), monday(next_monday)]) == 0
+    assert rules.kept_weeks([monday(sunday), monday(sunday)]) == 1
