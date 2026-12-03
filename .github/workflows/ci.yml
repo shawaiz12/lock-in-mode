@@ -81,6 +81,7 @@ jobs:
         env:
           JWT_SECRET: ci-only-pooler-check-secret-not-used-anywhere-else
         run: |
+          sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q pgbouncer > /dev/null
           mkdir -p "$RUNNER_TEMP/pgb"
           printf '"lockin" "ci-only-password"\n' > "$RUNNER_TEMP/pgb/users.txt"
