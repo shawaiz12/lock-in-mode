@@ -311,6 +311,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/buddy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Buddy
+         * @description Who they train with and the build stage (kept weeks, never the body). 404
+         *     `profile_not_found` before onboarding. `buddy` null: show the pick on the world card.
+         */
+        get: operations["read_buddy_api_v1_me_buddy_get"];
+        /**
+         * Pick Buddy
+         * @description Pick or switch Mr. / Ms. Locked-In. Switching keeps the stage: the progress is theirs.
+         */
+        put: operations["pick_buddy_api_v1_me_buddy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/link/google": {
         parameters: {
             query?: never;
@@ -895,6 +920,55 @@ export interface components {
          * @enum {string}
          */
         BodyLimit: "knees" | "back" | "shoulders";
+        /**
+         * Buddy
+         * @description Who the user trains with (ADR 0038): picked on Home's world card, never assigned.
+         * @enum {string}
+         */
+        Buddy: "him" | "her";
+        /**
+         * BuddyRead
+         * @description What Home's world card draws. The build follows kept weeks, never the user's body.
+         */
+        BuddyRead: {
+            /**
+             * Enabled
+             * @description False: the character is switched off (BUDDY_ENABLED); show the plain card.
+             */
+            enabled: boolean;
+            /** @description "him" (Mr. Locked-In) or "her" (Ms. Locked-In). null: not picked yet. */
+            buddy: components["schemas"]["Buddy"] | null;
+            /**
+             * Stage
+             * @description 1 Slim or Chubby, 2 Athletic, 3 Buff.
+             */
+            stage: number;
+            /**
+             * Path
+             * @description The stage-1 body: "chubby" for the fat-loss goal, else "lean".
+             * @enum {string}
+             */
+            path: "lean" | "chubby";
+            /**
+             * Kept Weeks
+             * @description Kept weeks in total (2+ workouts); gaps never reset it.
+             */
+            kept_weeks: number;
+            /**
+             * Next Stage At
+             * @description Kept weeks that earn the next stage (4, then 12). null at the last stage.
+             */
+            next_stage_at: number | null;
+            /**
+             * Win Back Left
+             * @description After a long break: workouts left to win the dropped stage back (0: none). Never shown as a loss; the app stays quiet about it.
+             */
+            win_back_left: number;
+        };
+        /** BuddyWrite */
+        BuddyWrite: {
+            buddy: components["schemas"]["Buddy"];
+        };
         /**
          * Caution
          * @description Why an exercise may not suit this user (ADR 0013). Shown as a warning, not hidden.
@@ -3057,6 +3131,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_buddy_api_v1_me_buddy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuddyRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pick_buddy_api_v1_me_buddy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuddyWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuddyRead"];
                 };
             };
             /** @description Request body or parameters are invalid */
