@@ -11,7 +11,7 @@ import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { auth } from '@/api/client';
-import type { Me, Muscles, Plan, Profile, Week } from '@/api/endpoints';
+import type { Buddy, Me, Muscles, Plan, Profile, Week } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
 import { ApiError } from '@/api/problem';
 import { FEEL_KEY, forgetFeel, getFeel } from '@/state/feel';
@@ -38,6 +38,8 @@ jest.mock('@/api/endpoints', () => ({
   getMe: jest.fn(),
   updateMe: jest.fn(),
   getWeek: jest.fn(),
+  getBuddy: jest.fn(),
+  pickBuddy: jest.fn(),
   getXp: jest.fn(),
   getMuscles: jest.fn(),
   getBestsTotal: jest.fn(),
@@ -153,6 +155,16 @@ const MUSCLES = {
   ],
 } as Muscles;
 
+const BUDDY: Buddy = {
+  enabled: true,
+  buddy: 'him',
+  stage: 2,
+  path: 'lean',
+  kept_weeks: 5,
+  next_stage_at: 12,
+  win_back_left: 0,
+};
+
 function me(overrides: Partial<Me> = {}): Me {
   return {
     id: 'u1',
@@ -182,6 +194,8 @@ beforeEach(() => {
   api.getMe.mockResolvedValue(me());
   api.updateMe.mockImplementation(async (changes) => ({ ...me(), ...changes }) as Me);
   api.getWeek.mockResolvedValue(WEEK);
+  api.getBuddy.mockResolvedValue(BUDDY);
+  api.pickBuddy.mockImplementation(async (who) => ({ ...BUDDY, buddy: who }));
   api.getXp.mockResolvedValue({ total: 380, level: 4, xp_into: 80, xp_needed: 400 });
   api.getMuscles.mockResolvedValue(MUSCLES);
   api.getBestsTotal.mockResolvedValue(9);
@@ -236,6 +250,63 @@ it('Home: the world speaks the next step, the streak runs along it, the bests ti
   expect(screen.getByText('Pull · about 45 min')).toBeOnTheScreen();
 });
 
+it('Home: the buddy shows the week, by his stage and the week’s mood (ADR 0038)', async () => {
+  await renderRouter('./src/app');
+  expect(await findLabel('Mr. Locked-In, ready to train')).toBeOnTheScreen();
+  expect(screen.getByText('1 more this week?')).toBeOnTheScreen();
+});
+
+it('Home: a kept week gets the mug; a missed one, a calm rest (never sad, never named in guilt)', async () => {
+  api.getWeek.mockResolvedValue({ ...WEEK, done: 2, kept: true });
+  await renderRouter('./src/app');
+  expect(await findLabel('Mr. Locked-In, enjoying a hot drink')).toBeOnTheScreen();
+  expect(screen.getByText('This week counts!')).toBeOnTheScreen();
+});
+
+it('Home: after a missed week, the buddy rests until the next workout', async () => {
+  api.getWeek.mockResolvedValue({ ...WEEK, done: 0, kept: false, streak: 0, last_week: 'missed' });
+  api.getBuddy.mockResolvedValue({ ...BUDDY, buddy: 'her' });
+  await renderRouter('./src/app');
+  expect(await findLabel('Ms. Locked-In, resting')).toBeOnTheScreen();
+  expect(screen.getByText('Locked-In’s resting. Ready when you are.')).toBeOnTheScreen();
+  expect(screen.queryByText(/miss|sad|waiting/i)).toBeNull();
+});
+
+it('Home: on a first visit, the world card asks who trains with you; one tap picks', async () => {
+  api.getBuddy.mockResolvedValue({ ...BUDDY, buddy: null });
+  await renderRouter('./src/app');
+
+  expect(await find('Who’s training with you?')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Train with Mr. Locked-In')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Train with Ms. Locked-In'));
+
+  expect(api.pickBuddy.mock.calls[0]?.[0]).toBe('her');
+  expect(await findLabel('Ms. Locked-In, ready to train')).toBeOnTheScreen();
+  expect(screen.queryByText('Who’s training with you?')).toBeNull();
+  expect(screen.getByText('4-week streak. 1 more workout keeps it going.')).toBeOnTheScreen();
+});
+
+it('Home: offline, the pick waits for a connection', async () => {
+  api.getBuddy.mockResolvedValue({ ...BUDDY, buddy: null });
+  await renderRouter('./src/app');
+  expect(await find('Who’s training with you?')).toBeOnTheScreen();
+  await act(async () => {
+    setConnected(false);
+    onlineManager.setOnline(false);
+  });
+  expect(screen.getByLabelText('Train with Mr. Locked-In')).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Train with Mr. Locked-In'));
+  expect(api.pickBuddy).not.toHaveBeenCalled();
+});
+
+it('Home: with the buddy switched off on the server, the plain world card stays', async () => {
+  api.getBuddy.mockResolvedValue({ ...BUDDY, enabled: false, buddy: null });
+  await renderRouter('./src/app');
+  expect(await find('1 more this week?')).toBeOnTheScreen();
+  expect(screen.queryByText('Who’s training with you?')).toBeNull();
+  expect(screen.queryByLabelText(/Locked-In/)).toBeNull();
+});
+
 it('Home: the muscle map says what was trained and what’s next, and shows every head', async () => {
   await renderRouter('./src/app');
 
@@ -268,6 +339,22 @@ it('Home: before the first workout of the week, nothing is trained yet', async (
 });
 
 // --- Settings ------------------------------------------------------------------------------
+
+it('Settings: switch buddy; the stage stays, it comes from kept weeks', async () => {
+  await openSettings();
+  await fireEvent.press(screen.getByText('Training with'));
+  expect(await find('Your progress stays the same: it comes from the weeks you keep.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Ms. Locked-In'));
+  expect(api.pickBuddy.mock.calls[0]?.[0]).toBe('her');
+  await fireEvent.press(screen.getByText('Done'));
+  expect(await find('Ms. Locked-In')).toBeOnTheScreen();
+});
+
+it('Settings: no buddy row while the buddy is switched off', async () => {
+  api.getBuddy.mockResolvedValue({ ...BUDDY, enabled: false });
+  await openSettings();
+  expect(screen.queryByText('Training with')).toBeNull();
+});
 
 it('Settings: the beep and vibration switches are this phone’s, and stay switched', async () => {
   await openSettings();
