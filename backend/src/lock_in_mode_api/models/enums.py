@@ -165,6 +165,14 @@ class EventName(StrEnum):
     REMINDER_OFF = "reminder_off"  # ADR 0034
     LEVEL_UP = "level_up"  # ADR 0035
     PACT_SIGNED = "pact_signed"  # ADR 0036
+    BUDDY_PICKED = "buddy_picked"  # ADR 0038
+
+
+class Buddy(StrEnum):
+    """Who the user trains with (ADR 0038): picked on Home's world card, never assigned."""
+
+    HIM = "him"  # Mr. Locked-In
+    HER = "her"  # Ms. Locked-In
 
 
 class TrainsAt(StrEnum):

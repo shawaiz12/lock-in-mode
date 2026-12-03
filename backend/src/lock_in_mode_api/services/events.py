@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import Event, Profile, User, WorkoutSession
-from lock_in_mode_api.models.enums import EventName, Feedback, FitnessLevel, SessionKind
+from lock_in_mode_api.models.enums import Buddy, EventName, Feedback, FitnessLevel, SessionKind
 
 type SignUpMethod = Literal["guest", "google", "apple"]
 type PlanReason = Literal["first", "next_block", "answers_changed"]
@@ -189,3 +189,12 @@ async def level_up(session: AsyncSession, user_id: uuid.UUID, level: int) -> Non
 async def pact_signed(session: AsyncSession, user_id: uuid.UUID) -> None:
     """The Lock In pact was signed (ADR 0036), the last onboarding step."""
     await _record(session, user_id, EventName.PACT_SIGNED, {})
+
+
+async def buddy_picked(
+    session: AsyncSession, user_id: uuid.UUID, buddy: Buddy, *, changed: bool
+) -> None:
+    """Mr. or Ms. Locked-In was picked on Home (ADR 0038); `changed`: a switch, not a first pick."""
+    await _record(
+        session, user_id, EventName.BUDDY_PICKED, {"buddy": buddy.value, "changed": changed}
+    )

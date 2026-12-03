@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     # "Download my data" (ADR 0027): exports per account per hour.
     export_rate_limit_per_hour: int = 3
 
+    # The buddy on Home (ADR 0038): False switches the character off for everyone without an
+    # app update (GET /me/buddy says so and Home shows the plain world card).
+    buddy_enabled: bool = True
+
     # The waitlist page (ADR 0037). Everything the page promises comes from here, so a
     # change of plan is one setting, not a hunt through the HTML.
     # The founding-member offer: this % off the first year of Pro for everyone who joins

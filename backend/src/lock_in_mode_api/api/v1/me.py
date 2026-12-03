@@ -14,6 +14,7 @@ from lock_in_mode_api.api.errors import (
 from lock_in_mode_api.api.rate_limit import export_rate_limit
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason
+from lock_in_mode_api.schemas.buddy import BuddyRead, BuddyWrite
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
@@ -21,6 +22,7 @@ from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.schemas.xp import XpLevel
 from lock_in_mode_api.services import account as account_service
 from lock_in_mode_api.services import auth as auth_service
+from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
 from lock_in_mode_api.services import muscles as muscle_service
 from lock_in_mode_api.services import profile as profile_service
@@ -199,6 +201,28 @@ async def sign_pact(user: CurrentUser, session: DbSession) -> ProfileRead:
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Save the profile before the pact") from exc
     return await profile_service.profile_read(session, profile)
+
+
+# --- the buddy on Home (ADR 0038) ------------------------------------------------------
+
+
+@router.get("/buddy")
+async def read_buddy(user: CurrentUser, session: DbSession) -> BuddyRead:
+    """Who they train with and the build stage (kept weeks, never the body). 404
+    `profile_not_found` before onboarding. `buddy` null: show the pick on the world card."""
+    try:
+        return await buddy_service.read_buddy(session, user.id)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/buddy")
+async def pick_buddy(user: CurrentUser, body: BuddyWrite, session: DbSession) -> BuddyRead:
+    """Pick or switch Mr. / Ms. Locked-In. Switching keeps the stage: the progress is theirs."""
+    try:
+        return await buddy_service.pick(session, user.id, body.buddy)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
 
 
 # --- linking a guest to Google / Apple (ADR 0006) ------------------------------------
