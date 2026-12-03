@@ -1,7 +1,7 @@
 /**
  * Settings (ADR 0036), from the gear on Home:
  *
- *   You             the account and the optional name
+ *   You             the account, the optional name, who they train with (ADR 0038)
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
  *   Your data       "Share usage data", "Download my data", "Delete account"
@@ -17,6 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
+import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
@@ -38,6 +39,7 @@ import {
   Title,
 } from '@/ui/kit';
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
+import { BuddySheet, useBuddy } from '@/ui/buddy';
 import { ReminderRows } from '@/ui/week';
 
 export default function Settings() {
@@ -48,6 +50,9 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const buddy = useBuddy();
+  const shownBuddy = buddy.data?.enabled ? buddy.data : null;
   const download = useDownloadMyData();
   const share = useMutation({
     mutationFn: (on: boolean) => updateMe({ share_usage_data: on }),
@@ -78,7 +83,15 @@ export default function Settings() {
 
       <Label>You</Label>
       <RowGroup>
-        <Row title="Your name" value={name ?? 'Not set'} onPress={() => setNaming(true)} last />
+        <Row title="Your name" value={name ?? 'Not set'} onPress={() => setNaming(true)} last={!shownBuddy} />
+        {shownBuddy ? (
+          <Row
+            title="Training with"
+            value={shownBuddy.buddy ? buddyName(shownBuddy.buddy) : 'Not picked yet'}
+            onPress={() => setChoosing(true)}
+            last
+          />
+        ) : null}
       </RowGroup>
 
       <Label>Training</Label>
@@ -123,6 +136,7 @@ export default function Settings() {
       {download.data === false ? <Body>This phone can’t share files. Try again on another phone.</Body> : null}
 
       {naming ? <NameSheet current={name} onClose={() => setNaming(false)} /> : null}
+      {choosing && shownBuddy ? <BuddySheet buddy={shownBuddy} onClose={() => setChoosing(false)} /> : null}
       {deleting ? (
         <DeleteSheet
           onClose={() => setDeleting(false)}

@@ -2,7 +2,7 @@
  * Home's game pieces and the reminder (ADR 0034, 0035, 0036):
  *
  *   Hud             the Lock In level with its gold XP bar, the streak chip, Settings
- *   WorldCard       where the character lives; it says what's next, never what's lost
+ *   WorldCard       where the buddy lives (ADR 0038); it says what's next, never what's lost
  *   WeekTile        "This week" ring: "1 of 3 workouts"
  *   BestsTile       every new best so far
  *   ReminderOffer   on workout 1's finish screen: a reminder with a time already picked
@@ -14,12 +14,13 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { getBestsTotal, getOrCreatePlan, getWeek, getXp, type Reminder, type Week } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
+import { artKey, figureLabel, moodFor, moodLine } from '@/features/buddy/words';
 import {
   bubbleLine,
   type ClockTime,
@@ -38,6 +39,7 @@ import { bestsWord, levelLine, levelParts, levelShare } from '@/features/xp/word
 import { NotificationsOffError, useMe, useSaveReminder } from '@/state/reminders';
 import { keys } from '@/state/startup';
 import { useSoundCheck } from '@/ui/alerts';
+import { BuddyFigure, BuddyPick, useBuddy } from '@/ui/buddy';
 import {
   Body,
   Card,
@@ -137,9 +139,35 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
   const styles = useStyles();
   const palette = usePalette();
   const week = useQuery({ queryKey: keys.week, queryFn: getWeek });
+  const buddy = useBuddy();
   const shown: Week | undefined = week.data ? { ...week.data, done: week.data.done + waiting } : undefined;
   const w = palette.world;
   const extra = shown ? (freezeLine(shown) ?? lastWeekLine(shown)) : null;
+  // The buddy (ADR 0038). Switched off on the server, or not loaded and nothing saved:
+  // the stand-in figure, as before.
+  const b = buddy.data?.enabled ? buddy.data : null;
+  const picking = !!b && !b.buddy;
+  const mood = shown ? moodFor(shown) : 'ready';
+  let figure: ReactNode = null;
+  if (b?.buddy) {
+    figure = (
+      <BuddyFigure
+        art={artKey(b.buddy, b, mood)}
+        width={FIGURE}
+        label={figureLabel(b.buddy, mood)}
+        sticker={palette.dark}
+      />
+    );
+  } else if (!b && !buddy.isPending) {
+    figure = (
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Figure />
+      </View>
+    );
+  }
+  let bubble: string | null = null;
+  if (picking) bubble = 'Who’s training with you?';
+  else if (shown) bubble = b?.buddy ? moodLine(mood, shown) : bubbleLine(shown);
   return (
     <View style={[styles.world, { backgroundColor: w.sky }]}>
       <View style={[styles.sun, { backgroundColor: w.sun }]} />
@@ -148,15 +176,15 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
       <View style={[styles.hillBack, { backgroundColor: w.hillBack }]} />
       <View style={[styles.hillLeft, { backgroundColor: w.hill }]} />
       <View style={[styles.hillRight, { backgroundColor: w.hill }]} />
-      <View style={styles.figure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Figure />
-      </View>
-      {shown ? (
+      {/* Above the strip, which has a second line on some weeks. */}
+      {figure ? <View style={[styles.figure, extra ? styles.figureHigh : null]}>{figure}</View> : null}
+      {picking && b ? <BuddyPick buddy={b} width={PICK} /> : null}
+      {bubble ? (
         <View style={styles.bubble}>
-          <Text style={styles.bubbleText}>{bubbleLine(shown)}</Text>
+          <Text style={styles.bubbleText}>{bubble}</Text>
         </View>
       ) : null}
-      {shown ? (
+      {shown && !picking ? (
         <View style={styles.strip}>
           <Text style={styles.stripText}>{streakLine(shown)}</Text>
           {extra ? <Text style={styles.stripMuted}>{extra}</Text> : null}
@@ -165,6 +193,10 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
     </View>
   );
 }
+
+/** The buddy's width on the card, and each one's while picking (both fit side by side). */
+const FIGURE = 112;
+const PICK = 92;
 
 /** The stand-in character: a simple figure in the orange tee (dark outline: the tee and
  * medium skin are too close in greyscale, ui-redesign.md). */
@@ -458,7 +490,8 @@ const useStyles = makeStyles((p) => ({
   hillBack: { position: 'absolute', left: -30, right: -30, bottom: -70, height: 150, borderRadius: 400 },
   hillLeft: { position: 'absolute', left: -60, width: 300, bottom: -92, height: 150, borderRadius: 400 },
   hillRight: { position: 'absolute', right: -60, width: 300, bottom: -102, height: 150, borderRadius: 400 },
-  figure: { position: 'absolute', alignSelf: 'center', bottom: 46 },
+  figure: { position: 'absolute', alignSelf: 'center', bottom: 30 },
+  figureHigh: { bottom: 48 },
   bubble: {
     position: 'absolute',
     right: 12,

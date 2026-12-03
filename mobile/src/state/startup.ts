@@ -48,6 +48,8 @@ export const keys = {
   week: ['me', 'week'] as const,
   /** The muscle map (GET /me/muscles). */
   muscles: ['me', 'muscles'] as const,
+  /** Who they train with and the build stage (GET /me/buddy, ADR 0038). */
+  buddy: ['me', 'buddy'] as const,
   /** The "new bests" count (GET /me/bests). */
   bests: ['me', 'bests'] as const,
   /** The workout in progress on the server, if any (GET /sessions/current). */

@@ -30,6 +30,8 @@ export type Me = Schemas['UserRead'];
 export type MeUpdate = Schemas['UserUpdate'];
 export type Reminder = Schemas['Reminder'];
 export type Week = Schemas['WeekRead'];
+export type Buddy = Schemas['BuddyRead'];
+export type BuddyChoice = Schemas['Buddy'];
 export type NewBest = Schemas['NewBest'];
 export type XpLevel = Schemas['XpLevel'];
 export type XpGained = Schemas['XpGained'];
@@ -79,6 +81,16 @@ export async function updateMe(changes: Partial<MeUpdate>): Promise<Me> {
 /** This week's ring and the weekly streak (ADR 0034). */
 export async function getWeek(): Promise<Week> {
   return unwrap(await api.GET('/api/v1/me/week'));
+}
+
+/** Who they train with and the build stage (ADR 0038). 404 before onboarding. */
+export async function getBuddy(): Promise<Buddy> {
+  return unwrap(await api.GET('/api/v1/me/buddy'));
+}
+
+/** Pick or switch Mr. / Ms. Locked-In (ADR 0038). Switching keeps the stage. */
+export async function pickBuddy(buddy: BuddyChoice): Promise<Buddy> {
+  return unwrap(await api.PUT('/api/v1/me/buddy', { body: { buddy } }));
 }
 
 /** The Lock In level and XP (ADR 0035). */
