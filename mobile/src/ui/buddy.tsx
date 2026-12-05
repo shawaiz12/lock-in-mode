@@ -2,7 +2,11 @@
  * The buddy (ADR 0038): Mr. or Ms. Locked-In, drawn from the rig's exported data and moved
  * with Reanimated.
  *
- *   BuddyFigure   one drawing (e.g. "her-athletic-kept"), every layer on its keyframes
+ *   BuddyFigure   one drawing (e.g. "her-athletic-kept"), every layer on its keyframes;
+ *                 one-shots (ADR 0039: nod, fist pump, level-up, new stage, comeback) play
+ *                 once and hold their end pose, and a tap skips to it
+ *   FinishBuddy   the top of the finish screen (ADR 0039): the biggest moment, once
+ *   NodBuddy      the player's top bar: a nod after the last set of each exercise
  *   BuddyPick     the world card's first-visit pick: both buddies, one tap
  *   BuddySheet    Settings: switch buddy (the stage stays: the progress is the user's)
  *   useBuddy      GET /me/buddy;  usePickBuddy  PUT /me/buddy
@@ -13,7 +17,7 @@
  * .NET/Unity: the drawing is the prefab, each layer an Animator bone with its own curve.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { memo, type ReactNode } from 'react';
+import { memo, type ReactNode, useEffect, useMemo } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, {
   type SharedValue,
@@ -24,19 +28,35 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, G, type GProps, Mask, Path, Rect } from 'react-native-svg';
 
-import { type Buddy, type BuddyChoice, getBuddy, pickBuddy } from '@/api/endpoints';
+import { type Buddy, type BuddyChoice, getBuddy, pickBuddy, type SessionResult } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { ART } from '@/features/buddy/art';
 import { matrix, sample } from '@/features/buddy/motion';
 import type { ArtNode, ArtProps, BuddyArt, Pose, Track } from '@/features/buddy/types';
-import { artKey, buddyName } from '@/features/buddy/words';
+import {
+  artKey,
+  buddyName,
+  celebration,
+  celebrationArt,
+  celebrationLabel,
+  celebrationLines,
+} from '@/features/buddy/words';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
 import { Body, Choice, Heading, Sheet, TextButton } from '@/ui/kit';
+import { celebrate } from '@/ui/reveal';
 import { font, makeStyles, usePalette } from '@/ui/theme';
 
-/** The drawings are 280 × 400 (the rig's box). */
-export const ART_RATIO = 400 / 280;
+/** Height ÷ width of a drawing, from its viewBox (full figures 280 × 400, the nod's crop square). */
+function ratioOf(viewBox: string): number {
+  const [, , w, h] = viewBox.split(' ').map(Number);
+  return w && h ? h / w : 400 / 280;
+}
+
+/** How long a one-shot runs: its longest layer. */
+function lengthOf(art: BuddyArt): number {
+  return Math.max(0, ...Object.values(art.layers).map(([dur, delay]) => dur + delay));
+}
 
 // --- data -------------------------------------------------------------------------------
 
@@ -58,8 +78,9 @@ type GMatrixProps = GProps & { matrix?: number[]; transform?: string };
 const AnimatedG = Animated.createAnimatedComponent(G);
 const ON_WEB = Platform.OS === 'web';
 
-/** `paint`: draw this copy in one colour (the sticker border on dark, bible Sheet 7). */
-type Ctx = { art: BuddyArt; clock: SharedValue<number>; still: boolean; paint?: string };
+/** `paint`: draw this copy in one colour (the sticker border on dark, bible Sheet 7).
+ * `once`: a one-shot, so each layer stops on its last frame instead of looping. */
+type Ctx = { art: BuddyArt; clock: SharedValue<number>; still: boolean; once: boolean; paint?: string };
 
 /** The cream sticker border on dark screens: the ink outline vanishes on black (Sheet 7). */
 const STICKER = '#FFF1D6';
@@ -87,9 +108,11 @@ function Layer({
   ctx: Ctx;
   children: ReactNode;
 }) {
-  const { clock, still } = ctx;
+  const { clock, still, once } = ctx;
   const animatedProps = useAnimatedProps<GMatrixProps>(() => {
-    const pose = still ? rest : sample(track, clock.value);
+    // A one-shot holds its last frame: just before the end, where the loop would wrap.
+    const t = once ? Math.min(clock.value, track[1] + track[0] - 0.0005) : clock.value;
+    const pose = still ? rest : sample(track, t);
     const m = matrix(pose, ox, oy);
     // react-native-svg's native group takes `matrix`; the web version reads `transform`.
     return ON_WEB
@@ -134,39 +157,126 @@ const Node = memo(function Node({ node, ctx }: { node: ArtNode; ctx: Ctx }) {
 
 /** One buddy drawing at `width` (height follows). `art`: an exported name, e.g.
  * "him-slim-ready". Unknown names draw nothing rather than crash. `sticker`: the cream
- * border round the outline, for dark screens. */
+ * border round the outline, for dark screens. `skippable`: a tap jumps a one-shot to its
+ * end pose (bible: tap anywhere skips; nothing waits on it). */
 export function BuddyFigure({
   art: name,
   width,
   label,
   sticker,
+  skippable,
 }: {
   art: string;
   width: number;
   label?: string;
   sticker?: boolean;
+  skippable?: boolean;
 }) {
-  const art = ART[name];
+  const art = useMemo(() => ART[name]?.(), [name]);
   const reduce = useReducedMotion();
   const clock = useSharedValue(0);
-  useFrameCallback((frame) => {
-    clock.value = (frame.timeSinceFirstFrame ?? 0) / 1000;
+  const skipped = useSharedValue(0);
+  const ticking = useFrameCallback((frame) => {
+    clock.value = (frame.timeSinceFirstFrame ?? 0) / 1000 + skipped.value;
   }, !reduce);
+  const once = art?.once === true;
+  // A one-shot stops its clock once it's over: nothing keeps working on a still picture.
+  const length = art ? lengthOf(art) : 0;
+  useEffect(() => {
+    if (!once || reduce) return;
+    const timer = setTimeout(() => ticking.setActive(false), length * 1000 + 100);
+    return () => clearTimeout(timer);
+  }, [once, reduce, length, ticking]);
   if (!art) return null;
-  const ctx: Ctx = { art, clock, still: reduce };
+  const ctx: Ctx = { art, clock, still: reduce, once };
+  const drawing = (
+    <Svg width={width} height={width * ratioOf(art.viewBox)} viewBox={art.viewBox}>
+      {sticker
+        ? art.tree
+            .filter(isOutline)
+            .map((node, i) => <Node key={`${name}-s${i}`} node={node} ctx={{ ...ctx, paint: STICKER }} />)
+        : null}
+      {art.tree.map((node, i) => (
+        <Node key={`${name}-${i}`} node={node} ctx={ctx} />
+      ))}
+    </Svg>
+  );
+  if (skippable && once) {
+    return (
+      <Pressable
+        accessibilityRole="image"
+        accessibilityLabel={label}
+        accessibilityHint="Tap to skip the animation"
+        onPress={() => {
+          // Past every layer's end: each holds its last frame. (.set(): the React Compiler's
+          // way to write a shared value outside a worklet.)
+          skipped.set(1e6);
+          clock.set(1e6);
+        }}
+      >
+        {drawing}
+      </Pressable>
+    );
+  }
   return (
     <View accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}>
-      <Svg width={width} height={width * ART_RATIO} viewBox={art.viewBox}>
-        {sticker
-          ? art.tree
-              .filter(isOutline)
-              .map((node, i) => <Node key={`${name}-s${i}`} node={node} ctx={{ ...ctx, paint: STICKER }} />)
-          : null}
-        {art.tree.map((node, i) => (
-          <Node key={`${name}-${i}`} node={node} ctx={ctx} />
-        ))}
-      </Svg>
+      {drawing}
     </View>
+  );
+}
+
+// --- celebrations (ADR 0039) --------------------------------------------------------------
+
+/** How wide each moment is drawn: bigger wins, bigger moments (the bible's ladder). */
+const HERO_WIDTH = { back: 200, stage: 200, level: 190, pump: 150, ready: 112 } as const;
+
+/**
+ * The top of the finish screen: only the biggest moment plays, once (comeback > new stage >
+ * level-up > new best > a calm stand). It never holds anything up: the cards reveal
+ * underneath at their own pace and "Lock In: done" works at once. A tap skips to the end.
+ * Nothing when the buddy is off, not picked yet, or the workout was finished offline.
+ */
+export function FinishBuddy({ result }: { result: SessionResult }) {
+  const styles = useStyles();
+  const palette = usePalette();
+  const moment = result.buddy;
+  const who = moment?.buddy ?? null;
+  const xp = result.xp ?? null;
+  const kind = moment ? celebration(moment, !!xp && xp.after.level > xp.before.level, result.new_bests?.length ?? 0) : null;
+  // The firm buzz for a new stage and the comeback (level-up already buzzes in its card).
+  useEffect(() => {
+    if (kind === 'stage' || kind === 'back') celebrate();
+  }, [kind]);
+  if (!moment || !who || !kind) return null;
+  return (
+    <View style={styles.hero}>
+      <BuddyFigure
+        art={celebrationArt(who, moment, kind)}
+        width={HERO_WIDTH[kind]}
+        label={celebrationLabel(who, kind)}
+        sticker={palette.dark}
+        skippable
+      />
+      {celebrationLines(moment, kind).map((line, i) => (
+        <Text key={line} style={i === 0 ? styles.heroLine : styles.heroMuted}>
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** The nod in the player's top bar (40 px, head and shoulders). A new `key` plays it again. */
+export function NodBuddy({ buddy }: { buddy: Buddy }) {
+  const palette = usePalette();
+  if (!buddy.enabled || !buddy.buddy) return null;
+  return (
+    <BuddyFigure
+      art={artKey(buddy.buddy, buddy, 'nod')}
+      width={40}
+      label={`${buddyName(buddy.buddy)} nods`}
+      sticker={palette.dark}
+    />
   );
 }
 
@@ -238,4 +348,7 @@ const useStyles = makeStyles((p) => ({
   },
   pillText: { fontFamily: font.bold, color: p.onButton, fontSize: 13 },
   pickError: { fontFamily: font.bold, color: '#2B2118', fontSize: 12, marginTop: 4 },
+  hero: { alignItems: 'center', gap: 6 },
+  heroLine: { fontFamily: font.heavy, color: p.text, fontSize: 18, textAlign: 'center' },
+  heroMuted: { fontFamily: font.bold, color: p.muted, fontSize: 14, textAlign: 'center' },
 }));

@@ -34,6 +34,7 @@ import {
   type WorkoutDetail,
 } from '@/api/endpoints';
 import { isApiError } from '@/api/problem';
+import { nodsAfter } from '@/features/buddy/words';
 import { hasProgress, type Lost, loggedSets, setKey, waiting } from '@/features/offline/journal';
 import {
   type Clock,
@@ -77,6 +78,8 @@ const TICK_MS = 250;
 const OPEN_WAIT_MS = 4_000;
 /** How long "How did that feel?" waits for the results before saying "saved here". */
 const FINISH_WAIT_MS = 10_000;
+/** How long the buddy stays in the top bar after his nod (the nod itself is 0.7 s). */
+const CHEER_MS = 2_200;
 
 /** Something here needs a connection first (ADR 0033). */
 export class NeedsConnectionError extends Error {
@@ -172,6 +175,14 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   const [phase, setPhase] = useState<Phase>(READY);
   const [nowMs, setNowMs] = useState(now);
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The buddy's nod after an exercise's last set (ADR 0039): a fresh key each time, gone
+   * after a moment so the player is calm again. */
+  const [cheer, setCheer] = useState<string | null>(null);
+  useEffect(() => {
+    if (!cheer) return;
+    const timer = setTimeout(() => setCheer(null), CHEER_MS);
+    return () => clearTimeout(timer);
+  }, [cheer]);
   const [askWhere, setAskWhere] = useState<{ exerciseId: string; name: string } | null>(null);
   const [suggestLimit, setSuggestLimit] = useState<BodyLimit | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -233,6 +244,8 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   /** ✓ on a set: show it done at once, send it, then rest or move on. */
   function tick(item: Item, entry: Entry, chain = false) {
     alerts.ticked();
+    // The buddy's nod after an exercise's last set (ADR 0039): a new key plays it again.
+    if (nodsAfter(item)) setCheer(`${item.key}@${now()}`);
     setDrafts((map) => {
       if (!map.has(item.key)) return map;
       const copy = new Map(map);
@@ -458,6 +471,8 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     syncNow: () => void store.sync(),
     notice,
     clearNotice: () => setNotice(null),
+    /** Set while the buddy nods (a new value each time: play it again). */
+    cheer,
     askWhere,
     answerWhere: (area: BodyArea | null) => {
       if (!askWhere || area === null) setAskWhere(null);

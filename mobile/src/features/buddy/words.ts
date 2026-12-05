@@ -10,7 +10,7 @@
  * Name rules (bible §9): the name only in celebrations and calm rest copy; never "misses
  * you", "is sad", "is waiting"; no body or weight words, ever.
  */
-import type { Buddy, BuddyChoice, Week } from '@/api/endpoints';
+import type { Buddy, BuddyChoice, SessionResult, Week } from '@/api/endpoints';
 import { bubbleLine } from '@/features/week/words';
 
 export type Mood = 'ready' | 'kept' | 'asleep';
@@ -28,8 +28,8 @@ export function bodyFor(buddy: Pick<Buddy, 'stage' | 'path'>): Body {
   return buddy.path === 'chubby' ? 'chubby' : 'slim';
 }
 
-/** The exported drawing's name: "her-athletic-kept". */
-export function artKey(who: BuddyChoice, buddy: Pick<Buddy, 'stage' | 'path'>, mood: Mood): string {
+/** The exported drawing's name: "her-athletic-kept" (a Home mood, or the player's nod). */
+export function artKey(who: BuddyChoice, buddy: Pick<Buddy, 'stage' | 'path'>, mood: Mood | 'nod'): string {
   return `${who}-${bodyFor(buddy)}-${mood}`;
 }
 
@@ -46,4 +46,67 @@ export function moodLine(mood: Mood, week: Pick<Week, 'done' | 'keep_at' | 'kept
 export function figureLabel(who: BuddyChoice, mood: Mood): string {
   const doing = mood === 'kept' ? 'enjoying a hot drink' : mood === 'asleep' ? 'resting' : 'ready to train';
   return `${buddyName(who)}, ${doing}`;
+}
+
+// --- celebrations (ADR 0039) ---------------------------------------------------------------
+
+export type Moment = NonNullable<SessionResult['buddy']>;
+export type Celebration = 'back' | 'stage' | 'level' | 'pump' | 'ready';
+
+/**
+ * The one moment the finish screen plays: only the biggest (bible §8, the ladder):
+ * comeback > new stage (incl. the win-back) > level-up > new best > a calm, proud stand.
+ * Confetti lives in the comeback, new stage and level-up drawings only.
+ */
+export function celebration(moment: Moment, levelUp: boolean, newBests: number): Celebration {
+  if (moment.comeback) return 'back';
+  if (moment.stage_after > moment.stage_before) return 'stage';
+  if (levelUp) return 'level';
+  if (newBests > 0) return 'pump';
+  return 'ready';
+}
+
+/** The drawing for it. A new stage is drawn FROM the body before (its flash swaps them). */
+export function celebrationArt(who: BuddyChoice, moment: Moment, kind: Celebration): string {
+  const stage = kind === 'stage' ? moment.stage_before : moment.stage_after;
+  return `${who}-${bodyFor({ stage, path: moment.path })}-${kind}`;
+}
+
+const STAGE_LINE: Record<number, string> = {
+  2: 'Athletic · 4 kept weeks. That’s consistency.',
+  3: 'Buff · 12 kept weeks. That’s consistency.',
+};
+const BACK_AGAIN: Record<number, string> = {
+  2: 'Athletic again. That’s muscle memory.',
+  3: 'Buff again. That’s muscle memory.',
+};
+
+/** The line under the big moments. Never names a gap, a drop or a body (bible §2, §9). */
+export function celebrationLines(moment: Moment, kind: Celebration): string[] {
+  if (kind === 'back') {
+    return ['Welcome back. That’s the hardest one done.', 'Your next workouts start a little easier and build back up.'];
+  }
+  if (kind === 'stage') {
+    const line = (moment.won_back ? BACK_AGAIN : STAGE_LINE)[moment.stage_after];
+    return line ? [line] : [];
+  }
+  return [];
+}
+
+/** The set-tick nod plays on the last set of each exercise only (his pick: the player stays
+ * calm). Warm-ups, cool-downs and practice sets don't nod. */
+export function nodsAfter(item: { set: number; sets: number; kind: string; part: string }): boolean {
+  return item.kind !== 'practice' && item.set === item.sets && (item.part === 'main' || item.part === 'finisher');
+}
+
+/** What a screen reader hears for the finish screen's moment. */
+export function celebrationLabel(who: BuddyChoice, kind: Celebration): string {
+  const doing: Record<Celebration, string> = {
+    back: 'getting back up, lacing up and cheering',
+    stage: 'a new stage: jumping and cheering',
+    level: 'jumping and cheering',
+    pump: 'a fist pump',
+    ready: 'standing proud',
+  };
+  return `${buddyName(who)}, ${doing[kind]}`;
 }

@@ -47,6 +47,7 @@ import {
   Title,
 } from '@/ui/kit';
 import { font, makeStyles, space, usePalette } from '@/ui/theme';
+import { FinishBuddy, NodBuddy, useBuddy } from '@/ui/buddy';
 import { celebrate, Confetti, CountUp, FadeIn, FillBar, useSteps } from '@/ui/reveal';
 import { ReminderOffer } from '@/ui/week';
 
@@ -66,6 +67,8 @@ export function PlayerView({
   const [editing, setEditing] = useState<Item | null>(null);
   const [more, setMore] = useState(false);
   const [howTo, setHowTo] = useState<PlannedExercise | null>(null);
+  const buddy = useBuddy();
+  const nodding = buddy.data?.enabled && buddy.data.buddy ? buddy.data : null;
   if (!station || !item) return null;
 
   const resting = phase.name === 'rest';
@@ -87,9 +90,18 @@ export function PlayerView({
     >
       <View style={styles.topBar}>
         <SmallKey title="‹ Leave" onPress={onLeave} />
-        <Text style={styles.count}>
-          {totals.done} of {totals.total} sets
-        </Text>
+        <View style={styles.countRow}>
+          {/* The buddy nods after the last set of each exercise (ADR 0039); the slot is
+              kept so nothing jumps. Never over the exercise's own instructions. */}
+          {nodding ? (
+            <View style={styles.nodSlot}>
+              {player.cheer ? <NodBuddy key={player.cheer} buddy={nodding} /> : null}
+            </View>
+          ) : null}
+          <Text style={styles.count}>
+            {totals.done} of {totals.total} sets
+          </Text>
+        </View>
         <SmallKey title="More" onPress={() => setMore(true)} />
       </View>
       <ProgressBar value={totals.total === 0 ? 0 : totals.done / totals.total} />
@@ -585,8 +597,9 @@ export function SavedView({
   );
 }
 
-/** The top of the finish screen, revealed one step at a time (ADR 0035): real progress
- * first, then the week, then XP and the level. */
+/** The finish screen's cards, revealed one step at a time (ADR 0035): real progress
+ * first, then the week, then XP and the level. A new best gets the buddy's fist pump
+ * above (ADR 0039), no confetti: that's kept for level-up, new stage and comeback. */
 function Headline({ result, bests }: { result: SessionResult; bests: NonNullable<SessionResult['new_bests']> }) {
   const styles = useStyles();
   const kept = keptNowLine(result.week);
@@ -603,7 +616,6 @@ function Headline({ result, bests }: { result: SessionResult; bests: NonNullable
           {bests.slice(0, 3).map((best) => (
             <Title key={best.exercise.id}>{newBestLine(best)}</Title>
           ))}
-          <Confetti />
         </Card>
       </FadeIn>,
     );
@@ -709,6 +721,7 @@ export function ResultView({
   const bests = result.new_bests ?? [];
   return (
     <Screen footer={<LockInButton title="Lock In: done" onPress={onDone} />}>
+      <FinishBuddy result={result} />
       <Label>{position === null ? 'Workout' : `Workout ${position}`} done</Label>
       <Title>Locked in.</Title>
       {synced ? <Body muted>Done offline, synced just now.</Body> : null}
@@ -791,6 +804,8 @@ const useStyles = makeStyles((p) => ({
   grow: { flex: 1 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   count: { fontFamily: font.bold, color: p.muted, fontSize: 14 },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nodSlot: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   current: { gap: space.s, paddingVertical: space.m, borderColor: p.brand },
   exerciseName: { fontFamily: font.heavy, color: p.text, fontSize: 22 },
   target: { fontFamily: font.heavy, color: p.text, fontSize: 26 },

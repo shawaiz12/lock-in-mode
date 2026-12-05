@@ -26,6 +26,8 @@ export type BuddyArt = {
   tree: ArtNode[];
   /** Keyframes per layer name. */
   layers: Record<string, Track>;
-  /** The resting pose per layer, for "reduce motion". */
+  /** The resting pose per layer, for "reduce motion" (one-shots: the end pose). */
   still: Record<string, Pose>;
+  /** One-shots (ADR 0039): play once, then hold the end pose. */
+  once?: boolean;
 };

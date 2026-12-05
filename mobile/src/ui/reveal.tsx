@@ -117,7 +117,13 @@ export function Confetti() {
   }, [burst, reduce]);
   if (reduce) return null;
   return (
-    <View pointerEvents="none" style={styles.confetti} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      testID="confetti"
+      pointerEvents="none"
+      style={styles.confetti}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       {Array.from({ length: PIECES }, (_, i) => {
         const angle = (i / PIECES) * Math.PI * 2;
         const distance = 60 + (i % 4) * 18;
