@@ -927,6 +927,40 @@ export interface components {
          */
         Buddy: "him" | "her";
         /**
+         * BuddyMoment
+         * @description What the buddy celebrates on the finish screen (ADR 0039). The app plays the biggest
+         *     one: comeback > new stage > level-up > new best > a calm, proud stand.
+         */
+        BuddyMoment: {
+            /** @description Who they train with; null: not picked yet. */
+            buddy: components["schemas"]["Buddy"] | null;
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "lean" | "chubby";
+            /**
+             * Stage Before
+             * @description The stage shown before this workout.
+             */
+            stage_before: number;
+            /**
+             * Stage After
+             * @description After it. Higher: the new-stage reveal. Never lower here.
+             */
+            stage_after: number;
+            /**
+             * Won Back
+             * @description The stage came back after a long break (3 workouts): the same reveal, with 'muscle memory' words. The drop itself is never shown.
+             */
+            won_back: boolean;
+            /**
+             * Comeback
+             * @description The first workout after 14+ days away (the comeback system's bands): the welcome-back moment. Never names the gap.
+             */
+            comeback: boolean;
+        };
+        /**
          * BuddyRead
          * @description What Home's world card draws. The build follows kept weeks, never the user's body.
          */
@@ -1905,6 +1939,8 @@ export interface components {
              * @default false
              */
             offer_reminder?: boolean;
+            /** @description The buddy's moment (ADR 0039). null: the buddy is switched off, the profile is missing, or nothing was ticked. */
+            buddy?: components["schemas"]["BuddyMoment"] | null;
         };
         /** SessionStart */
         SessionStart: {
