@@ -24,7 +24,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from lock_in_mode_api.models.enums import Goal
-from lock_in_mode_api.training.comeback import LONG_BREAK_DAYS
+from lock_in_mode_api.training.comeback import BREAK_DAYS, LONG_BREAK_DAYS
 from lock_in_mode_api.training.week import KEEP_AT
 
 ATHLETIC_AT = 4  # kept weeks for stage 2
@@ -95,4 +95,43 @@ def build(
         next_stage_at=ATHLETIC_AT if kept < ATHLETIC_AT else BUFF_AT if kept < BUFF_AT else None,
         resting_drop=dropped,
         win_back_left=left if dropped else 0,
+    )
+
+
+@dataclass(frozen=True)
+class Moment:
+    """One finished workout's change, for the finish screen (ADR 0039)."""
+
+    stage_before: int
+    stage_after: int
+    won_back: bool
+    comeback: bool
+
+
+def moment(
+    trained_at: Sequence[datetime],
+    trained_weeks: Sequence[date],
+    this: datetime,
+    goal: Goal,
+) -> Moment | None:
+    """The buddy before and after the workout that finished at `this` (one of
+    `trained_at`, with `trained_weeks` the matching Mondays). None if it isn't a trained
+    workout (nothing ticked). Workouts after `this` (an older offline one synced late)
+    are left out, so the moment is the one the user lived then.
+
+    comeback: the first trained workout after BREAK_DAYS (14) or more days away, the same
+    line the comeback system uses; it never names the gap.
+    """
+    if this not in trained_at:
+        return None
+    upto = [(t, w) for t, w in zip(trained_at, trained_weeks, strict=True) if t <= this]
+    before = [(t, w) for t, w in upto if t != this]
+    b = build([t for t, _ in before], [w for _, w in before], goal, this)
+    a = build([t for t, _ in upto], [w for _, w in upto], goal, this)
+    previous = max((t for t, _ in before), default=None)
+    return Moment(
+        stage_before=b.stage,
+        stage_after=a.stage,
+        won_back=b.resting_drop and not a.resting_drop and a.stage > b.stage,
+        comeback=previous is not None and (this - previous).days >= BREAK_DAYS,
     )

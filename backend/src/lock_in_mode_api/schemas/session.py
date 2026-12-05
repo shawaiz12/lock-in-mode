@@ -12,6 +12,7 @@ from typing import Literal, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from lock_in_mode_api.models.enums import Feedback, MovementSlot, ProgressChange
+from lock_in_mode_api.schemas.buddy import BuddyMoment
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.schemas.user import SignInOffer
 from lock_in_mode_api.schemas.week import WeekRead
@@ -161,4 +162,9 @@ class SessionResult(SessionRead):
     offer_reminder: bool = Field(
         default=False,
         description="Their first trained workout and no reminder yet: offer one (ADR 0034).",
+    )
+    buddy: BuddyMoment | None = Field(
+        default=None,
+        description="The buddy's moment (ADR 0039). null: the buddy is switched off, the "
+        "profile is missing, or nothing was ticked.",
     )

@@ -30,5 +30,25 @@ class BuddyRead(BaseModel):
     )
 
 
+class BuddyMoment(BaseModel):
+    """What the buddy celebrates on the finish screen (ADR 0039). The app plays the biggest
+    one: comeback > new stage > level-up > new best > a calm, proud stand."""
+
+    buddy: Buddy | None = Field(description="Who they train with; null: not picked yet.")
+    path: Literal["lean", "chubby"]
+    stage_before: int = Field(ge=1, le=3, description="The stage shown before this workout.")
+    stage_after: int = Field(
+        ge=1, le=3, description="After it. Higher: the new-stage reveal. Never lower here."
+    )
+    won_back: bool = Field(
+        description="The stage came back after a long break (3 workouts): the same reveal, "
+        "with 'muscle memory' words. The drop itself is never shown."
+    )
+    comeback: bool = Field(
+        description="The first workout after 14+ days away (the comeback system's bands): "
+        "the welcome-back moment. Never names the gap."
+    )
+
+
 class BuddyWrite(BaseModel):
     buddy: Buddy

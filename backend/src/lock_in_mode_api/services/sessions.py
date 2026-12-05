@@ -48,6 +48,7 @@ from lock_in_mode_api.schemas.session import (
 )
 from lock_in_mode_api.schemas.xp import XpGained
 from lock_in_mode_api.services import bests as bests_service
+from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import comeback as comeback_service
 from lock_in_mode_api.services import events, sign_in_offer
 from lock_in_mode_api.services import plans as plan_service
@@ -301,8 +302,10 @@ async def finish_session(
     has_reminder = await session.scalar(
         select(User.reminder_at.is_not(None)).where(User.id == user_id)
     )
+    finished = await _load(session, user_id, session_id)
+    assert finished.finished_at is not None
     return SessionResult(
-        **_read(await _load(session, user_id, session_id)).model_dump(),
+        **_read(finished).model_dump(),
         placements=closed.placements,
         progress=closed.progress,
         intervals=closed.intervals,
@@ -314,6 +317,7 @@ async def finish_session(
         xp=closed.xp,
         week=await week_service.read_week(session, user_id),
         offer_reminder=trained == 1 and not has_reminder,
+        buddy=await buddy_service.moment(session, user_id, finished.finished_at),
     )
 
 

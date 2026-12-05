@@ -14,9 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from lock_in_mode_api.core.config import settings
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import Buddy
-from lock_in_mode_api.schemas.buddy import BuddyRead
+from lock_in_mode_api.schemas.buddy import BuddyMoment, BuddyRead
 from lock_in_mode_api.services import events
-from lock_in_mode_api.services.profile import get_profile
+from lock_in_mode_api.services.profile import ProfileNotFoundError, get_profile
 from lock_in_mode_api.services.week import trained_at
 from lock_in_mode_api.training import buddy as rules
 from lock_in_mode_api.training.week import local_monday
@@ -50,3 +50,29 @@ async def pick(session: AsyncSession, user_id: uuid.UUID, buddy: Buddy) -> Buddy
         profile.buddy = buddy
     await session.commit()
     return await read_buddy(session, user_id)
+
+
+async def moment(
+    session: AsyncSession, user_id: uuid.UUID, finished_at: datetime
+) -> BuddyMoment | None:
+    """The buddy's moment for the workout that finished at `finished_at` (ADR 0039)."""
+    if not settings.buddy_enabled:
+        return None
+    try:
+        profile = await get_profile(session, user_id)
+    except ProfileNotFoundError:
+        return None
+    zone_name = await session.scalar(select(User.time_zone).where(User.id == user_id))
+    zone = ZoneInfo(zone_name or "UTC")
+    times = await trained_at(session, user_id)
+    found = rules.moment(times, [local_monday(t, zone) for t in times], finished_at, profile.goal)
+    if found is None:
+        return None
+    return BuddyMoment(
+        buddy=profile.buddy,
+        path=rules.path_for(profile.goal),
+        stage_before=found.stage_before,
+        stage_after=found.stage_after,
+        won_back=found.won_back,
+        comeback=found.comeback,
+    )
