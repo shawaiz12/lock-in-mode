@@ -14,7 +14,7 @@ import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { AccessibilityInfo } from 'react-native';
 
-import type { Me, Plan, Profile, Session, SessionResult, Week } from '@/api/endpoints';
+import type { Buddy, Me, Plan, Profile, Session, SessionResult, Week } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
 import { deviceTimeZone } from '@/state/reminders';
 import { detail, row, workout } from '@/test/fixtures';
@@ -47,6 +47,7 @@ jest.mock('@/api/endpoints', () => ({
   updateMe: jest.fn(),
   getWeek: jest.fn(),
   getXp: jest.fn(),
+  getBuddy: jest.fn(),
 }));
 
 const mockAlerts = { countIn: jest.fn(), done: jest.fn(), ticked: jest.fn() };
@@ -147,7 +148,32 @@ function result(overrides: Partial<SessionResult> = {}): SessionResult {
   };
 }
 
+const BUDDY: Buddy = {
+  enabled: true,
+  buddy: 'him',
+  stage: 1,
+  path: 'lean',
+  kept_weeks: 1,
+  next_stage_at: 4,
+  win_back_left: 0,
+};
+
+/** The finish result's buddy moment (ADR 0039). */
+function moment(overrides: Partial<NonNullable<SessionResult['buddy']>> = {}): SessionResult['buddy'] {
+  return { buddy: 'him', path: 'lean', stage_before: 1, stage_after: 1, won_back: false, comeback: false, ...overrides };
+}
+
+const LEVEL_UP: NonNullable<SessionResult['xp']> = {
+  gained: 120,
+  bonus: false,
+  capped: false,
+  items: [],
+  before: { total: 900, level: 6, xp_into: 900, xp_needed: 1000 },
+  after: { total: 1020, level: 7, xp_into: 20, xp_needed: 1000 },
+};
+
 function setUp(account: Me = me()) {
+  api.getBuddy.mockResolvedValue(BUDDY);
   api.getProfileOrNull.mockResolvedValue(PROFILE);
   api.getOrCreatePlan.mockResolvedValue({ plan: PLAN, justCreated: false });
   api.getWorkout.mockResolvedValue(workout({ main: [row('a', 'Push-up', { sets: 1, rest_seconds: 0 })] }));
@@ -245,6 +271,82 @@ it('the finish screen leads with a new best and says the week counts', async () 
   expect(screen.getByText('New best: 14 reps of Push-up')).toBeOnTheScreen();
   expect(await find('This week counts: 3-week streak.')).toBeOnTheScreen(); // a beat later
   expect(screen.queryByText('Make it a habit')).toBeNull(); // not offered this time
+});
+
+it('the finish screen: a new best gets the buddy’s fist pump, and no confetti (ADR 0039)', async () => {
+  api.finishSession.mockResolvedValue(
+    result({
+      new_bests: [{ exercise: { id: 'x-a', slug: 'push-up', name: 'Push-up', difficulty: 2 }, kind: 'reps', value: 14, previous: 12 }],
+      buddy: moment(),
+    }),
+  );
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, a fist pump')).toBeOnTheScreen();
+  expect(await find('Real progress')).toBeOnTheScreen();
+  expect(screen.queryByTestId('confetti', { includeHiddenElements: true })).toBeNull(); // kept for level-up, new stage, comeback
+});
+
+it('the finish screen: a plain workout still gets the buddy, calm and proud', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment({ buddy: 'her' }) }));
+  await finishWorkoutOne();
+  expect(await findLabel('Ms. Locked-In, standing proud')).toBeOnTheScreen();
+});
+
+it('the finish screen: only the biggest moment plays (new stage over level-up)', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment({ stage_after: 2 }), xp: LEVEL_UP }));
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, a new stage: jumping and cheering')).toBeOnTheScreen();
+  expect(screen.getByText('Athletic · 4 kept weeks. That’s consistency.')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Mr. Locked-In, jumping and cheering')).toBeNull();
+  expect(await find('Lock In level 7!')).toBeOnTheScreen(); // the level card still reveals below
+});
+
+it('the finish screen: a level-up without a new stage gets the jump', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment(), xp: LEVEL_UP }));
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, jumping and cheering')).toBeOnTheScreen();
+  expect(await find('Lock In level 7!')).toBeOnTheScreen();
+  expect(screen.getByTestId('confetti', { includeHiddenElements: true })).toBeOnTheScreen(); // a level-up keeps its confetti
+});
+
+it('the finish screen: a stage won back says muscle memory, never what was lost', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment({ stage_after: 2, won_back: true }) }));
+  await finishWorkoutOne();
+  expect(await find('Athletic again. That’s muscle memory.')).toBeOnTheScreen();
+  expect(screen.queryByText(/lost|drop|shrank|away|missed/i)).toBeNull();
+});
+
+it('the finish screen: the first workout back is the comeback, above everything else', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment({ comeback: true, stage_after: 2 }), xp: LEVEL_UP }));
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, getting back up, lacing up and cheering')).toBeOnTheScreen();
+  expect(screen.getByText('Welcome back. That’s the hardest one done.')).toBeOnTheScreen();
+  expect(screen.queryByText(/days|weeks away|missed/i)).toBeNull(); // never names the gap
+});
+
+it('the finish screen: no buddy when he’s switched off or not picked yet', async () => {
+  api.finishSession.mockResolvedValue(result({ buddy: moment({ buddy: null }) }));
+  await finishWorkoutOne();
+  expect(await find('Locked in.')).toBeOnTheScreen();
+  expect(screen.queryByLabelText(/Locked-In,/)).toBeNull();
+});
+
+it('the player: the buddy nods after the last set of an exercise, not after every set', async () => {
+  api.getWorkout.mockResolvedValue(
+    workout({
+      main: [
+        row('a', 'Push-up', { sets: 2, rest_seconds: 0 }),
+        row('b', 'Squat', { sets: 1, rest_seconds: 0 }),
+      ],
+    }),
+  );
+  await renderRouter('./src/app');
+  await tap(await find('Lock In: workout 1'));
+  await tap(await find('Lock In: start'));
+  await tap(await find('✓ 8 reps')); // set 1 of 2
+  expect(screen.queryByLabelText('Mr. Locked-In nods')).toBeNull();
+  await tap(await find('✓ 8 reps')); // set 2 of 2: the exercise is done
+  expect(await findLabel('Mr. Locked-In nods')).toBeOnTheScreen();
 });
 
 it('workout 1 offers a reminder on the plan’s days at the time just trained, one tap', async () => {

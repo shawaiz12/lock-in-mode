@@ -14,8 +14,15 @@ function createAnimatedComponent<P>(Component: ComponentType<P>): ComponentType<
   };
 }
 
-export function useSharedValue<T>(value: T): { value: T } {
-  return { value };
+export function useSharedValue<T>(value: T): { value: T; get: () => T; set: (next: T) => void } {
+  const shared = {
+    value,
+    get: () => shared.value,
+    set: (next: T) => {
+      shared.value = next;
+    },
+  };
+  return shared;
 }
 
 export function useAnimatedProps<T>(make: () => T): T {
@@ -23,7 +30,7 @@ export function useAnimatedProps<T>(make: () => T): T {
 }
 
 export const useFrameCallback = jest.fn((_callback: (frame: object) => void, _active?: boolean) => ({
-  setActive: () => {},
+  setActive: (_on: boolean) => {},
   isActive: false,
   callbackId: 0,
 }));
