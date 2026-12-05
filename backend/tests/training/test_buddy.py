@@ -96,3 +96,55 @@ def test_kept_weeks_counts_by_calendar_week() -> None:
     sunday, next_monday = date(2026, 1, 11), date(2026, 1, 12)
     assert rules.kept_weeks([monday(sunday), monday(next_monday)]) == 0
     assert rules.kept_weeks([monday(sunday), monday(sunday)]) == 1
+
+
+# --- the finish screen's moment (ADR 0039) ------------------------------------------------
+
+
+def moment(times: list[datetime], this: datetime | None = None) -> rules.Moment | None:
+    return rules.moment(
+        times, [monday(t.date()) for t in times], this or max(times), Goal.BUILD_MUSCLE
+    )
+
+
+def test_a_plain_finish_changes_nothing() -> None:
+    times = kept_weeks_of(1)
+    assert moment(times) == rules.Moment(1, 1, won_back=False, comeback=False)
+
+
+def test_the_workout_that_keeps_the_4th_week_is_the_new_stage() -> None:
+    times = kept_weeks_of(4)
+    assert moment(times) == rules.Moment(1, 2, won_back=False, comeback=False)
+    assert moment(times, times[-2]) == rules.Moment(1, 1, won_back=False, comeback=False)
+
+
+def test_the_first_workout_after_two_weeks_away_is_a_comeback() -> None:
+    times = kept_weeks_of(1)
+    back = max(times) + timedelta(days=14)
+    m = moment([*times, back])
+    assert m is not None and m.comeback
+    nearly = max(times) + timedelta(days=13)
+    m = moment([*times, nearly])
+    assert m is not None and not m.comeback
+    again = moment([*times, back, back + timedelta(days=1)])
+    assert again is not None and not again.comeback  # once per break
+
+
+def test_the_third_workout_back_wins_the_stage_back() -> None:
+    before = kept_weeks_of(4)
+    back = [max(before) + timedelta(days=40 + d) for d in range(3)]
+    first = moment(before + back[:1])
+    assert first == rules.Moment(1, 1, won_back=False, comeback=True)  # the drop stays quiet
+    third = moment(before + back)
+    assert third == rules.Moment(1, 2, won_back=True, comeback=False)
+
+
+def test_a_workout_with_nothing_ticked_has_no_moment() -> None:
+    times = kept_weeks_of(1)
+    assert moment(times, max(times) + timedelta(hours=1)) is None
+
+
+def test_a_late_synced_older_workout_sees_its_own_time() -> None:
+    times = kept_weeks_of(4)
+    # the 7th workout finished offline and synced after the 8th: it didn't keep week 4 yet
+    assert moment(times, times[-2]) == rules.Moment(1, 1, won_back=False, comeback=False)

@@ -56,7 +56,7 @@ async def guest(client: AsyncClient) -> Headers:
     return await _guest(client)
 
 
-async def _train(client: AsyncClient, headers: Headers) -> None:
+async def _train(client: AsyncClient, headers: Headers) -> Json:
     workout = (await client.get(NEXT, headers=headers)).json()
     started = await client.post(SESSIONS, json={"workout_id": workout["id"]}, headers=headers)
     session_id = started.json()["id"]
@@ -66,6 +66,8 @@ async def _train(client: AsyncClient, headers: Headers) -> None:
     assert (await client.put(url, json=body, headers=headers)).status_code == 200
     finished = await client.post(f"{SESSIONS}/{session_id}/finish", json={}, headers=headers)
     assert finished.status_code == 200, finished.text
+    result: Json = finished.json()
+    return result
 
 
 async def _spread(db: AsyncSession, kept: int, weeks_back: int = 1) -> None:
@@ -186,3 +188,65 @@ async def test_the_pick_is_in_the_export(client: AsyncClient, guest: Headers) ->
     await client.put(BUDDY, json={"buddy": "her"}, headers=guest)
     export = (await client.get("/api/v1/me/export", headers=guest)).json()
     assert export["profile"]["buddy"] == "her"
+
+
+# --- the finish screen's moment (ADR 0039) ------------------------------------------------
+
+
+def _moment(before: int, after: int, *, won_back: bool = False, comeback: bool = False) -> Json:
+    return {
+        "buddy": "her",
+        "path": "lean",
+        "stage_before": before,
+        "stage_after": after,
+        "won_back": won_back,
+        "comeback": comeback,
+    }
+
+
+async def test_a_plain_finish_has_a_calm_moment(client: AsyncClient, guest: Headers) -> None:
+    first = await _train(client, guest)
+    assert first["buddy"] == {**_moment(1, 1), "buddy": None}  # not picked yet
+    await client.put(BUDDY, json={"buddy": "her"}, headers=guest)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1)
+
+
+async def test_keeping_the_4th_week_is_the_new_stage(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    await client.put(BUDDY, json={"buddy": "her"}, headers=guest)
+    for _ in range(6):
+        await _train(client, guest)
+    await _spread(db_session, 3)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 2)
+
+
+async def test_the_first_workout_back_is_a_comeback(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    await client.put(BUDDY, json={"buddy": "her"}, headers=guest)
+    for _ in range(2):
+        await _train(client, guest)
+    await _spread(db_session, 1, weeks_back=3)  # 15+ days ago, short of a long break
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1, comeback=True)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1)
+
+
+async def test_the_third_workout_back_wins_the_stage_back(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    await client.put(BUDDY, json={"buddy": "her"}, headers=guest)
+    for _ in range(8):
+        await _train(client, guest)
+    await _spread(db_session, 4, weeks_back=6)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1, comeback=True)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 1)
+    assert (await _train(client, guest))["buddy"] == _moment(1, 2, won_back=True)
+
+
+async def test_no_moment_while_switched_off(
+    client: AsyncClient, guest: Headers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "buddy_enabled", False)
+    assert (await _train(client, guest))["buddy"] is None
