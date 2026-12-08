@@ -1,6 +1,8 @@
 """The waitlist page at / (ADR 0037): served with its settings, locked down, honest."""
 
+import importlib
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -31,13 +33,31 @@ async def test_the_page_shows_the_offer_the_top_spots_and_the_launch(
 
     assert "40% off</strong> your first year of Pro" in page
     assert "top 25" in page
-    assert "Top 25" in page
-    assert "Android &amp; iPhone &middot; Launching January 2027" in page
+    assert "Launching January 2027 &middot; Android &amp; iPhone" in page
     assert "Join before launch: 40% off" in page  # first thing in the form card
     assert page.index("Join before launch") < page.index('id="email"')
     assert "everyone who joins before launch gets 40% off too" in page
     assert 'data-discount="40"' in page
     assert "$" not in page  # every placeholder filled
+
+
+async def test_the_page_says_launching_soon_until_there_is_a_date(client: AsyncClient) -> None:
+    """ADR 0040: no month on the page until the date is firm (a missed date costs trust)."""
+    page = await _page(client)
+
+    assert "Launching soon &middot; Android &amp; iPhone" in page
+    assert "Launching soon, on Android and iPhone at the same time." in page
+    assert "December" not in page
+
+
+async def test_the_page_shows_home_with_both_buddies(client: AsyncClient) -> None:
+    """ADR 0040: the page looks like the app's Home: HUD, world card, him and her."""
+    page = await _page(client)
+
+    assert page.index('class="hud"') < page.index('class="world"') < page.index('id="email"')
+    assert 'src="/static/buddy-him.svg"' in page
+    assert 'src="/static/buddy-her.svg"' in page
+    assert page.count('alt="M') == 2  # each buddy is described for screen readers
 
 
 async def test_no_discount_means_no_offer_anywhere(
@@ -93,6 +113,8 @@ async def test_the_preview_image_link_is_https_when_hosted(client: AsyncClient) 
         ("site.js", "javascript"),
         ("icon.svg", "image/svg+xml"),
         ("og.png", "image/png"),
+        ("buddy-him.svg", "image/svg+xml"),
+        ("buddy-her.svg", "image/svg+xml"),
         ("fonts/rubik-800.woff2", "font/woff2"),
     ],
 )
@@ -122,6 +144,27 @@ def test_every_file_the_page_asks_for_exists() -> None:
     assert [p for p in wanted if not (STATIC / p).is_file()] == []
 
 
+@pytest.mark.parametrize("who", ["him", "her"])
+def test_the_buddies_are_the_rigs_own_drawing(who: str) -> None:
+    """The page's buddies come from the rig (art/character/export_site.py), never edited by
+    hand: running the exporter again gives the same files."""
+    rig = Path(__file__).resolve().parents[3] / "art" / "character"
+    sys.path.insert(0, str(rig))
+    try:
+        export_site = importlib.import_module("export_site")
+        assert (STATIC / f"buddy-{who}.svg").read_text() == export_site.export(who)
+    finally:
+        sys.path.remove(str(rig))
+
+
+def test_the_buddies_move_but_respect_reduce_motion() -> None:
+    for who in ("him", "her"):
+        svg = (STATIC / f"buddy-{who}.svg").read_text()
+        assert "@keyframes" in svg
+        assert "prefers-reduced-motion:reduce" in svg
+        assert "<script" not in svg  # an image can't run script anyway; keep it that way
+
+
 def test_the_font_licence_ships_with_the_fonts() -> None:
     assert "SIL Open Font License" in (STATIC / "fonts" / "OFL.txt").read_text()
 
@@ -140,6 +183,8 @@ def test_the_page_says_nothing_the_app_cant_back_up() -> None:
     assert "built to train every one" in text  # what the templates do; not "every workout"
     assert "every workout hits" not in text
     assert "weekly streak" in text  # the streak is weekly (ADR 0034), never daily
+    # The buddy grows with kept weeks (ADR 0038), not with any single workout.
+    assert "grows with every week you keep" in text
     assert "daily streak" not in text
     # Launch is on both stores at once (his call, 2026-11-28), and the top of the line
     # gets early access, not a test invite.
