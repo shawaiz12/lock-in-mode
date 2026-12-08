@@ -321,6 +321,8 @@ async def _counts(session: AsyncSession, since: datetime) -> dict[str, int]:
         "Reminders set or changed": await count(EventName.REMINDER_SET),
         "Reminders turned off": await count(EventName.REMINDER_OFF),
         "Lock In level-ups": await count(EventName.LEVEL_UP),
+        "Pro offered (workout 1)": await count(EventName.PRO_OFFERED),
+        "Get Pro taps (before launch)": await count(EventName.PRO_INTEREST),
     }
 
 

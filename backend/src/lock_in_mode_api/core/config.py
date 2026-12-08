@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     # friends to climb the line hit it fast.
     waitlist_joins_per_ip_per_hour: int = Field(default=30, ge=1)
 
+    # Lock In Pro (ADR 0041). What the Pro screen shows, in US dollars; at launch the store
+    # shows each person's own price (Pakistan ~PKR 299 / PKR 1,999). The free trial comes
+    # with the yearly plan only. The founding offer reuses waitlist_founding_discount_percent.
+    pro_monthly_price_usd: float = Field(default=4.99, gt=0)
+    pro_yearly_price_usd: float = Field(default=29.99, gt=0)
+    pro_trial_days: int = Field(default=14, ge=0, le=31)
+
     @field_validator("jwt_secret")
     @classmethod
     def jwt_secret_must_be_long(cls, value: SecretStr) -> SecretStr:

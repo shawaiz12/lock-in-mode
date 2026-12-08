@@ -163,6 +163,11 @@ class SessionResult(SessionRead):
         default=False,
         description="Their first trained workout and no reminder yet: offer one (ADR 0034).",
     )
+    offer_pro: bool = Field(
+        default=False,
+        description="Their first trained workout and not Pro: show the skippable Pro card "
+        "(ADR 0041). Never before workout 1.",
+    )
     buddy: BuddyMoment | None = Field(
         default=None,
         description="The buddy's moment (ADR 0039). null: the buddy is switched off, the "

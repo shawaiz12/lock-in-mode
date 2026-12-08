@@ -166,6 +166,8 @@ class EventName(StrEnum):
     LEVEL_UP = "level_up"  # ADR 0035
     PACT_SIGNED = "pact_signed"  # ADR 0036
     BUDDY_PICKED = "buddy_picked"  # ADR 0038
+    PRO_OFFERED = "pro_offered"  # ADR 0041: the Pro card on workout 1's finish screen
+    PRO_INTEREST = "pro_interest"  # ADR 0041: "Get Pro" tapped before buying is open
 
 
 class Buddy(StrEnum):
@@ -173,6 +175,31 @@ class Buddy(StrEnum):
 
     HIM = "him"  # Mr. Locked-In
     HER = "her"  # Ms. Locked-In
+
+
+class ProSource(StrEnum):
+    """Where a Pro pass came from (ADR 0041). Only `promo` is granted before store billing."""
+
+    TRIAL = "trial"  # the store's free trial (yearly plan only)
+    STORE = "store"  # a paid subscription (Google Play, later the App Store)
+    FOUNDING = "founding"  # a founding member's discounted first year (the waitlist offer)
+    PROMO = "promo"  # given by hand: testers, creators (lock_in_mode_api.pro_grant)
+
+
+class ProPlan(StrEnum):
+    """The two plans on the Pro screen (ADR 0041): yearly first, one shorter one."""
+
+    YEARLY = "yearly"
+    MONTHLY = "monthly"
+
+
+class ProPlacement(StrEnum):
+    """Where the Pro screen was opened from (ADR 0041), so each placement can be measured."""
+
+    FIRST_WORKOUT = "first_workout"  # the card on workout 1's finish screen
+    PRO_FEATURE = "pro_feature"  # tapping something only Pro has (a lift's history)
+    BLOCK_COMPLETE = "block_complete"  # "See how this block compares"
+    SETTINGS = "settings"
 
 
 class TrainsAt(StrEnum):

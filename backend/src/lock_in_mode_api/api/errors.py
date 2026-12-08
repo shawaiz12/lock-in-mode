@@ -79,6 +79,17 @@ class InvalidIdToken(ApiError):
     default_headers = _BEARER_CHALLENGE
 
 
+# --- 403: signed in, but this needs Lock In Pro -------------------------------------------
+
+
+class ProRequired(ApiError):
+    """Something only Lock In Pro has (ADR 0041): the app opens the Pro screen instead."""
+
+    status_code = 403
+    code = "pro_required"
+    title = "Lock In Pro needed"
+
+
 # --- 404 / 405 / 422: the request itself is wrong (raised by FastAPI, not by us) -------
 
 
@@ -110,6 +121,14 @@ class BlockComplete(ApiError):
     status_code = 404
     code = "block_complete"
     title = "Block complete"
+
+
+class ExerciseNotTrained(ApiError):
+    """A lift's history (ADR 0041) for an exercise this user never logged a set of."""
+
+    status_code = 404
+    code = "exercise_not_trained"
+    title = "Not trained yet"
 
 
 class SessionNotFound(ApiError):

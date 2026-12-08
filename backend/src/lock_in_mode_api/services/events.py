@@ -14,7 +14,15 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import Event, Profile, User, WorkoutSession
-from lock_in_mode_api.models.enums import Buddy, EventName, Feedback, FitnessLevel, SessionKind
+from lock_in_mode_api.models.enums import (
+    Buddy,
+    EventName,
+    Feedback,
+    FitnessLevel,
+    ProPlacement,
+    ProPlan,
+    SessionKind,
+)
 
 type SignUpMethod = Literal["guest", "google", "apple"]
 type PlanReason = Literal["first", "next_block", "answers_changed"]
@@ -197,4 +205,21 @@ async def buddy_picked(
     """Mr. or Ms. Locked-In was picked on Home (ADR 0038); `changed`: a switch, not a first pick."""
     await _record(
         session, user_id, EventName.BUDDY_PICKED, {"buddy": buddy.value, "changed": changed}
+    )
+
+
+async def pro_offered(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """The finish screen of workout 1 showed the Pro card (ADR 0041). Once per person."""
+    await _record(session, user_id, EventName.PRO_OFFERED, {"placement": "first_workout"})
+
+
+async def pro_interest(
+    session: AsyncSession, user_id: uuid.UUID, plan: ProPlan, placement: ProPlacement
+) -> None:
+    """ "Get Pro" was tapped while buying isn't open yet (ADR 0041): which plan, from where."""
+    await _record(
+        session,
+        user_id,
+        EventName.PRO_INTEREST,
+        {"plan": plan.value, "placement": placement.value},
     )

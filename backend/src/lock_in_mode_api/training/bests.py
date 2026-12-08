@@ -60,7 +60,12 @@ def new_best(now: Best, before: Best) -> tuple[BestKind, float, float] | None:
 
 def count_bests(workouts: Iterable[Iterable[dict[str, list[SetValues]]]]) -> int:
     """How many new bests all these workouts made, the same way each finish screen counts
-    them (ADR 0036, the "new bests" tile on Home).
+    them (ADR 0036, the "new bests" tile on Home). Arguments as in `new_best_counts`."""
+    return sum(sum(batch) for batch in new_best_counts(workouts))
+
+
+def new_best_counts(workouts: Iterable[Iterable[dict[str, list[SetValues]]]]) -> list[list[int]]:
+    """How many new bests each workout made (ADR 0041: a block's bests), shaped like the input.
 
     `workouts`: batches in the order they were finished; each batch holds the workouts
     finished at the same moment (they don't count against each other, as in
@@ -68,22 +73,28 @@ def count_bests(workouts: Iterable[Iterable[dict[str, list[SetValues]]]]) -> int
     exercise per workout.
     """
     before: dict[str, Best] = {}
-    total = 0
+    counts: list[list[int]] = []
     for batch in workouts:
         found: list[dict[str, Best]] = []
+        batch_counts: list[int] = []
         for workout in batch:
             bests = {key: best_of(sets) for key, sets in workout.items()}
-            total += sum(
-                new_best(best, before.get(key, Best())) is not None for key, best in bests.items()
+            batch_counts.append(
+                sum(
+                    new_best(best, before.get(key, Best())) is not None
+                    for key, best in bests.items()
+                )
             )
             found.append(bests)
         for bests in found:
             for key, best in bests.items():
-                before[key] = _merge(before.get(key, Best()), best)
-    return total
+                before[key] = merge(before.get(key, Best()), best)
+        counts.append(batch_counts)
+    return counts
 
 
-def _merge(a: Best, b: Best) -> Best:
+def merge(a: Best, b: Best) -> Best:
+    """The better of two bests, value by value."""
     return Best(
         weight_kg=_top((a.weight_kg, b.weight_kg)),
         reps=_top((a.reps, b.reps)),

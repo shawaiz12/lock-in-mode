@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response, status
@@ -5,8 +6,15 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.api.deps import AppleIdentity, CurrentUser, DbSession, GoogleIdentity
+from lock_in_mode_api.api.deps import (
+    AppleIdentity,
+    CurrentUser,
+    DbSession,
+    GoogleIdentity,
+    ProUser,
+)
 from lock_in_mode_api.api.errors import (
+    ExerciseNotTrained,
     ProfileNotFound,
     ProviderAccountInUse,
     ProviderAlreadyLinked,
@@ -15,7 +23,9 @@ from lock_in_mode_api.api.rate_limit import export_rate_limit
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason
 from lock_in_mode_api.schemas.buddy import BuddyRead, BuddyWrite
+from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
+from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
 from lock_in_mode_api.schemas.week import WeekRead
@@ -24,7 +34,9 @@ from lock_in_mode_api.services import account as account_service
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
+from lock_in_mode_api.services import history as history_service
 from lock_in_mode_api.services import muscles as muscle_service
+from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
 from lock_in_mode_api.services import week as week_service
@@ -133,7 +145,8 @@ async def delete_me(
 )
 async def export_my_data(user: CurrentUser, session: DbSession) -> Any:
     """ "Download my data" (ADR 0027): one JSON file with the account, profile, every plan
-    and workout, every logged set, progress, swaps, comebacks and usage events. Guests too.
+    and workout, every logged set, progress, swaps, comebacks, usage events and Pro
+    passes. Guests too.
 
     Not in it: sign-in tokens and Google/Apple account ids (`signed_in_with` names the
     linked providers). 3 per account per hour; a 4th gets 429 `rate_limited`. An account
@@ -223,6 +236,48 @@ async def pick_buddy(user: CurrentUser, body: BuddyWrite, session: DbSession) ->
         return await buddy_service.pick(session, user.id, body.buddy)
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
+
+
+# --- Lock In Pro and deeper progress (ADR 0041) -------------------------------------------
+
+
+@router.get("/pro")
+async def read_pro(user: CurrentUser, session: DbSession) -> ProRead:
+    """Free or Pro, and what the Pro screen offers: yearly first (with the free trial),
+    then monthly, in US dollars (the store shows local prices at launch)."""
+    return await pro_service.read_pro(session, user.id)
+
+
+@router.post("/pro/interest", status_code=status.HTTP_204_NO_CONTENT)
+async def say_pro_interest(user: CurrentUser, body: ProInterest, session: DbSession) -> None:
+    """ "Get Pro" tapped before buying is open: counted (a usage event), nothing else."""
+    await pro_service.say_interest(session, user.id, body.plan, body.placement)
+
+
+@router.get("/history")
+async def read_history(user: CurrentUser, session: DbSession) -> HistoryRead:
+    """Every exercise trained so far with its first top set and its best, most recent
+    first. Free for everyone; each one's history and the block trends are Pro."""
+    return await history_service.read_history(session, user.id)
+
+
+@router.get("/history/exercises/{exercise_id}")
+async def read_exercise_history(
+    user: ProUser, exercise_id: uuid.UUID, session: DbSession
+) -> ExerciseHistory:
+    """One lift over time (Pro): a point per workout, every new best as it happened.
+    403 `pro_required` when free; 404 `exercise_not_trained` when never logged."""
+    try:
+        return await history_service.read_exercise(session, user.id, exercise_id)
+    except history_service.ExerciseNotTrainedError as exc:
+        raise ExerciseNotTrained("No sets logged for this exercise yet") from exc
+
+
+@router.get("/history/blocks")
+async def read_block_trends(user: ProUser, session: DbSession) -> BlocksRead:
+    """How each training block compares (Pro): workouts, sets, reps, kg moved, holds and
+    new bests per block. 403 `pro_required` when free."""
+    return await history_service.read_blocks(session, user.id)
 
 
 # --- linking a guest to Google / Apple (ADR 0006) ------------------------------------

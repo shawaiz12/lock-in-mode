@@ -29,6 +29,7 @@ from lock_in_mode_api.models import (
     PlannedWorkout,
     PlannedWorkoutExercise,
     Profile,
+    ProPass,
     SetLog,
     SwappedOutExercise,
     User,
@@ -110,6 +111,7 @@ async def build_export(session: AsyncSession, user_id: uuid.UUID) -> dict[str, A
     comebacks = await _rows(session, Comeback, mine(Comeback), Comeback.started_at)
     events = await _rows(session, Event, mine(Event), Event.at, Event.id)
     xp = await _rows(session, XpEvent, mine(XpEvent), XpEvent.created_at, XpEvent.id)
+    pro = await _rows(session, ProPass, mine(ProPass), ProPass.starts_at, ProPass.id)
 
     used = {r["exercise_id"] for r in [*planned, *targets, *swapped]}
     names: dict[uuid.UUID, str] = {
@@ -159,4 +161,5 @@ async def build_export(session: AsyncSession, user_id: uuid.UUID) -> dict[str, A
         "comebacks": [_drop(c, "user_id") for c in comebacks],
         "usage_events": [_drop(e, "user_id") for e in events],
         "xp": [_drop(x, "user_id") for x in xp],
+        "pro_passes": [_drop(p, "user_id") for p in pro],
     }

@@ -11,6 +11,7 @@ from lock_in_mode_api.api.errors import (
     InvalidAccessToken,
     InvalidIdToken,
     NotAuthenticated,
+    ProRequired,
     ProviderUnavailable,
 )
 from lock_in_mode_api.core.db import get_db_session
@@ -25,6 +26,7 @@ from lock_in_mode_api.core.identity import (
 from lock_in_mode_api.core.security import InvalidAccessTokenError, decode_access_token
 from lock_in_mode_api.models import User
 from lock_in_mode_api.schemas.auth import AppleIdTokenRequest, IdTokenRequest
+from lock_in_mode_api.services import pro as pro_service
 
 # Request-scoped database session.
 type DbSession = Annotated[AsyncSession, Depends(get_db_session)]
@@ -54,6 +56,17 @@ async def get_current_user(
 
 # Any endpoint that takes `user: CurrentUser` requires a valid access token.
 type CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_pro_user(user: CurrentUser, session: DbSession) -> User:
+    """A signed-in user with Lock In Pro running, else 403 `pro_required` (ADR 0041)."""
+    if not await pro_service.is_pro(session, user.id):
+        raise ProRequired("This is part of Lock In Pro")
+    return user
+
+
+# Only what Pro adds takes `user: ProUser`. Free stays free: nothing else does (ADR 0041).
+type ProUser = Annotated[User, Depends(get_pro_user)]
 
 
 # --- Google / Apple ID tokens (ADR 0005) ----------------------------------------------

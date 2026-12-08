@@ -52,6 +52,7 @@ from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import comeback as comeback_service
 from lock_in_mode_api.services import events, sign_in_offer
 from lock_in_mode_api.services import plans as plan_service
+from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import progress as progress_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
@@ -296,9 +297,13 @@ async def finish_session(
     block_complete = await plan_service.note_block_complete(session, user_id)
     # Guests at their 3rd or 10th workout or first finished block (ADR 0026).
     offer = await sign_in_offer.offer_after_finish(session, user_id, block_complete=block_complete)
+    trained = len(await week_service.trained_at(session, user_id))
+    # Lock In Pro, first offered after workout 1 is done, never before (ADR 0041).
+    offer_pro = trained == 1 and not await pro_service.is_pro(session, user_id)
+    if offer_pro:
+        await events.pro_offered(session, user_id)
     await session.commit()
     plan = await plan_service.get_current_plan(session, user_id)
-    trained = len(await week_service.trained_at(session, user_id))
     has_reminder = await session.scalar(
         select(User.reminder_at.is_not(None)).where(User.id == user_id)
     )
@@ -317,6 +322,7 @@ async def finish_session(
         xp=closed.xp,
         week=await week_service.read_week(session, user_id),
         offer_reminder=trained == 1 and not has_reminder,
+        offer_pro=offer_pro,
         buddy=await buddy_service.moment(session, user_id, finished.finished_at),
     )
 
