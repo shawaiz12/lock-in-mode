@@ -2,7 +2,7 @@
 
 Same address as the API, so the page's calls to /api/v1/waitlist need no CORS, and one
 deploy ships both. The HTML is one template; everything it promises (the founding offer,
-early access for the top of the line, the launch month) comes from settings, so a change
+early access for the top of the line, when it launches) comes from settings, so a change
 of plan is a setting, not an edit to the page.
 
 .NET: like an ASP.NET Core Razor Page in the same app as the API, with UseStaticFiles for
@@ -62,43 +62,27 @@ def _template() -> Template:
 
 
 def _offer_parts() -> dict[str, str]:
-    """The founding-member offer in the four places it shows, or nothing at all when the
-    discount is 0 (the page never mentions an offer that isn't there)."""
+    """The founding-member offer in the places it shows, or nothing at all when the discount
+    is 0 (the page never mentions an offer that isn't there)."""
     pct = settings.waitlist_founding_discount_percent
-    top = settings.waitlist_top_spots
     if pct == 0:
         return {
             "offer_strip": "",
             "founding_note": "",
-            "perks_section": "",
             "faq_discount": "",
             "share_pitch": "Each friend who joins with your link moves you up the line.",
         }
     return {
         "offer_strip": (
             f'<p class="offer"><strong>Join before launch: {pct}% off</strong> '
-            "your first year of Pro, plus a Founding badge in the app. Everyone on the list "
-            "before launch gets it.</p>"
+            "your first year of Pro, plus a Founding badge.</p>"
         ),
         "founding_note": (
             '<p class="founding">Founding member: your '
             f"{pct}% off the first year of Pro is saved. Your launch email says how to "
             "claim it.</p>"
         ),
-        "perks_section": (
-            '<section class="section perks"><h2>Founding member perks</h2>'
-            '<ul class="perk-list">'
-            f'<li class="card gold"><strong>{pct}% off</strong>'
-            "<span>your first year of Pro</span></li>"
-            '<li class="card"><strong>Founding badge</strong>'
-            "<span>in the app, for good</span></li>"
-            f'<li class="card"><strong>Top {top}</strong>'
-            "<span>get the app before everyone else</span></li>"
-            "</ul>"
-            '<p class="fine">Only for people who join before launch. Pro\'s price is '
-            "announced at launch.</p></section>"
-        ),
-        "faq_discount": f" Founding members get {pct}% off the first year.",
+        "faq_discount": f" Everyone who joins before launch gets {pct}% off the first year.",
         "share_pitch": (
             f"Bring your friends: everyone who joins before launch gets {pct}% off too, and "
             "each one who joins with your link moves you up the line."

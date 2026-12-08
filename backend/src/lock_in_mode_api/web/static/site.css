@@ -1,4 +1,5 @@
-/* The waitlist page (ADR 0037). Same palette and feel as the app (ADR 0036):
+/* The waitlist page (ADR 0037, redesigned in 0040 to look like Home). Same palette and feel
+   as the app (ADR 0036):
    cream / pure black, brand orange, gold only for rewards, Rubik, chunky cards. */
 
 @font-face { font-family: "Rubik"; font-weight: 400; font-display: swap; src: url("/static/fonts/rubik-400.woff2") format("woff2"); }
@@ -11,6 +12,7 @@
   --text: #2B2118; --muted: #6B5B49; --brand: #E14705; --button: #D44204; --on-button: #FFFFFF;
   --lip: #A33203; --gold: #FFB800; --gold-text: #8A5A00; --outline: #2B2118;
   --chip: #FBD3B5; --chip-text: #7A2802; --danger: #B3261E; --wa: #0F7A40; --wa-lip: #0B5E31;
+  --sky: #FFD7AE; --sun: #FFC94D; --hill: #8CC46A; --hill-back: #B7D98C; --cloud: #FFF6E3;
   --radius: 18px;
 }
 @media (prefers-color-scheme: dark) {
@@ -18,6 +20,7 @@
     --ground: #000000; --card: #141414; --edge: #2A2A2A; --line: #1F1F1F; --track: #262626;
     --text: #FFFFFF; --muted: #A6A6A6; --lip: #8F2C02; --gold-text: #FFB800; --outline: #262626;
     --chip: #2A1206; --chip-text: #FFB48A; --danger: #FF6B5E; --wa-lip: #07401F;
+    --sky: #2A1408; --sun: #FFB45C; --hill: #2E4A26; --hill-back: #3D5E32; --cloud: #1E1E1E;
   }
 }
 
@@ -70,17 +73,49 @@ a { color: inherit; }
 .small-button.danger { color: var(--danger); }
 .text-button { background: none; border: 0; padding: 8px 0; color: var(--muted); font: 400 14px "Rubik", system-ui, sans-serif; text-decoration: underline; cursor: pointer; }
 
-/* --- hero --------------------------------------------------------------------------- */
+/* --- hero: the headline, Home's HUD + world card, the form (ADR 0040) ---------------- */
 main { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-.hero { display: grid; gap: 32px; padding: 28px 0 24px; }
-.hero-copy { display: grid; gap: 18px; max-width: 560px; }
+.hero { display: grid; gap: 18px; padding: 20px 0 24px; }
+.hero-copy { display: grid; gap: 12px; }
 .chip {
   justify-self: start; background: var(--chip); color: var(--chip-text); border-radius: 999px;
   padding: 6px 12px; font-weight: 600; font-size: 14px;
 }
-h1 { font-size: clamp(38px, 10vw, 64px); }
+h1 { font-size: clamp(34px, 9vw, 60px); }
 .hl { color: var(--brand); display: block; }
-.lead { font-size: 18px; color: var(--muted); max-width: 34em; }
+
+/* Home, as in the app (ADR 0036/0038): the HUD, then the world card where the buddy lives */
+.home { display: grid; gap: 10px; }
+.hud { display: flex; align-items: center; gap: 10px; }
+.lvl { background: var(--button); color: #fff; font-weight: 800; border-radius: 10px; padding: 6px 9px; font-size: 14px; }
+.xp { flex: 1; height: 14px; border-radius: 999px; background: var(--track); border: 2px solid var(--outline); overflow: hidden; }
+.xp-fill { display: block; height: 100%; width: 32%; background: var(--gold); }
+.streak { font-weight: 800; font-size: 14px; color: var(--gold-text); border: 2px solid var(--gold); border-radius: 999px; padding: 4px 10px; }
+.world {
+  position: relative; height: 236px; border-radius: 24px; overflow: hidden;
+  border: 2px solid var(--edge); border-bottom-width: 5px; background: var(--sky);
+}
+.sun { position: absolute; left: 24px; top: 22px; width: 60px; height: 60px; border-radius: 50%; background: var(--sun); }
+.cloud { position: absolute; left: 28%; top: 36px; width: 80px; height: 22px; border-radius: 11px; background: var(--cloud); }
+.cloud.small { left: calc(28% + 42px); top: 24px; width: 44px; height: 28px; border-radius: 14px; }
+.hill { position: absolute; height: 150px; border-radius: 400px; }
+.hill.back { left: -30px; right: -30px; bottom: -70px; background: var(--hill-back); }
+.hill.left { left: -60px; width: 300px; bottom: -92px; background: var(--hill); }
+.hill.right { right: -60px; width: 300px; bottom: -102px; background: var(--hill); }
+.bubble {
+  position: absolute; right: 12px; top: 14px; max-width: 46%; padding: 7px 11px;
+  background: #FFF6E3; color: #2B2118; border: 2px solid #2B2118; border-radius: 14px;
+  font-weight: 600; font-size: 13px; line-height: 1.3;
+}
+.buddies {
+  position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center;
+  align-items: flex-end; gap: 4px;
+}
+.buddy { width: 96px; height: auto; }
+.strip {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 12px; text-align: center;
+  background: rgba(43, 33, 24, 0.82); color: #FFE9BD; font-weight: 600; font-size: 13px;
+}
 
 .join form { display: grid; gap: 12px; }
 .label { font-weight: 600; font-size: 15px; }
@@ -137,56 +172,21 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .leave-confirm { display: grid; gap: 10px; padding: 12px; border-radius: 12px; border: 2px solid var(--line); }
 .leave-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* --- the "peek at Home" art (real features, example numbers) ------------------------ */
-.hero-art { display: flex; justify-content: center; }
-.phone {
-  width: min(340px, 100%); border-radius: 36px; padding: 22px 18px; display: grid; gap: 14px;
-  background: var(--card); border: 2px solid var(--edge); border-bottom-width: 6px;
-  box-shadow: 0 24px 60px -30px rgba(0,0,0,.45);
+/* --- below the fold: three tiles like Home's, and the questions ---------------------- */
+.tiles { display: grid; gap: 10px; padding: 12px 0 28px; }
+.tile {
+  background: var(--card); border: 2px solid var(--edge); border-bottom-width: 5px;
+  border-radius: 20px; padding: 14px 16px; display: grid; gap: 2px;
 }
-.peek { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.hud { display: flex; align-items: center; gap: 10px; }
-.lvl { background: var(--button); color: #fff; font-weight: 800; border-radius: 10px; padding: 6px 9px; font-size: 14px; }
-.xp { flex: 1; height: 14px; border-radius: 999px; background: var(--track); border: 2px solid var(--outline); overflow: hidden; }
-.xp-fill { display: block; height: 100%; width: 32%; background: var(--gold); }
-.streak { font-weight: 800; font-size: 14px; color: var(--gold-text); border: 2px solid var(--gold); border-radius: 999px; padding: 4px 10px; }
-.ring-row { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--ground); }
-.ring {
-  width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: conic-gradient(var(--brand) 0 33%, var(--track) 33% 100%);
-}
-.ring span { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--ground); font-weight: 800; }
-.ring-title { font-weight: 800; }
-.ring-sub, .next-sub { font-size: 14px; color: var(--muted); }
-.next { padding: 14px; border-radius: 16px; border: 2px solid var(--edge); }
-.next-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
-.next-title { font-weight: 800; font-size: 20px; }
-.best { font-weight: 600; border-radius: 14px; padding: 10px 12px; border: 2px solid var(--gold);
-  background: color-mix(in srgb, var(--gold) 20%, var(--card)); }
-
-/* --- sections ----------------------------------------------------------------------- */
-.section { padding: 36px 0; display: grid; gap: 20px; }
-h2 { font-size: clamp(28px, 6vw, 40px); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.steps li { display: grid; gap: 8px; }
-.step-n { width: 36px; height: 36px; border-radius: 10px; background: var(--button); color: #fff; display: grid; place-items: center; font-weight: 800; }
-h3 { font-size: 22px; }
-.steps p, .split p { color: var(--muted); }
-.split { align-items: start; }
-.split > div { display: grid; gap: 14px; }
-.fits { list-style: none; margin: 0; display: grid; gap: 12px; }
-.fits li { padding-left: 30px; position: relative; font-weight: 600; }
-.fits li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 6px; background: var(--brand); }
-.perk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.perk-list li { display: grid; gap: 4px; }
-.perk-list strong { font-size: 24px; font-weight: 800; }
-.perk-list .gold { border-color: var(--gold); }
-.perk-list .gold strong { color: var(--gold-text); }
-.faq details { border-bottom: 2px solid var(--line); padding: 14px 0; }
-.faq summary { font-weight: 600; cursor: pointer; font-size: 18px; list-style-position: outside; }
+.tile-title { font-weight: 800; font-size: 18px; }
+.tile-line { color: var(--muted); font-size: 15px; }
+h2 { font-size: clamp(26px, 6vw, 36px); }
+.faq { display: grid; gap: 8px; padding: 8px 0 24px; }
+.faq details { border-bottom: 2px solid var(--line); padding: 12px 0; }
+.faq summary { font-weight: 600; cursor: pointer; font-size: 17px; list-style-position: outside; }
 .faq details p { margin-top: 8px; color: var(--muted); }
 
-.foot { max-width: 1120px; margin: 0 auto; padding: 32px 20px 96px; display: grid; gap: 10px; justify-items: start; }
+.foot { max-width: 1120px; margin: 0 auto; padding: 24px 20px 96px; display: grid; gap: 10px; justify-items: start; }
 .social { display: flex; gap: 18px; font-weight: 600; }
 
 .sticky {
@@ -195,10 +195,27 @@ h3 { font-size: 22px; }
   border-top: 2px solid var(--line);
 }
 
+/* Dark: the cream sticker border round the buddies, as in the app (bible Sheet 7) */
+@media (prefers-color-scheme: dark) {
+  .buddy {
+    filter: drop-shadow(2px 0 0 #FFF1D6) drop-shadow(-2px 0 0 #FFF1D6)
+      drop-shadow(0 2px 0 #FFF1D6) drop-shadow(0 -2px 0 #FFF1D6);
+  }
+}
+
 @media (min-width: 900px) {
-  .hero { grid-template-columns: 1.1fr 0.9fr; align-items: center; padding-top: 48px; }
-  .steps, .perk-list { grid-template-columns: repeat(3, 1fr); }
-  .split { grid-template-columns: 1.1fr 0.9fr; gap: 40px; }
+  .hero {
+    grid-template-columns: 1fr 1fr; grid-template-areas: "copy home" "join home";
+    column-gap: 48px; align-items: start; padding-top: 44px;
+  }
+  .hero-copy { grid-area: copy; }
+  .home { grid-area: home; }
+  .join-wrap { grid-area: join; }
+  .world { height: 340px; }
+  .cloud { left: 40%; }
+  .cloud.small { left: calc(40% + 42px); }
+  .buddy { width: 136px; }
+  .tiles { grid-template-columns: repeat(3, 1fr); }
   .share-buttons { grid-template-columns: 1fr 1fr; }
   .sticky { display: none !important; }
 }

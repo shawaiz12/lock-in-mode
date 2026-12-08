@@ -97,8 +97,9 @@ class Settings(BaseSettings):
     # The page shows "N people locked in" only from this many (a real count, never padded;
     # a tiny number reads as "nobody's here").
     waitlist_count_shown_from: int = Field(default=100, ge=0)
-    # Shown on the page: when the app comes out. Words, so "Early 2027" works too.
-    waitlist_launch_label: str = "December 2026"
+    # Shown on the page as "Launching <this>": when the app comes out. Words, so a month
+    # ("January 2027") works too once the date is firm (ADR 0040: "soon" until then).
+    waitlist_launch_label: str = "soon"
     # New signups per IP address per hour (on top of the per-minute limit): people
     # behind one mobile carrier share an IP, so it's generous; scripts making fake
     # friends to climb the line hit it fast.
