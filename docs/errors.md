@@ -23,10 +23,12 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`invalid_access_token`](#invalid_access_token) | 401 | Access token expired, invalid, or its user is gone or waiting to be deleted | Refresh once, then retry |
 | [`invalid_refresh_token`](#invalid_refresh_token) | 401 | Refresh token unknown, expired, revoked or reused | Sign in again |
 | [`invalid_id_token`](#invalid_id_token) | 401 | Google/Apple token didn't verify (or wrong nonce) | Restart the Google/Apple sign-in |
+| [`pro_required`](#pro_required) | 403 | This is part of Lock In Pro and the user is on the free plan | Open the Pro screen |
 | [`not_found`](#not_found) | 404 | No such endpoint or resource | Bug in the app |
 | [`profile_not_found`](#profile_not_found) | 404 | The user hasn't finished onboarding | Show onboarding |
 | [`plan_not_found`](#plan_not_found) | 404 | The user has no plan yet | Call `POST /plans` (after the safety screen) |
 | [`block_complete`](#block_complete) | 404 | Every workout of the block is done or skipped | Show "Block complete!", then `POST /plans` |
+| [`exercise_not_trained`](#exercise_not_trained) | 404 | A lift's history for an exercise with no logged sets | Go back to the progress list |
 | [`session_not_found`](#session_not_found) | 404 | No workout in progress, or no such session | Show the home screen |
 | [`waitlist_entry_not_found`](#waitlist_entry_not_found) | 404 | No one on the waitlist has this link code or private key | The page forgets what it saved and shows the join form |
 | [`method_not_allowed`](#method_not_allowed) | 405 | Wrong HTTP method | Bug in the app |
@@ -67,6 +69,11 @@ Sent with `WWW-Authenticate: Bearer`.
 The Google or Apple ID token failed verification: bad signature, wrong app (audience),
 expired, or, for Apple, a nonce that doesn't match. Sent with `WWW-Authenticate: Bearer`.
 
+## pro_required
+Something only Lock In Pro has (a lift's history, the block trends), asked for by someone
+on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
+Pro screen. Nothing that is free ever answers this: free stays free.
+
 ## not_found
 No endpoint at this path, or the requested resource doesn't exist.
 
@@ -86,6 +93,12 @@ the first block ([ADR 0017](decisions/0017-saving-and-serving-plans.md)).
 `GET /api/v1/plans/current/next`: every workout of the current block is done or skipped.
 The app shows "Block complete!" and a button that calls `POST /api/v1/plans` to start the
 next block. `GET /api/v1/plans/current` says the same with `block_complete: true`.
+
+## exercise_not_trained
+`GET /api/v1/me/history/exercises/{exercise_id}` for an exercise this user never logged a
+set of in a finished workout (or an id that doesn't exist)
+([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). The progress list only
+shows trained exercises, so this means the list was out of date: refresh it.
 
 ## session_not_found
 `GET /api/v1/sessions/current` when no workout is in progress (normal: show the home

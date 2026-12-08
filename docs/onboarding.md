@@ -56,6 +56,12 @@ set: "Stop if you feel sharp pain, dizziness or chest pain."
 4. **Next workout:** "Next: Thursday. Want a reminder?" A second workout is the next
    milestone, so point at it straight away.
 
+### Lock In Pro, after workout 1 (ADR 0041)
+The first Pro offer is a card at the very end of workout 1's finish screen, below the
+real progress: "See every lift grow…" with "See Pro ›". "Lock In: done" skips it, and
+nothing about Pro ever comes before workout 1. After that, Pro opens only when they reach
+for it: a lift's graph, "See how this block compares", or Settings.
+
 ## Sign-in prompts after that
 - At milestones only: first level-up, 3-day streak, trying to join a squad (squads need an
   account).

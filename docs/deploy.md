@@ -179,6 +179,18 @@ to change the defaults: `WAITLIST_FOUNDING_DISCOUNT_PERCENT` (50), `WAITLIST_TOP
 `--csv waitlist.csv` for the launch email. The CSV holds people's emails: keep it off
 GitHub and delete it when you're done.
 
+## 7. Giving Lock In Pro by hand (ADR 0041)
+Until store billing ships, Pro comes only from promo passes. Find the person's id (`id` in
+`GET /me`, or `account.id` in their "Download my data" file). With the Supabase values in
+your `.env` (session pooler, port 5432), from `backend/`:
+
+    uv run python -m lock_in_mode_api.pro_grant <user id> --days 30   # or --forever
+    uv run python -m lock_in_mode_api.pro_grant <user id> --end       # end their promos
+
+They see it the next time the app loads it (pull Settings, or reopen the app). Prices on
+the Pro screen come from `PRO_MONTHLY_PRICE_USD` (4.99), `PRO_YEARLY_PRICE_USD` (29.99) and
+`PRO_TRIAL_DAYS` (14) in Vercel's environment variables, only if you change the defaults.
+
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container
   host before the app earns money.** 1M invocations, 4 h of active CPU and 360 GB-h of
