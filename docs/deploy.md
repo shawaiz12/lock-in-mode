@@ -159,8 +159,10 @@ The API serves the waitlist page at `/`, so it's live at
 2. Vercel → project `lock-in-mode-api` → **Settings → Domains** → **Add** the domain
    (e.g. `lockinmode.app`), and `www.lockinmode.app` redirecting to it.
 3. Vercel shows the DNS records to create (an `A` record for the bare domain, a `CNAME`
-   for `www`). Add exactly those at the registrar. HTTPS is set up by Vercel once the
-   records are seen (minutes, sometimes up to a day).
+   for `www`). The domain's DNS lives in Cloudflare: add exactly those records there and
+   set each to **DNS only** (grey cloud, not proxied), or Vercel can't issue the
+   certificate. HTTPS is set up by Vercel once the records are seen (minutes, sometimes
+   up to a day).
 4. Open `https://<your domain>/`. The mobile app keeps using the `vercel.app` address;
    nothing else changes.
 
@@ -170,7 +172,7 @@ The API serves the waitlist page at `/`, so it's live at
 
 **Settings** (Vercel → Settings → Environment Variables, then redeploy), only if you want
 to change the defaults: `WAITLIST_FOUNDING_DISCOUNT_PERCENT` (50), `WAITLIST_TOP_SPOTS`
-(20), `WAITLIST_LAUNCH_LABEL` (December 2026), `WAITLIST_COUNT_SHOWN_FROM` (100).
+(20), `WAITLIST_LAUNCH_LABEL` (soon; shown as "Launching soon"), `WAITLIST_COUNT_SHOWN_FROM` (100).
 
 **Reading it:** with the Supabase values in your `.env` (session pooler, port 5432), from
 `backend/`: `uv run python -m lock_in_mode_api.waitlist_report --friends`, and
