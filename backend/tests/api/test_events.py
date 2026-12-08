@@ -146,7 +146,7 @@ async def test_a_guests_first_day(
     assert (await client.post(PLANS, headers=headers)).status_code == 201
     workout = await _do(client, headers, feedback="just_right")
 
-    signed_up, onboarding, plan, started, finished = await _events(db_session)
+    signed_up, onboarding, plan, started, finished, pro = await _events(db_session)
     assert signed_up.props == {"method": "guest"}
     assert (onboarding.name, onboarding.props) == (
         EventName.ONBOARDING_DONE,
@@ -170,6 +170,8 @@ async def test_a_guests_first_day(
         EventName.WORKOUT_FINISHED,
         {"number": 1, "kind": workout["kind"], "feedback": "just_right", "comeback": False},
     )
+    # The Pro card on workout 1's finish screen (ADR 0041), never before it.
+    assert (pro.name, pro.props) == (EventName.PRO_OFFERED, {"placement": "first_workout"})
     user = await db_session.scalar(select(User))
     assert user is not None
     assert {e.user_id for e in await _events(db_session)} == {user.id}
@@ -459,11 +461,14 @@ async def test_no_health_answers_or_free_text_in_any_event(
     await _skip_rest(client, headers)
     await client.post(PLANS, headers=headers)
     assert len(await _events(db_session, EventName.SIGN_IN_OFFERED)) == 1
+    interest = {"plan": "yearly", "placement": "first_workout"}
+    assert (await client.post(f"{ME}/pro/interest", json=interest, headers=headers)).is_success
 
     allowed = {
         "method", "provider", "goal", "level", "location", "days_per_week",
         "minutes_per_session", "block", "reason", "number", "kind", "feedback", "comeback",
-        "level_up_offered", "from", "to", "away_days", "weeks", "milestone",
+        "level_up_offered", "from", "to", "away_days", "weeks", "milestone", "placement",
+        "plan",
     }  # fmt: skip
     keys = {key for e in await _events(db_session) for key in e.props}
     assert keys <= allowed

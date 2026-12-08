@@ -6,6 +6,7 @@ The 30 days are faked by moving `users.delete_after` back (`_due`). Inside a tes
 database clock stands still (one transaction), so `now()` in the test equals the API's.
 """
 
+import uuid
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -28,7 +29,7 @@ from lock_in_mode_api.models.enums import LeavingReason
 from lock_in_mode_api.schemas.auth import TokenPair
 from lock_in_mode_api.seed.loader import load_exercises
 from lock_in_mode_api.seed.schema import load_library
-from lock_in_mode_api.services import account
+from lock_in_mode_api.services import account, pro
 from lock_in_mode_api.training.plan_types import is_weighted
 
 type MakeIdToken = Callable[..., str]
@@ -144,6 +145,7 @@ def test_the_user_tables_are_the_ones_we_expect() -> None:
         "comebacks",
         "events",
         "xp_events",
+        "pro_passes",
     }
 
 
@@ -192,8 +194,10 @@ async def _away(db: AsyncSession, days: int) -> None:
 
 async def _full_user(client: AsyncClient, db: AsyncSession, tokens: TokenPair) -> None:
     """Profile, plan, three trained workouts (targets, rungs, interval step), an exercise
-    swapped out because it hurt, and a comeback after 20 days away with its workout."""
+    swapped out because it hurt, a comeback after 20 days away with its workout, and a
+    Pro pass given by hand."""
     headers = _auth(tokens)
+    await pro.grant_promo(db, uuid.UUID(await _user_id(client, tokens)), 30)
     assert (await client.put(f"{ME}/profile", json=GYM, headers=headers)).is_success
     assert (await client.post(f"{ME}/safety-screen", json=ALL_NO, headers=headers)).is_success
     assert (await client.post("/api/v1/plans", headers=headers)).status_code == 201
