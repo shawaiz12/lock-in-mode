@@ -228,7 +228,8 @@ export interface paths {
         /**
          * Export My Data
          * @description "Download my data" (ADR 0027): one JSON file with the account, profile, every plan
-         *     and workout, every logged set, progress, swaps, comebacks and usage events. Guests too.
+         *     and workout, every logged set, progress, swaps, comebacks, usage events and Pro
+         *     passes. Guests too.
          *
          *     Not in it: sign-in tokens and Google/Apple account ids (`signed_in_with` names the
          *     linked providers). 3 per account per hour; a 4th gets 429 `rate_limited`. An account
@@ -329,6 +330,110 @@ export interface paths {
          * @description Pick or switch Mr. / Ms. Locked-In. Switching keeps the stage: the progress is theirs.
          */
         put: operations["pick_buddy_api_v1_me_buddy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/pro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Pro
+         * @description Free or Pro, and what the Pro screen offers: yearly first (with the free trial),
+         *     then monthly, in US dollars (the store shows local prices at launch).
+         */
+        get: operations["read_pro_api_v1_me_pro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/pro/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Pro Interest
+         * @description "Get Pro" tapped before buying is open: counted (a usage event), nothing else.
+         */
+        post: operations["say_pro_interest_api_v1_me_pro_interest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read History
+         * @description Every exercise trained so far with its first top set and its best, most recent
+         *     first. Free for everyone; each one's history and the block trends are Pro.
+         */
+        get: operations["read_history_api_v1_me_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/history/exercises/{exercise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Exercise History
+         * @description One lift over time (Pro): a point per workout, every new best as it happened.
+         *     403 `pro_required` when free; 404 `exercise_not_trained` when never logged.
+         */
+        get: operations["read_exercise_history_api_v1_me_history_exercises__exercise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/history/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Block Trends
+         * @description How each training block compares (Pro): workouts, sets, reps, kg moved, holds and
+         *     new bests per block. 403 `pro_required` when free.
+         */
+        get: operations["read_block_trends_api_v1_me_history_blocks_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -899,6 +1004,20 @@ export interface components {
              */
             nonce: string;
         };
+        /** BestRead */
+        BestRead: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** @description Which kind of best, as on the finish screen. */
+            kind: components["schemas"]["Measure"];
+            /** Value */
+            value: number;
+            /** Previous */
+            previous: number;
+        };
         /**
          * BestsRead
          * @description The "new bests" tile: every new best ever made, counted the way each finish screen
@@ -907,6 +1026,52 @@ export interface components {
         BestsRead: {
             /** Total */
             total: number;
+        };
+        /** BlockTrend */
+        BlockTrend: {
+            /** Block */
+            block: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Current
+             * @description The block being trained now.
+             */
+            current: boolean;
+            /** Workouts Planned */
+            workouts_planned: number;
+            /**
+             * Workouts
+             * @description Workouts trained in it.
+             */
+            workouts: number;
+            /** Sets */
+            sets: number;
+            /** Reps */
+            reps: number;
+            /**
+             * Volume Kg
+             * @description kg × reps over every set with a weight.
+             */
+            volume_kg: number;
+            /** Hold Seconds */
+            hold_seconds: number;
+            /**
+             * Bests
+             * @description New bests made in it.
+             */
+            bests: number;
+        };
+        /**
+         * BlocksRead
+         * @description How each training block compares (Pro), block 1 first.
+         */
+        BlocksRead: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockTrend"][];
         };
         /**
          * BodyArea
@@ -1114,6 +1279,25 @@ export interface components {
             /** Alternatives */
             alternatives: components["schemas"]["ExerciseRef"][];
         };
+        /**
+         * ExerciseHistory
+         * @description One lift over time (Pro): a point per workout and every new best as it happened.
+         */
+        ExerciseHistory: {
+            exercise: components["schemas"]["ExerciseRef"];
+            /** @description How it's measured: "weight" (kg, the heaviest set), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
+            measure: components["schemas"]["Measure"];
+            /**
+             * Points
+             * @description Oldest first.
+             */
+            points: components["schemas"]["HistoryPoint"][];
+            /**
+             * Bests
+             * @description Every new best, oldest first.
+             */
+            bests: components["schemas"]["BestRead"][];
+        };
         /** ExercisePage */
         ExercisePage: {
             /** Items */
@@ -1127,6 +1311,35 @@ export interface components {
              * @description Exercises matching the filters, across all pages.
              */
             total: number;
+        };
+        /**
+         * ExerciseProgress
+         * @description One row of the list: the first workout's top set and the best so far.
+         */
+        ExerciseProgress: {
+            exercise: components["schemas"]["ExerciseRef"];
+            /** @description How it's measured: "weight" (kg, the heaviest set), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
+            measure: components["schemas"]["Measure"];
+            /**
+             * First
+             * @description The top set of the first workout with it.
+             */
+            first: number;
+            /**
+             * Best
+             * @description The best set ever, in the same measure.
+             */
+            best: number;
+            /**
+             * Workouts
+             * @description Workouts it was trained in.
+             */
+            workouts: number;
+            /**
+             * Last Trained At
+             * Format: date-time
+             */
+            last_trained_at: string;
         };
         /**
          * ExerciseRef
@@ -1227,6 +1440,40 @@ export interface components {
          * @enum {string}
          */
         Goal: "build_muscle" | "strength" | "lose_fat" | "stamina" | "stay_active";
+        /** HistoryPoint */
+        HistoryPoint: {
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /**
+             * Value
+             * @description The workout's top set, in the exercise's measure.
+             */
+            value: number;
+            /** Sets */
+            sets: number;
+            /**
+             * Volume
+             * @description All the work in the measure: kg × reps, every rep, or every second.
+             */
+            volume: number;
+        };
+        /**
+         * HistoryRead
+         * @description Every exercise trained so far (main part and finishers), most recently trained
+         *     first. Free for everyone; tapping one opens its history, which is Pro.
+         */
+        HistoryRead: {
+            /**
+             * Pro
+             * @description Pro is running: the history and block trends are open.
+             */
+            pro: boolean;
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseProgress"][];
+        };
         /**
          * IdTokenRequest
          * @description Google sign-in: just the ID token the app got from Google.
@@ -1375,6 +1622,8 @@ export interface components {
          * @enum {string}
          */
         Location: "home" | "gym";
+        /** @enum {string} */
+        Measure: "weight" | "reps" | "seconds";
         /**
          * MovementSlot
          * @description A job in a workout template; different exercises fill it for different users.
@@ -1618,6 +1867,75 @@ export interface components {
             /** @description null until this exercise is first logged. */
             last: components["schemas"]["LastResult"] | null;
         };
+        /**
+         * ProInterest
+         * @description "Get Pro" was tapped while buying isn't open yet: which plan, from where.
+         */
+        ProInterest: {
+            plan: components["schemas"]["ProPlan"];
+            placement: components["schemas"]["ProPlacement"];
+        };
+        /**
+         * ProPlacement
+         * @description Where the Pro screen was opened from (ADR 0041), so each placement can be measured.
+         * @enum {string}
+         */
+        ProPlacement: "first_workout" | "pro_feature" | "block_complete" | "settings";
+        /**
+         * ProPlan
+         * @description The two plans on the Pro screen (ADR 0041): yearly first, one shorter one.
+         * @enum {string}
+         */
+        ProPlan: "yearly" | "monthly";
+        /** ProPlanRead */
+        ProPlanRead: {
+            plan: components["schemas"]["ProPlan"];
+            /**
+             * Price Usd
+             * @description The whole price per period, in US dollars.
+             */
+            price_usd: number;
+            /**
+             * Trial Days
+             * @description Free days before the first charge (0: no trial).
+             */
+            trial_days: number;
+        };
+        /**
+         * ProRead
+         * @description What the Pro screen and Settings show. Buying opens at launch (store billing needs
+         *     an app build of its own), so there is no "buy" here yet.
+         */
+        ProRead: {
+            /**
+             * Pro
+             * @description A Pro pass is running now.
+             */
+            pro: boolean;
+            /** @description Where the running pass came from; null: free. */
+            source: components["schemas"]["ProSource"] | null;
+            /**
+             * Ends At
+             * @description When the running pass ends; null: free, or a promo with no end.
+             */
+            ends_at: string | null;
+            /**
+             * Plans
+             * @description Yearly first (the default), then monthly.
+             */
+            plans: components["schemas"]["ProPlanRead"][];
+            /**
+             * Founding Discount Percent
+             * @description Founding members (the waitlist) get this % off their first year; 0: none.
+             */
+            founding_discount_percent: number;
+        };
+        /**
+         * ProSource
+         * @description Where a Pro pass came from (ADR 0041). Only `promo` is granted before store billing.
+         * @enum {string}
+         */
+        ProSource: "trial" | "store" | "founding" | "promo";
         /**
          * Problem
          * @description RFC 9457 problem details. Clients branch on `code`.
@@ -1939,6 +2257,12 @@ export interface components {
              * @default false
              */
             offer_reminder?: boolean;
+            /**
+             * Offer Pro
+             * @description Their first trained workout and not Pro: show the skippable Pro card (ADR 0041). Never before workout 1.
+             * @default false
+             */
+            offer_pro?: boolean;
             /** @description The buddy's moment (ADR 0039). null: the buddy is switched off, the profile is missing, or nothing was ticked. */
             buddy?: components["schemas"]["BuddyMoment"] | null;
         };
@@ -3251,6 +3575,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuddyRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_pro_api_v1_me_pro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    say_pro_interest_api_v1_me_pro_interest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProInterest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_history_api_v1_me_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_exercise_history_api_v1_me_history_exercises__exercise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseHistory"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_block_trends_api_v1_me_history_blocks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocksRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

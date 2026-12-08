@@ -2,6 +2,7 @@
  * Settings (ADR 0036), from the gear on Home:
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
+ *   Pro and progress  free or Pro, and "Your progress" (ADR 0041)
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
  *   Your data       "Share usage data", "Download my data", "Delete account"
@@ -9,16 +10,17 @@
  * Signing out comes with Google/Apple sign-in: a guest who signed out could never get
  * back in, so there's nothing to sign out of yet.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
+import { getPro, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
+import { passLine } from '@/features/pro/words';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
 import { useMe } from '@/state/reminders';
@@ -52,6 +54,7 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const buddy = useBuddy();
+  const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
   const shownBuddy = buddy.data?.enabled ? buddy.data : null;
   const download = useDownloadMyData();
   const share = useMutation({
@@ -92,6 +95,16 @@ export default function Settings() {
             last
           />
         ) : null}
+      </RowGroup>
+
+      <Label>Pro and progress</Label>
+      <RowGroup>
+        <Row
+          title="Lock In Pro"
+          value={pro.data ? passLine(pro.data) : undefined}
+          onPress={() => router.push('/lock-in-pro?from=settings' as Href)}
+        />
+        <Row title="Your progress" value="Every lift" onPress={() => router.push('/progress')} last />
       </RowGroup>
 
       <Label>Training</Label>

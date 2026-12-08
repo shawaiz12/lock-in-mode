@@ -39,6 +39,13 @@ export type Muscles = Schemas['MusclesRead'];
 export type MuscleGroup = Schemas['MuscleGroup'];
 export type MuscleHead = Schemas['MuscleHead'];
 export type LeavingReason = Schemas['LeavingReason'];
+export type Pro = Schemas['ProRead'];
+export type ProPlan = Schemas['ProPlan'];
+export type ProPlacement = Schemas['ProPlacement'];
+export type History = Schemas['HistoryRead'];
+export type ExerciseProgress = Schemas['ExerciseProgress'];
+export type ExerciseHistory = Schemas['ExerciseHistory'];
+export type BlockTrend = Schemas['BlockTrend'];
 
 /** openapi-fetch returns { data } or { error }; this turns the error into an ApiError. */
 function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
@@ -111,6 +118,35 @@ export async function getMuscles(): Promise<Muscles> {
 /** Every new best so far, for the "new bests" tile (ADR 0036). */
 export async function getBestsTotal(): Promise<number> {
   return unwrap(await api.GET('/api/v1/me/bests')).total;
+}
+
+/** Free or Pro, and what the Pro screen offers (ADR 0041). */
+export async function getPro(): Promise<Pro> {
+  return unwrap(await api.GET('/api/v1/me/pro'));
+}
+
+/** "Get Pro" tapped before buying opens: counted on the server, nothing else (ADR 0041). */
+export async function sayProInterest(plan: ProPlan, placement: ProPlacement): Promise<void> {
+  unwrapEmpty(await api.POST('/api/v1/me/pro/interest', { body: { plan, placement } }));
+}
+
+/** Every exercise trained so far, first top set → best (free, ADR 0041). */
+export async function getHistory(): Promise<History> {
+  return unwrap(await api.GET('/api/v1/me/history'));
+}
+
+/** One lift over time (Pro). 403 pro_required when free; 404 exercise_not_trained. */
+export async function getExerciseHistory(exerciseId: string): Promise<ExerciseHistory> {
+  return unwrap(
+    await api.GET('/api/v1/me/history/exercises/{exercise_id}', {
+      params: { path: { exercise_id: exerciseId } },
+    }),
+  );
+}
+
+/** How each block compares (Pro). 403 pro_required when free. */
+export async function getBlockTrends(): Promise<BlockTrend[]> {
+  return unwrap(await api.GET('/api/v1/me/history/blocks')).blocks;
 }
 
 /** The Lock In pact (ADR 0036): the last onboarding step. The drawing stays on the phone. */

@@ -1,0 +1,102 @@
+/**
+ * Words for Lock In Pro (ADR 0041). Pure, tested without screens.
+ *
+ * The trust rules (retention-knowledge.md, paywall source): yearly first with one shorter
+ * plan, a plain trial timeline, "cancel anytime", no fake countdowns, and the outcome in the
+ * person's own numbers. Free stays free, and the screen says so.
+ */
+import type { ExerciseProgress, Pro, ProPlacement, ProPlan } from '@/api/endpoints';
+import { changeLine, gainOf } from '@/features/history/words';
+
+type Plan = Pro['plans'][number];
+
+/** What Pro adds. `ready: false` is said as "Coming soon": promises match what's built. */
+export const FEATURES: { title: string; line: string; ready: boolean }[] = [
+  { title: 'Every lift over time', line: 'A graph per exercise and every new best as it happened.', ready: true },
+  { title: 'Block trends', line: 'How each training block compares: workouts, sets, kg moved.', ready: true },
+  { title: 'Buddy wardrobe', line: 'Outfits and colours for Mr. and Ms. Locked-In.', ready: false },
+  { title: 'New program styles', line: 'Focus blocks and skill tracks, like your first pull-up.', ready: false },
+  { title: 'A bigger freeze bank', line: 'Room for more of the freezes you earn.', ready: false },
+];
+
+export const FREE_STAYS_FREE =
+  'Free stays free: your workouts, plan, streak and freezes, XP, the muscle map and your buddy.';
+
+/** "$29.99" (always two decimals, the same on every phone). */
+export function money(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}
+
+export function planName(plan: ProPlan): string {
+  return plan === 'yearly' ? 'Yearly' : 'Monthly';
+}
+
+/** "$29.99 a year" / "$4.99 a month". */
+export function priceLine(plan: Plan): string {
+  return `${money(plan.price_usd)} ${plan.plan === 'yearly' ? 'a year' : 'a month'}`;
+}
+
+/** The yearly plan per month: "$2.50 a month". */
+export function perMonthLine(plan: Plan): string | null {
+  if (plan.plan !== 'yearly') return null;
+  return `${money(Math.round((plan.price_usd / 12) * 100) / 100)} a month`;
+}
+
+/** "Save 49%": yearly against 12 months, rounded DOWN so it never says more than it is. */
+export function saveLine(plans: Plan[]): string | null {
+  const yearly = plans.find((p) => p.plan === 'yearly');
+  const monthly = plans.find((p) => p.plan === 'monthly');
+  if (!yearly || !monthly) return null;
+  const save = Math.floor((1 - yearly.price_usd / (monthly.price_usd * 12)) * 100);
+  return save > 0 ? `Save ${save}%` : null;
+}
+
+/** The trial, step by step: what happens today, when the first charge comes, how to stop it. */
+export function trialSteps(plan: Plan): [string, string][] {
+  if (plan.trial_days <= 0) {
+    return [
+      ['Today', `Pro unlocks. ${priceLine(plan)}.`],
+      ['Any time', 'Cancel in your store’s subscriptions. Pro runs to the end of the month you paid for.'],
+    ];
+  }
+  const day = plan.trial_days;
+  return [
+    ['Today', `Pro unlocks, free for ${day} days.`],
+    [`Day ${day}`, `Your yearly plan starts: ${money(plan.price_usd)}.`],
+    ['Before then', `Cancel any time before day ${day} and pay nothing.`],
+  ];
+}
+
+/** The button's second line while buying isn't open yet. */
+export function launchDetail(pro: Pick<Pro, 'founding_discount_percent'>): string {
+  return pro.founding_discount_percent > 0
+    ? `Founding members get ${pro.founding_discount_percent}% off`
+    : 'Buying opens when the app launches';
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Settings' row value: "Free", "Pro", "Pro · until 3 Jan". */
+export function passLine(pro: Pick<Pro, 'pro' | 'ends_at'>): string {
+  if (!pro.pro) return 'Free';
+  if (!pro.ends_at) return 'Pro';
+  const end = new Date(pro.ends_at);
+  return `Pro · until ${end.getDate()} ${MONTHS[end.getMonth()]}`;
+}
+
+/** The outcome in their own numbers: the lift that grew most, "Push-up: 8 → 14 reps".
+ * null until something has grown (a first workout has nothing to show yet). */
+export function outcomeLine(exercises: ExerciseProgress[]): string | null {
+  const grown = exercises.filter((e) => e.best > e.first);
+  if (grown.length === 0) return null;
+  const top = grown.reduce((a, b) => (gainOf(b) > gainOf(a) ? b : a));
+  return `${top.exercise.name}: ${changeLine(top)}`;
+}
+
+const PLACEMENTS: ProPlacement[] = ['first_workout', 'pro_feature', 'block_complete', 'settings'];
+
+/** The Pro screen's `?from=`: where it was opened, so each placement can be measured. */
+export function placementFrom(from: string | string[] | undefined): ProPlacement {
+  const value = Array.isArray(from) ? from[0] : from;
+  return PLACEMENTS.find((p) => p === value) ?? 'pro_feature';
+}

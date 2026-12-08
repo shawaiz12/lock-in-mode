@@ -52,6 +52,12 @@ export const keys = {
   buddy: ['me', 'buddy'] as const,
   /** The "new bests" count (GET /me/bests). */
   bests: ['me', 'bests'] as const,
+  /** Free or Pro, and the offer (GET /me/pro, ADR 0041). */
+  pro: ['me', 'pro'] as const,
+  /** Deeper progress (ADR 0041): the list, then one lift and the blocks under it. */
+  history: ['me', 'history'] as const,
+  liftHistory: (id: string) => ['me', 'history', 'lift', id] as const,
+  blocks: ['me', 'history', 'blocks'] as const,
   /** The workout in progress on the server, if any (GET /sessions/current). */
   openSession: ['workout-session', 'open'] as const,
   exercise: (id: string) => ['exercise', id] as const,

@@ -78,6 +78,7 @@ function refresh(queryClient: QueryClient, before: Journal | null, after: Journa
     void queryClient.invalidateQueries({ queryKey: keys.muscles });
     void queryClient.invalidateQueries({ queryKey: keys.bests });
     void queryClient.invalidateQueries({ queryKey: keys.buddy });
+    void queryClient.invalidateQueries({ queryKey: keys.history }); // and each lift, the blocks
   }
 }
 
@@ -126,6 +127,11 @@ function Navigator() {
       <Stack.Protected guard={stage === 'plan'}>
         <Stack.Screen name="plan" />
         <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+        {/* Names longer than "plan": once a group unlocks, Expo Router opens its SHORTEST
+            route name first, and Home must be the one (a "pro" route opened instead). */}
+        <Stack.Screen name="lock-in-pro" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen
           name="workout/[id]/index"
           options={{ headerShown: true, title: '', animation: 'slide_from_right' }}

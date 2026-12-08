@@ -401,7 +401,8 @@ export function RowGroup({ children }: { children: ReactNode }) {
   return <View style={styles.rowGroup}>{children}</View>;
 }
 
-/** One tappable row: "Reminder ............ Mon, Wed · 6:30 pm". */
+/** One tappable row: "Reminder ............ Mon, Wed · 6:30 pm". No `onPress`: a row
+ * that only shows something (not a button, for screen readers too). */
 export function Row({
   title,
   value,
@@ -412,12 +413,21 @@ export function Row({
 }: {
   title: string;
   value?: string;
-  onPress: () => void;
+  onPress?: () => void;
   danger?: boolean;
   icon?: ReactNode;
   last?: boolean;
 }) {
   const styles = useStyles();
+  if (!onPress) {
+    return (
+      <View style={[styles.row, !last && styles.rowLine]}>
+        {icon}
+        <Text style={[styles.rowTitle, danger && styles.danger]}>{title}</Text>
+        {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"

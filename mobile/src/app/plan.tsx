@@ -18,7 +18,7 @@
  * workout gets ready. Changing answers and starting a block need a connection.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useIsFocused } from 'expo-router';
+import { type Href, router, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -221,6 +221,10 @@ function Week({ plan }: { plan: Plan }) {
         <Card>
           <Label>Block complete</Label>
           <Body>Every workout of this block is done. Well locked in.</Body>
+          <TextButton
+            title="See how this block compares ›"
+            onPress={() => router.push('/progress?from=block_complete' as Href)}
+          />
           {plan.level_up ? <ReadyForMore plan={plan} nextBlock={nextBlock} online={online} /> : null}
           {nextBlock.isError ? <Body>{describeError(nextBlock.error)}</Body> : null}
         </Card>

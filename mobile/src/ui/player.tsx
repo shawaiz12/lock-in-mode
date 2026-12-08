@@ -9,6 +9,7 @@
  *   ResultView    what moved up or back, the strength test, what's next
  *   SavedView     finished offline: saved on the phone, results once it's sent (ADR 0033)
  */
+import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -782,10 +783,16 @@ export function ResultView({
         <Card>
           <Label>Block complete</Label>
           <Body>Every workout of this block is done. Your next block is ready to start.</Body>
+          <TextButton
+            title="See how this block compares ›"
+            onPress={() => router.push('/progress?from=block_complete' as Href)}
+          />
         </Card>
       ) : null}
 
       {result.offer_reminder ? <ReminderOffer finishedAt={new Date(result.finished_at ?? result.started_at)} /> : null}
+
+      {result.offer_pro ? <ProCard /> : null}
 
       {result.sign_in_offer ? (
         <Card>
@@ -797,6 +804,19 @@ export function ResultView({
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+/** Lock In Pro, first offered here: after workout 1 is done, never before (ADR 0041). One
+ * card at the end of the screen, below the real progress; "Lock In: done" skips it. */
+function ProCard() {
+  return (
+    <Card>
+      <Label>Lock In Pro</Label>
+      <Body>See every lift grow: a graph per exercise and every new best as it happened.</Body>
+      <Body muted>Your workouts, streak and buddy stay free.</Body>
+      <OutlineButton title="See Pro ›" onPress={() => router.push('/lock-in-pro?from=first_workout' as Href)} />
+    </Card>
   );
 }
 

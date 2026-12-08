@@ -15,7 +15,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { getBestsTotal, getOrCreatePlan, getWeek, getXp, type Reminder, type Week } from '@/api/endpoints';
@@ -259,15 +259,23 @@ export function WeekTile({ waiting = 0 }: { waiting?: number }) {
   );
 }
 
+/** Every new best so far. A tap opens "Your progress" (ADR 0041): each lift, first → best. */
 export function BestsTile() {
   const styles = useStyles();
   const bests = useQuery({ queryKey: keys.bests, queryFn: getBestsTotal });
   const total = bests.data ?? 0;
   return (
-    <View style={[styles.tile, styles.tileSmall]} accessible accessibilityLabel={`${total} ${bestsWord(total)}`}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${total} ${bestsWord(total)}`}
+      accessibilityHint="Opens your progress"
+      onPress={() => router.push('/progress')}
+      style={({ pressed }) => [styles.tile, styles.tileSmall, pressed && styles.tileDown]}
+    >
       <Text style={styles.tileNumber}>{bests.data === undefined ? '–' : total}</Text>
       <Text style={styles.tileSmallText}>{bestsWord(total)}</Text>
-    </View>
+      <Text style={styles.tileLink}>Progress ›</Text>
+    </Pressable>
   );
 }
 
@@ -531,6 +539,8 @@ const useStyles = makeStyles((p) => ({
   tileLine: { fontFamily: font.bold, color: p.text, fontSize: 15, marginTop: 2 },
   tileNumber: { fontFamily: font.heavy, color: p.goldText, fontSize: 30 },
   tileSmallText: { fontFamily: font.bold, color: p.muted, fontSize: 12, marginTop: 4 },
+  tileLink: { fontFamily: font.bold, color: p.brand, fontSize: 12, marginTop: 4 },
+  tileDown: { borderBottomWidth: 2, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginVertical: 8 },
   time: { fontFamily: font.heavy, color: p.text, fontSize: 30 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
