@@ -1,9 +1,10 @@
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.api.deps import (
@@ -15,15 +16,18 @@ from lock_in_mode_api.api.deps import (
 )
 from lock_in_mode_api.api.errors import (
     ExerciseNotTrained,
+    MoveUnavailable,
     ProfileNotFound,
     ProviderAccountInUse,
     ProviderAlreadyLinked,
 )
-from lock_in_mode_api.api.rate_limit import export_rate_limit
+from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit
+from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason
 from lock_in_mode_api.schemas.buddy import BuddyRead, BuddyWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
+from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
@@ -35,6 +39,7 @@ from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
 from lock_in_mode_api.services import history as history_service
+from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services import muscles as muscle_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
@@ -236,6 +241,22 @@ async def pick_buddy(user: CurrentUser, body: BuddyWrite, session: DbSession) ->
         return await buddy_service.pick(session, user.id, body.buddy)
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
+
+
+# --- moving to another phone (ADR 0042) -------------------------------------------------
+
+
+@router.post("/move-code", dependencies=[Depends(move_code_limit)])
+async def make_move_code(
+    user: CurrentUser, redis: Annotated[Redis, Depends(get_redis)]
+) -> MoveCodeRead:
+    """A one-time code to type on another phone (or the iPhone Home Screen app): it signs
+    that device into this account. 10 minutes, once; a new code replaces the last."""
+    try:
+        code, expires_at = await move_service.create_code(redis, user.id)
+    except move_service.MoveUnavailableError as exc:
+        raise MoveUnavailable("Please try again in a minute") from exc
+    return MoveCodeRead(code=code, expires_at=expires_at)
 
 
 # --- Lock In Pro and deeper progress (ADR 0041) -------------------------------------------

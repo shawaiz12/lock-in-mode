@@ -138,3 +138,17 @@ async def waitlist_join_limit(
             "Too many signups from this network. Please try again later.",
             headers={"Retry-After": str(seconds_left)},
         )
+
+
+async def move_code_limit(user: CurrentUser, redis: Annotated[Redis, Depends(get_redis)]) -> None:
+    """Move codes (ADR 0042): `move_codes_per_hour` per account per clock hour. Each new
+    code replaces the last, so this only stops a loop from churning Redis."""
+    now = clock()
+    window = int(now // HOUR_SECONDS)
+    count = await _count(redis, f"rl:move-code:{user.id}:{window}", HOUR_SECONDS)
+    if count is not None and count > settings.move_codes_per_hour:
+        seconds_left = math.ceil((window + 1) * HOUR_SECONDS - now)
+        raise RateLimited(
+            "That's a lot of codes. Please try again later.",
+            headers={"Retry-After": str(seconds_left)},
+        )

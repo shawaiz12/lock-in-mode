@@ -26,6 +26,16 @@ from lock_in_mode_api.core.config import settings
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 
+# The web app (ADR 0042), served by main.py when CI has built it into backend/web_app/.
+WEB_APP_PATH = "/app"
+WEB_APP_DIR = "web_app"
+
+
+def web_app_built() -> bool:
+    """Is there a web app build next to the API (relative to where it runs: backend/)?"""
+    return (Path(WEB_APP_DIR) / "index.html").is_file()
+
+
 # The content types the page's files are served with, fixed here: Python asks the system,
 # and Windows can answer "application/octet-stream" for .woff2 or "text/plain" for .js
 # (a browser refuses to run a script sent as text/plain, given nosniff). Linux, where the

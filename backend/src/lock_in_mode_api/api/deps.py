@@ -3,7 +3,7 @@
 import asyncio
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +56,21 @@ async def get_current_user(
 
 # Any endpoint that takes `user: CurrentUser` requires a valid access token.
 type CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+PLATFORMS = frozenset({"ios", "android", "web"})
+
+
+def get_client_platform(
+    x_lock_in_platform: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> str | None:
+    """Which app sent this, from the `X-Lock-In-Platform` header the app adds (ADR 0042):
+    "ios", "android" or "web". Anything else (old apps, scripts): None."""
+    value = (x_lock_in_platform or "").strip().lower()
+    return value if value in PLATFORMS else None
+
+
+type ClientPlatform = Annotated[str | None, Depends(get_client_platform)]
 
 
 async def get_pro_user(user: CurrentUser, session: DbSession) -> User:

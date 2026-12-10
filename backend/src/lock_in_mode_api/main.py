@@ -45,6 +45,16 @@ app.include_router(v1.router)
 # The waitlist page (ADR 0037): / and its files under /static.
 app.include_router(site.router)
 app.mount("/static", site.static_files, name="static")
+# The web app (ADR 0042): the Expo app built for browsers, at /app. CI builds it into
+# backend/web_app/ before each deploy (it's never committed); Vercel serves those files
+# from its CDN and answers any other /app/... page with index.html, so a reload on
+# /app/settings still opens the app. Every API route wins over these files. Without a
+# build (locally, in tests) it isn't registered at all, so /app is a plain 404 rather
+# than an error. Relative to backend/, where Vercel and uvicorn both run.
+if site.web_app_built():
+    app.frontend(
+        site.WEB_APP_PATH, directory=site.WEB_APP_DIR, fallback="index.html", check_dir=False
+    )
 
 
 @app.get("/health/live", tags=["infrastructure"])

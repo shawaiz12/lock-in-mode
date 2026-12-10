@@ -168,6 +168,7 @@ class EventName(StrEnum):
     BUDDY_PICKED = "buddy_picked"  # ADR 0038
     PRO_OFFERED = "pro_offered"  # ADR 0041: the Pro card on workout 1's finish screen
     PRO_INTEREST = "pro_interest"  # ADR 0041: "Get Pro" tapped before buying is open
+    ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
 
 
 class Buddy(StrEnum):

@@ -112,6 +112,11 @@ class Settings(BaseSettings):
     pro_yearly_price_usd: float = Field(default=29.99, gt=0)
     pro_trial_days: int = Field(default=14, ge=0, le=31)
 
+    # Move to another phone (ADR 0042): how long a move code works, and how many codes
+    # one account may make per hour (each new one replaces the last).
+    move_code_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    move_codes_per_hour: int = Field(default=10, ge=1)
+
     @field_validator("jwt_secret")
     @classmethod
     def jwt_secret_must_be_long(cls, value: SecretStr) -> SecretStr:

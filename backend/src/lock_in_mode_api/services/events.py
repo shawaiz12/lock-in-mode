@@ -51,8 +51,14 @@ async def erase_all(session: AsyncSession, user_id: uuid.UUID) -> None:
 # --- one function per event ------------------------------------------------------------
 
 
-async def signed_up(session: AsyncSession, user_id: uuid.UUID, method: SignUpMethod) -> None:
-    await _record(session, user_id, EventName.SIGNED_UP, {"method": method})
+async def signed_up(
+    session: AsyncSession, user_id: uuid.UUID, method: SignUpMethod, platform: str | None = None
+) -> None:
+    """`platform` (ADR 0042): "ios", "android" or "web", when the app said which."""
+    props: dict[str, object] = {"method": method}
+    if platform is not None:
+        props["platform"] = platform
+    await _record(session, user_id, EventName.SIGNED_UP, props)
 
 
 async def account_linked(
@@ -223,3 +229,8 @@ async def pro_interest(
         EventName.PRO_INTEREST,
         {"plan": plan.value, "placement": placement.value},
     )
+
+
+async def account_moved(session: AsyncSession, user_id: uuid.UUID, platform: str | None) -> None:
+    """A move code signed another device into this account (ADR 0042)."""
+    await _record(session, user_id, EventName.ACCOUNT_MOVED, {"platform": platform})

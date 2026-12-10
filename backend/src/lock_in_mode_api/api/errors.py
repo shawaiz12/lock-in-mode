@@ -123,6 +123,14 @@ class BlockComplete(ApiError):
     title = "Block complete"
 
 
+class InvalidMoveCode(ApiError):
+    """A move code that's unknown, used, expired, or whose account is gone (ADR 0042)."""
+
+    status_code = 400
+    code = "invalid_move_code"
+    title = "That code didn't work"
+
+
 class ExerciseNotTrained(ApiError):
     """A lift's history (ADR 0041) for an exercise this user never logged a set of."""
 
@@ -265,6 +273,14 @@ class ProviderUnavailable(ApiError):
     status_code = 503
     code = "provider_unavailable"
     title = "Sign-in provider unavailable"
+
+
+class MoveUnavailable(ApiError):
+    """Move codes live in Redis (ADR 0042); it can't be reached right now."""
+
+    status_code = 503
+    code = "move_unavailable"
+    title = "Moving isn't available right now"
 
 
 class DatabaseUnavailable(ApiError):

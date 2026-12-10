@@ -95,12 +95,20 @@ async def _revoke_family(session: AsyncSession, family_id: uuid.UUID, now: datet
     )
 
 
-async def sign_in_as_guest(session: AsyncSession) -> TokenPair:
+async def issue_sign_in(session: AsyncSession, user_id: uuid.UUID, *, guest: bool) -> TokenPair:
+    """A new sign-in (its own token family) for an existing account, e.g. a phone that
+    used a move code (ADR 0042). Doesn't commit."""
+    return await _issue_token_pair(
+        session, user_id, family_id=uuid.uuid4(), now=_now(), guest=guest
+    )
+
+
+async def sign_in_as_guest(session: AsyncSession, platform: str | None = None) -> TokenPair:
     now = _now()
     user = User(is_guest=True)
     session.add(user)
     await session.flush()  # assigns user.id
-    await events.signed_up(session, user.id, "guest")
+    await events.signed_up(session, user.id, "guest", platform)
 
     tokens = await _issue_token_pair(session, user.id, family_id=uuid.uuid4(), now=now, guest=True)
     await session.commit()

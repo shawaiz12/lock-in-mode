@@ -19,3 +19,6 @@ waitlist*.csv
 Thumbs.db
 # The rig's preview files (art/character/README.md)
 art/character/out/
+
+# The web app build (ADR 0042): CI makes it before each deploy, never committed
+backend/web_app/

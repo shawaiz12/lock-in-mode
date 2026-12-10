@@ -1,10 +1,16 @@
-from fastapi import APIRouter, Depends, status
+from typing import Annotated
 
-from lock_in_mode_api.api.deps import AppleIdentity, DbSession, GoogleIdentity
-from lock_in_mode_api.api.errors import InvalidRefreshToken
+from fastapi import APIRouter, Depends, status
+from redis.asyncio import Redis
+
+from lock_in_mode_api.api.deps import AppleIdentity, ClientPlatform, DbSession, GoogleIdentity
+from lock_in_mode_api.api.errors import InvalidMoveCode, InvalidRefreshToken, MoveUnavailable
 from lock_in_mode_api.api.rate_limit import rate_limit
+from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.schemas.auth import RefreshRequest, TokenPair
+from lock_in_mode_api.schemas.move import MoveRedeem
 from lock_in_mode_api.services import auth as auth_service
+from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services.auth import Provider
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -16,9 +22,28 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     # Route-level dependencies run before the body is even read (ADR 0008).
     dependencies=[Depends(rate_limit("guest"))],
 )
-async def sign_in_as_guest(session: DbSession) -> TokenPair:
+async def sign_in_as_guest(session: DbSession, platform: ClientPlatform) -> TokenPair:
     """Start without an account. The refresh token is this guest's only way back in."""
-    return await auth_service.sign_in_as_guest(session)
+    return await auth_service.sign_in_as_guest(session, platform)
+
+
+@router.post("/move", dependencies=[Depends(rate_limit("move"))])
+async def sign_in_with_move_code(
+    body: MoveRedeem,
+    session: DbSession,
+    redis: Annotated[Redis, Depends(get_redis)],
+    platform: ClientPlatform,
+) -> TokenPair:
+    """Sign this device into the account that made the code (ADR 0042: moving to another
+    phone). A code works once, for 10 minutes. 400 `invalid_move_code` otherwise."""
+    try:
+        return await move_service.redeem(session, redis, body.code, platform)
+    except move_service.InvalidMoveCodeError as exc:
+        raise InvalidMoveCode(
+            "Codes work once, for 10 minutes. Make a new one and try again."
+        ) from exc
+    except move_service.MoveUnavailableError as exc:
+        raise MoveUnavailable("Please try again in a minute") from exc
 
 
 @router.post("/google", dependencies=[Depends(rate_limit("google"))])

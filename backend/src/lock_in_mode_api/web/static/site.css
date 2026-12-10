@@ -64,6 +64,8 @@ a { color: inherit; }
 .button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--lip); }
 .button[disabled] { opacity: 0.6; cursor: progress; }
 .button.whatsapp { background: var(--wa); box-shadow: 0 5px 0 var(--wa-lip); }
+/* "Try it now" (ADR 0042): the web app, today. A link that looks like the main button. */
+a.button.try { margin-top: 4px; }
 .button.ghost { background: transparent; color: var(--text); border: 2px solid var(--edge); box-shadow: 0 4px 0 var(--edge); }
 .small-button {
   min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--edge);
