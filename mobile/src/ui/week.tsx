@@ -36,7 +36,7 @@ import {
   suggestTime,
 } from '@/features/week/words';
 import { bestsWord, levelLine, levelParts, levelShare } from '@/features/xp/words';
-import { NotificationsOffError, useMe, useSaveReminder } from '@/state/reminders';
+import { CAN_REMIND, NotificationsOffError, useMe, useSaveReminder } from '@/state/reminders';
 import { keys } from '@/state/startup';
 import { useSoundCheck } from '@/ui/alerts';
 import { BuddyFigure, BuddyPick, useBuddy } from '@/ui/buddy';
@@ -345,6 +345,11 @@ function usePlanDays(): number[] {
 /** Workout 1's finish screen (ADR 0034): their training days at the time they just
  * trained, one tap to accept. People who set a reminder stay the longest. */
 export function ReminderOffer({ finishedAt }: { finishedAt: Date }) {
+  if (!CAN_REMIND) return null; // the web app (ADR 0042): Settings says they come with the app
+  return <ReminderOfferCard finishedAt={finishedAt} />;
+}
+
+function ReminderOfferCard({ finishedAt }: { finishedAt: Date }) {
   const styles = useStyles();
   const days = usePlanDays();
   const [suggested] = useState(() => toReminder(suggestTime(finishedAt), days));
@@ -394,6 +399,22 @@ export function ReminderOffer({ finishedAt }: { finishedAt: Date }) {
 
 /** Settings' reminder rows: the reminder (change or turn off), and the sound check. */
 export function ReminderRows() {
+  return CAN_REMIND ? <PhoneReminderRows /> : <WebReminderRows />;
+}
+
+/** The web app (ADR 0042): no reminders, said plainly; the sound check still works. */
+function WebReminderRows() {
+  const [checking, setChecking] = useState(false);
+  return (
+    <>
+      <Row title="Reminders" value="Come with the app" />
+      <Row title="Sound check" value="Rest beep" onPress={() => setChecking(true)} last />
+      {checking ? <SoundCheckSheet onClose={() => setChecking(false)} /> : null}
+    </>
+  );
+}
+
+function PhoneReminderRows() {
   const me = useMe();
   const days = usePlanDays();
   const save = useSaveReminder();

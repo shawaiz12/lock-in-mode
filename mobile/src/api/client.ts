@@ -4,18 +4,37 @@
  * .NET: like an NSwag/Refit client generated from swagger.json, registered once.
  */
 import createClient from 'openapi-fetch';
+import { Platform } from 'react-native';
 
 import { createAuth } from './auth';
 import type { paths } from './schema';
 import { secureTokenStore } from './tokens';
 
-/** Set in mobile/.env (see .env.example). Inlined into the bundle when it's built. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+/** Phones: set in mobile/.env (see .env.example), inlined into the bundle when it's built.
+ * The web app (ADR 0042) always talks to the site it was loaded from (lockinmode.org/app
+ * → lockinmode.org/api): no cross-site calls, so the API needs no CORS. */
+export const API_URL = apiUrl(Platform.OS, process.env.EXPO_PUBLIC_API_URL, webOrigin());
+
+export function apiUrl(os: string, configured: string | undefined, origin: string | null): string {
+  const url = os === 'web' && origin ? origin : (configured ?? '');
+  return url.replace(/\/+$/, '');
+}
+
+function webOrigin(): string | null {
+  return typeof window !== 'undefined' && window.location ? window.location.origin : null;
+}
+
+/** Every call says which app sent it ("ios", "android", "web"): the server records where
+ * new people start (ADR 0042). */
+function send(request: Request): Promise<Response> {
+  request.headers.set('X-Lock-In-Platform', Platform.OS);
+  return fetch(request);
+}
 
 export const auth = createAuth({
   baseUrl: API_URL,
   store: secureTokenStore,
-  fetch: (request) => fetch(request),
+  fetch: send,
   now: () => Date.now(),
 });
 

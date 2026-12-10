@@ -2,6 +2,8 @@
  * Settings (ADR 0036), from the gear on Home:
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
+ *   Phones          move to another phone / I have a code; on the web, install or
+ *                   add to Home Screen (ADR 0042)
  *   Pro and progress  free or Pro, and "Your progress" (ADR 0041)
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
@@ -25,6 +27,8 @@ import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
 import { useMe } from '@/state/reminders';
 import { keys } from '@/state/startup';
+import { homeScreenAskHere, useInstallPrompt } from '@/state/web-app';
+import { HomeScreenSteps } from '@/ui/install';
 import {
   BackButton,
   Body,
@@ -55,6 +59,10 @@ export default function Settings() {
   const [choosing, setChoosing] = useState(false);
   const buddy = useBuddy();
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
+  // The web app (ADR 0042); both are "nothing" on phones.
+  const install = useInstallPrompt();
+  const [homeScreen] = useState(homeScreenAskHere);
+  const [addingToHome, setAddingToHome] = useState(false);
   const shownBuddy = buddy.data?.enabled ? buddy.data : null;
   const download = useDownloadMyData();
   const share = useMutation({
@@ -94,6 +102,32 @@ export default function Settings() {
             onPress={() => setChoosing(true)}
             last
           />
+        ) : null}
+      </RowGroup>
+
+      <Label>Phones</Label>
+      <RowGroup>
+        <Row
+          title="Move to another phone"
+          value="A one-time code"
+          onPress={() => router.push('/move-to-another-phone')}
+        />
+        <Row
+          title="I have a code"
+          value="Move here"
+          onPress={() => router.push('/i-have-a-code')}
+          last={!install.available && homeScreen === 'none'}
+        />
+        {install.available ? (
+          <Row
+            title="Install the app"
+            value="Home screen"
+            onPress={() => void install.install()}
+            last={homeScreen === 'none'}
+          />
+        ) : null}
+        {homeScreen !== 'none' ? (
+          <Row title="Add to Home Screen" value="How" onPress={() => setAddingToHome(true)} last />
         ) : null}
       </RowGroup>
 
@@ -156,6 +190,16 @@ export default function Settings() {
           onDownload={() => download.mutate()}
           downloading={download.isPending}
         />
+      ) : null}
+      {addingToHome && homeScreen !== 'none' ? (
+        <Sheet visible onClose={() => setAddingToHome(false)}>
+          <Title>Add to Home Screen</Title>
+          <HomeScreenSteps ask={homeScreen} />
+          <Body muted>
+            The Home Screen app starts empty: make a code here first (Move to another phone), then type it there.
+          </Body>
+          <TextButton title="Close" onPress={() => setAddingToHome(false)} />
+        </Sheet>
       ) : null}
     </Screen>
   );

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The web app (ADR 0042). Expo adds the app's scripts below at build time. No inline
+         script anywhere: the Content-Security-Policy (backend/vercel.json) forbids it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lock In Mode</title>
+    <meta name="description" content="Workouts built for you, a weekly streak, and a buddy who grows with every week you keep." />
+    <meta name="theme-color" content="#000000" />
+    <link rel="manifest" href="/app/manifest.webmanifest" />
+    <!-- iPhone: the Home Screen icon and a full-screen app with a black status bar. -->
+    <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Lock In" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #000000;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Lock In Mode needs JavaScript turned on.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

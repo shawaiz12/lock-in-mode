@@ -22,8 +22,8 @@
  *
  * .NET: like a state machine that picks the start page after login.
  */
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import Storage from 'expo-sqlite/kv-store';
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Storage from '@/state/kv';
 import { useEffect } from 'react';
 
 import { auth } from '@/api/client';
@@ -133,6 +133,32 @@ export function useStartOver(): () => Promise<void> {
     // onboarding or "Can't reach"), and retries can take a few seconds.
     void queryClient.resetQueries({ queryKey: keys.session });
   };
+}
+
+/** A workout that hasn't reached the server yet would be left behind by a move. */
+export class UnsentWorkoutError extends Error {
+  constructor() {
+    super('A workout on this phone hasn’t been sent yet. Connect, let it send, then try again.');
+    this.name = 'UnsentWorkoutError';
+  }
+}
+
+/** Use a move code (ADR 0042): this phone becomes the other account, and everything saved
+ * here for the old one is dropped, exactly like a new account (`startFresh`). Refused while
+ * a workout is waiting to be sent, so no training is lost. */
+export function useMoveIn() {
+  const queryClient = useQueryClient();
+  const journal = useJournalStore();
+  return useMutation({
+    mutationFn: async (code: string) => {
+      const waiting = journal.snapshot().journal;
+      if (waiting && !waiting.done) throw new UnsentWorkoutError();
+      await auth.moveIn(code);
+      startFresh(queryClient, journal);
+      // The sign-in check runs again with the new tokens: profile, then the right screen.
+      await queryClient.resetQueries({ queryKey: keys.session });
+    },
+  });
 }
 
 const SIGNED_OUT = new SignedOutError();

@@ -18,23 +18,32 @@ import { useFonts } from '@expo-google-fonts/rubik';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/state/kv';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { type ReactNode, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { deleteSet, finishSession, logSet, startSession } from '@/api/endpoints';
+import { secureTokenStore } from '@/api/tokens';
+import type { HomeScreenAsk } from '@/features/web/install';
 import type { Journal } from '@/features/offline/journal';
 import { createJournalStore, JournalProvider } from '@/state/journal';
 import { watchConnection } from '@/state/online';
 import { showRemindersInTheApp } from '@/state/reminders';
 import { persistOptions } from '@/state/persist';
 import { keys, makeQueryClient, useStartup } from '@/state/startup';
+import { homeScreenAskHere, startWebApp } from '@/state/web-app';
+import { HomeScreenGate } from '@/ui/install';
 import { font, FONT_FILES, usePalette } from '@/ui/theme';
 
 watchConnection();
 showRemindersInTheApp();
+startWebApp(); // the web app only (ADR 0042): offline worker, install prompt
+
+/** "Continue in Safari anyway" was tapped on this browser (ADR 0042). */
+const BROWSER_OK_KEY = 'lockin.browser-ok';
 
 export default function RootLayout() {
   // One cache for the app's whole life (useState keeps it across redraws).
@@ -56,11 +65,51 @@ export default function RootLayout() {
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <Journals>
           <StatusBar style={palette.dark ? 'light' : 'dark'} />
-          <Navigator />
+          <HomeScreenFirst>
+            <Navigator />
+          </HomeScreenFirst>
         </Journals>
       </PersistQueryClientProvider>
     </SafeAreaProvider>
   );
+}
+
+/** The web app on an iPhone browser tab (ADR 0042): ask for the Home Screen before the
+ * app starts, so no guest account is made in a tab that's about to be left behind.
+ * Someone already signed in here, or who chose to stay in Safari, carries straight on.
+ * Phones, Android and computers: always straight on. */
+function HomeScreenFirst({ children }: { children: ReactNode }) {
+  const [ask, setAsk] = useState<HomeScreenAsk | 'checking'>(() =>
+    Platform.OS === 'web' && homeScreenAskHere() !== 'none' ? 'checking' : 'none',
+  );
+  useEffect(() => {
+    if (ask !== 'checking') return;
+    let live = true;
+    secureTokenStore
+      .load()
+      .catch(() => null)
+      .then((tokens) => {
+        if (!live) return;
+        const stayed = Storage.getItemSync(BROWSER_OK_KEY) !== null;
+        setAsk(tokens || stayed ? 'none' : homeScreenAskHere());
+      });
+    return () => {
+      live = false;
+    };
+  }, [ask]);
+  if (ask === 'checking') return null;
+  if (ask !== 'none') {
+    return (
+      <HomeScreenGate
+        ask={ask}
+        onContinue={() => {
+          Storage.setItemSync(BROWSER_OK_KEY, '1');
+          setAsk('none');
+        }}
+      />
+    );
+  }
+  return children;
 }
 
 /** What the server says changed once the journal's start or finish arrives. */
@@ -124,12 +173,19 @@ function Navigator() {
       <Stack.Protected guard={stage === 'pact'}>
         <Stack.Screen name="pact" />
       </Stack.Protected>
+      {/* Onboarding's first screen and Settings both lead here (ADR 0042). While the move
+          runs, the stage is "loading", so this closes by itself and the new account's
+          screen opens. */}
+      <Stack.Protected guard={stage === 'onboarding' || stage === 'plan'}>
+        <Stack.Screen name="i-have-a-code" options={{ animation: 'slide_from_right' }} />
+      </Stack.Protected>
       <Stack.Protected guard={stage === 'plan'}>
         <Stack.Screen name="plan" />
         <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
         {/* Names longer than "plan": once a group unlocks, Expo Router opens its SHORTEST
             route name first, and Home must be the one (a "pro" route opened instead). */}
         <Stack.Screen name="lock-in-pro" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="move-to-another-phone" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen

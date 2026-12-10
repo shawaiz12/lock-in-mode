@@ -39,6 +39,7 @@ export type Muscles = Schemas['MusclesRead'];
 export type MuscleGroup = Schemas['MuscleGroup'];
 export type MuscleHead = Schemas['MuscleHead'];
 export type LeavingReason = Schemas['LeavingReason'];
+export type MoveCode = Schemas['MoveCodeRead'];
 export type Pro = Schemas['ProRead'];
 export type ProPlan = Schemas['ProPlan'];
 export type ProPlacement = Schemas['ProPlacement'];
@@ -118,6 +119,11 @@ export async function getMuscles(): Promise<Muscles> {
 /** Every new best so far, for the "new bests" tile (ADR 0036). */
 export async function getBestsTotal(): Promise<number> {
   return unwrap(await api.GET('/api/v1/me/bests')).total;
+}
+
+/** A one-time code that signs another phone into this account (ADR 0042). */
+export async function makeMoveCode(): Promise<MoveCode> {
+  return unwrap(await api.POST('/api/v1/me/move-code'));
 }
 
 /** Free or Pro, and what the Pro screen offers (ADR 0041). */

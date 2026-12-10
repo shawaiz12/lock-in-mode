@@ -6,7 +6,7 @@
  * uninstall, "clear data") and the account becomes a lost guest the server erases.
  * .NET: like ProtectedData / DPAPI for a desktop app's saved credentials.
  */
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './vault';
 
 export type StoredTokens = {
   accessToken: string;

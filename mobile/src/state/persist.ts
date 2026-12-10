@@ -16,7 +16,7 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { Query } from '@tanstack/react-query';
 import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/state/kv';
 
 export const OFFLINE_DAYS = 14;
 export const OFFLINE_MS = OFFLINE_DAYS * 24 * 60 * 60 * 1000;

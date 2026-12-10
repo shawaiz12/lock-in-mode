@@ -47,8 +47,13 @@ export class NotificationsOffError extends Error {
   }
 }
 
+/** Reminders are notifications the phone schedules itself: the web app has none (ADR 0042;
+ * browsers can't schedule them, and web push needs a timed sender we don't have yet). */
+export const CAN_REMIND = Platform.OS !== 'web';
+
 /** Show a reminder that arrives while the app is open too, quietly. */
 export function showRemindersInTheApp(): void {
+  if (!CAN_REMIND) return;
   setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -76,6 +81,7 @@ export async function allowNotifications(): Promise<boolean> {
 
 /** Replaces whatever was scheduled with this reminder (null: none). */
 export async function scheduleReminder(reminder: Reminder | null): Promise<void> {
+  if (!CAN_REMIND) return;
   await cancelAllScheduledNotificationsAsync();
   if (!reminder) return;
   const { hour, minute } = parseTime(reminder.at);
@@ -143,7 +149,7 @@ export function useAccountSync(me: Me | undefined) {
 
   const hasMe = me !== undefined;
   useEffect(() => {
-    if (!hasMe) return;
+    if (!hasMe || !CAN_REMIND) return;
     // Rebuilt from its key, so the effect runs when the reminder's content changes only.
     const [at = '', days = ''] = reminderKey.split('/');
     const reminder: Reminder | null = reminderKey === 'none' ? null : { at, days: days.split(',').map(Number) };

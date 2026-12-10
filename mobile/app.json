@@ -42,7 +42,14 @@
       "expo-sharing"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/app"
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/web-icon.png",
+      "name": "Lock In Mode",
+      "backgroundColor": "#000000"
     }
   }
 }

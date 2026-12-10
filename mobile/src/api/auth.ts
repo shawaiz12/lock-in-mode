@@ -131,6 +131,21 @@ export function createAuth(deps: AuthDeps) {
     return deps.fetch(withToken(retry, fresh.accessToken));
   }
 
+  /** Move this device into another account with a move code (ADR 0042). The account it
+   * was signed into is signed out on the server (best effort: a guest nobody can open is
+   * erased by the cleanup). Throws the API's problem (invalid_move_code...) and keeps the
+   * current sign-in if the code doesn't work. */
+  async function moveIn(code: string): Promise<void> {
+    const response = await post('/api/v1/auth/move', { code });
+    if (!response.ok) throw await problemFrom(response);
+    const previous = await current();
+    await save((await response.json()) as TokenPair);
+    if (previous) {
+      // Not awaited: the move is done whatever happens to this.
+      post('/api/v1/auth/logout', { refresh_token: previous.refreshToken }).catch(() => {});
+    }
+  }
+
   /** Forget the sign-in on this phone (after "Your sign-in has ended"). */
   async function forget(): Promise<void> {
     await deps.store.clear();
@@ -145,7 +160,7 @@ export function createAuth(deps: AuthDeps) {
     };
   }
 
-  return { ensureSignedIn, authedFetch, forget, onSignedOut };
+  return { ensureSignedIn, authedFetch, moveIn, forget, onSignedOut };
 }
 
 export type Auth = ReturnType<typeof createAuth>;

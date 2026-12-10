@@ -10,6 +10,7 @@
  * setting it redraws the screen. `useMutation` runs a save and tracks busy/error.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -37,7 +38,7 @@ import {
   toProfileWrite,
 } from '@/features/onboarding/flow';
 import { keys } from '@/state/startup';
-import { Body, Card, Choice, Label, LockInButton, Screen, StepHeader, Tick, Title } from '@/ui/kit';
+import { Body, Card, Choice, Label, LockInButton, Screen, StepHeader, TextButton, Tick, Title } from '@/ui/kit';
 import { makeStyles, space } from '@/ui/theme';
 
 export default function Onboarding() {
@@ -109,6 +110,10 @@ export default function Onboarding() {
             onPress={() => pick({ ...answers, goal: g.value })}
           />
         ))}
+      {step === 'goal' ? (
+        // ADR 0042: someone moving from the web app (or another phone) keeps their account.
+        <TextButton title="Already training with us? I have a code" onPress={() => router.push('/i-have-a-code')} />
+      ) : null}
 
       {step === 'history' &&
         HISTORY.map((h) => (

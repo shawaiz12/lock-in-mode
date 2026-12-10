@@ -7,7 +7,7 @@
  * `useFeel` redraws a screen when a switch changes.
  * .NET/Unity: like two PlayerPrefs bools with an "on changed" event.
  */
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/state/kv';
 import { useSyncExternalStore } from 'react';
 
 export type Feel = { beep: boolean; vibration: boolean };

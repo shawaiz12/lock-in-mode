@@ -21,6 +21,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In With Move Code
+         * @description Sign this device into the account that made the code (ADR 0042: moving to another
+         *     phone). A code works once, for 10 minutes. 400 `invalid_move_code` otherwise.
+         */
+        post: operations["sign_in_with_move_code_api_v1_auth_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google": {
         parameters: {
             query?: never;
@@ -331,6 +352,27 @@ export interface paths {
          */
         put: operations["pick_buddy_api_v1_me_buddy_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/move-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Move Code
+         * @description A one-time code to type on another phone (or the iPhone Home Screen app): it signs
+         *     that device into this account. 10 minutes, once; a new code replaces the last.
+         */
+        post: operations["make_move_code_api_v1_me_move_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1624,6 +1666,28 @@ export interface components {
         Location: "home" | "gym";
         /** @enum {string} */
         Measure: "weight" | "reps" | "seconds";
+        /** MoveCodeRead */
+        MoveCodeRead: {
+            /**
+             * Code
+             * @description Show it as is: "K7QF-3MXA". Works once.
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description It stops working after this (10 minutes).
+             */
+            expires_at: string;
+        };
+        /** MoveRedeem */
+        MoveRedeem: {
+            /**
+             * Code
+             * @description As typed: case, spaces and dashes don't matter.
+             */
+            code: string;
+        };
         /**
          * MovementSlot
          * @description A job in a workout template; different exercises fill it for different users.
@@ -2824,6 +2888,50 @@ export interface operations {
             };
         };
     };
+    sign_in_with_move_code_api_v1_auth_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRedeem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     sign_in_with_google_api_v1_auth_google_post: {
         parameters: {
             query?: never;
@@ -3575,6 +3683,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuddyRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    make_move_code_api_v1_me_move_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveCodeRead"];
                 };
             };
             /** @description Request body or parameters are invalid */
