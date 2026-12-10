@@ -144,6 +144,8 @@ jobs:
       - name: Install dependencies (exactly as locked)
         run: npm ci
 
+      # Regenerates Expo Router's screen list first (scripts/route-types.mjs), so every
+      # router.push is checked against the screens in this commit (ADR 0042).
       - name: Type check
         run: npm run typecheck
 
@@ -152,6 +154,11 @@ jobs:
 
       - name: Tests
         run: npm test -- --ci
+
+      # The web app (ADR 0042) must build, with every file under /app and no inline
+      # script (scripts/web-build.mjs checks both). The deploy job builds it again.
+      - name: Web app builds
+        run: npm run web:build -- "$RUNNER_TEMP/web_app"
 
       # The app's API types (src/api/schema.d.ts) must match the API in the same commit
       # (ADR 0029). The schema comes from the backend code itself: no server, no database.
@@ -177,7 +184,8 @@ jobs:
   # hosting stay green.
   deploy:
     name: Deploy API
-    needs: backend
+    # The web app (ADR 0042) ships with the API, so the app's checks must pass too.
+    needs: [backend, mobile]
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/main' && vars.VERCEL_PROJECT_ID != ''
@@ -216,6 +224,21 @@ jobs:
           # XP for workouts trained before XP existed (ADR 0035); adds nothing once done.
           uv run --no-sync python -m lock_in_mode_api.xp_backfill
 
+      # The web app (ADR 0042), built into backend/web_app/ (never committed): uploaded
+      # with the API, served at /app. It talks to the API on its own site, so it needs
+      # no API address.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Build the web app
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run web:build
+
       # From the repo root: the Vercel project's Root Directory is backend/, and
       # .vercelignore keeps everything else (and any .env) out of the upload.
       - name: Deploy this commit to Vercel
@@ -243,6 +266,17 @@ jobs:
                 echo "::error::The API can't reach Redis. Check REDIS_URL on Vercel (rediss://, the Mumbai database)."
                 exit 1
               fi
+              # The web app (ADR 0042): its page, a reload on a screen, the offline
+              # worker's list, and the lock-down header from vercel.json.
+              page=$(curl --fail --silent --show-error --max-time 30 -D "$RUNNER_TEMP/app-headers" "$API_URL/app/")
+              grep -q '/app/_expo/static/js/web/' <<< "$page" || { echo "::error::$API_URL/app/ isn't the web app."; exit 1; }
+              grep -qi "^content-security-policy:.*script-src 'self'" "$RUNNER_TEMP/app-headers" \
+                || { echo "::error::$API_URL/app/ has no Content-Security-Policy (backend/vercel.json headers)."; exit 1; }
+              curl --fail --silent --show-error --max-time 30 -H 'Accept: text/html' "$API_URL/app/settings" | grep -q '/app/_expo/' \
+                || { echo "::error::A reload on $API_URL/app/settings doesn't open the app (index.html fallback)."; exit 1; }
+              curl --fail --silent --show-error --max-time 30 "$API_URL/app/precache.json" | jq -e 'length > 10' > /dev/null \
+                || { echo "::error::$API_URL/app/precache.json is missing: the web app can't work offline."; exit 1; }
+              echo "Web app: $API_URL/app/ ok"
               exit 0
             fi
             sleep 10
