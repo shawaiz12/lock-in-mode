@@ -178,6 +178,14 @@ class Buddy(StrEnum):
     HER = "her"  # Ms. Locked-In
 
 
+class BuddyPath(StrEnum):
+    """The buddy's starting body (ADR 0038): chubby for the fat-loss goal, else lean.
+    Kept once the goal changes after training starts (ADR 0043)."""
+
+    LEAN = "lean"
+    CHUBBY = "chubby"
+
+
 class ProSource(StrEnum):
     """Where a Pro pass came from (ADR 0041). Only `promo` is granted before store billing."""
 

@@ -11,15 +11,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import Plan, Profile, User
+from lock_in_mode_api.models.enums import BuddyPath
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.user import UserUpdate
 from lock_in_mode_api.services import events
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import sessions as session_service
+from lock_in_mode_api.services.week import has_trained
+from lock_in_mode_api.training import buddy as buddy_rules
 
 
 class ProfileNotFoundError(Exception):
     """The user hasn't finished onboarding yet. Callers answer 404."""
+
+
+class LevelIsAutomaticError(Exception):
+    """Changed answers sent another level (ADR 0043). The level comes from training history
+    at onboarding; after that only moving up changes it (ADR 0022). Callers answer 409."""
 
 
 async def get_profile(session: AsyncSession, user_id: uuid.UUID) -> Profile:
@@ -36,6 +44,8 @@ async def save_profile(
 
     Never touches the safety fields: only the safety screen sets those. If the new
     answers change the plan, a new block replaces it in the same transaction (ADR 0017).
+    Changing answers later ("Change my answers", ADR 0043) must send the level as it is:
+    another one raises LevelIsAutomaticError and nothing changes.
     """
     fields = answers.model_dump()
     profile = await session.get(Profile, user_id)
@@ -55,6 +65,9 @@ async def save_profile(
             created = False
 
     if not created:
+        if answers.level is not profile.level:
+            raise LevelIsAutomaticError
+        await _keep_buddy_body(session, profile, answers)
         for name, value in fields.items():
             setattr(profile, name, value)
         await _refresh_plan(session, profile)
@@ -62,6 +75,20 @@ async def save_profile(
 
     await session.refresh(profile)  # load created_at / updated_at set by the database
     return profile, created
+
+
+async def _keep_buddy_body(session: AsyncSession, profile: Profile, answers: ProfileWrite) -> None:
+    """A new goal with the other starting body keeps the buddy they started with, once
+    they've trained (ADR 0043). Checked before the goal is overwritten."""
+    if profile.buddy_path is not None:
+        return
+    if buddy_rules.path_for(profile.goal) == buddy_rules.path_for(answers.goal):
+        return
+    kept = buddy_rules.path_to_keep(
+        profile.goal, answers.goal, None, await has_trained(session, profile.user_id)
+    )
+    if kept is not None:
+        profile.buddy_path = BuddyPath(kept)
 
 
 async def _refresh_plan(session: AsyncSession, profile: Profile) -> None:

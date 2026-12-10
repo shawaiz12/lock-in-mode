@@ -209,6 +209,14 @@ class LevelUpNotOffered(ApiError):
     title = "No level-up on offer"
 
 
+class LevelIsAutomatic(ApiError):
+    """Changed answers can't set the level: only moving up changes it (ADR 0022, 0043)."""
+
+    status_code = 409
+    code = "level_is_automatic"
+    title = "The level changes by itself"
+
+
 class NotNextWorkout(ApiError):
     """Only the next workout in the queue can be skipped (ADR 0017)."""
 

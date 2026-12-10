@@ -6,7 +6,14 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from lock_in_mode_api.models.base import Base, enum_column
-from lock_in_mode_api.models.enums import Buddy, FitnessLevel, Goal, Location, ShoulderDay
+from lock_in_mode_api.models.enums import (
+    Buddy,
+    BuddyPath,
+    FitnessLevel,
+    Goal,
+    Location,
+    ShoulderDay,
+)
 
 # Session lengths a user can pick. NULL in the column means "no limit" (ADR 0012).
 SESSION_MINUTES = (10, 20, 30, 45, 60, 75, 90)
@@ -56,6 +63,10 @@ class Profile(Base):
     # Set by PUT /me/buddy (ADR 0038): Mr. or Ms. Locked-In. None until they pick on Home.
     # Not an onboarding answer, so PUT /me/profile never touches it.
     buddy: Mapped[Buddy | None] = mapped_column(enum_column(Buddy))
+    # The buddy's starting body, kept (ADR 0043). None: it follows the goal, as it always
+    # did. Set once, when the goal changes to one with the other body after the first
+    # trained workout, so the buddy they started with never changes shape.
+    buddy_path: Mapped[BuddyPath | None] = mapped_column(enum_column(BuddyPath))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

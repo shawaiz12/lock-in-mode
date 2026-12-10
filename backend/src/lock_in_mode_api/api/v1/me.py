@@ -16,6 +16,7 @@ from lock_in_mode_api.api.deps import (
 )
 from lock_in_mode_api.api.errors import (
     ExerciseNotTrained,
+    LevelIsAutomatic,
     MoveUnavailable,
     ProfileNotFound,
     ProviderAccountInUse,
@@ -189,9 +190,14 @@ async def save_profile(
 ) -> ProfileRead:
     """Save every onboarding answer. 201 the first time, 200 when replacing.
 
-    The safety fields are never changed here; use `POST /me/safety-screen`.
+    The safety fields are never changed here; use `POST /me/safety-screen`. Changing
+    answers later (ADR 0043) sends the level unchanged: another level is 409
+    `level_is_automatic`. Answers that change the plan start a fresh block at once.
     """
-    profile, created = await profile_service.save_profile(session, user.id, body)
+    try:
+        profile, created = await profile_service.save_profile(session, user.id, body)
+    except profile_service.LevelIsAutomaticError as exc:
+        raise LevelIsAutomatic("Only moving up changes the level") from exc
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return await profile_service.profile_read(session, profile)
 

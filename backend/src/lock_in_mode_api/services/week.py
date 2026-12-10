@@ -29,6 +29,20 @@ async def trained_at(session: AsyncSession, user_id: uuid.UUID) -> list[datetime
     return [t for t in finished if t is not None]
 
 
+async def has_trained(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """At least one trained workout (finished, with a set ticked), as `trained_at` counts."""
+    found = await session.scalar(
+        select(
+            exists().where(
+                WorkoutSession.user_id == user_id,
+                WorkoutSession.finished_at.is_not(None),
+                exists().where(SetLog.session_id == WorkoutSession.id),
+            )
+        )
+    )
+    return bool(found)
+
+
 async def read_week(session: AsyncSession, user_id: uuid.UUID) -> WeekRead:
     zone_name = await session.scalar(select(User.time_zone).where(User.id == user_id))
     zone = ZoneInfo(zone_name or "UTC")

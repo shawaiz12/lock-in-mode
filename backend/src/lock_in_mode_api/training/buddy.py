@@ -61,6 +61,24 @@ def path_for(goal: Goal) -> Path:
     return "chubby" if goal is Goal.LOSE_FAT else "lean"
 
 
+def start_path(goal: Goal, kept: Path | None) -> Path:
+    """The starting body: the one kept when the goal changed after training began
+    (ADR 0043), else the goal's."""
+    return kept if kept is not None else path_for(goal)
+
+
+def path_to_keep(
+    old_goal: Goal, new_goal: Goal, kept: Path | None, has_trained: bool
+) -> Path | None:
+    """What to store as the kept body when the goal changes from `old_goal` to `new_goal`
+    (ADR 0043). Once someone has trained, the buddy they started with never changes
+    shape: if the new goal has the other body, the old one is kept. Before workout 1
+    there's no buddy yet to keep, so the body still follows the goal. Once kept, kept."""
+    if kept is not None or not has_trained or path_for(old_goal) == path_for(new_goal):
+        return kept
+    return path_for(old_goal)
+
+
 def win_back_left(trained_at: Sequence[datetime], now: datetime) -> int:
     """Workouts still needed after the latest long break (0: no break, or it's won back).
 
@@ -80,17 +98,18 @@ def win_back_left(trained_at: Sequence[datetime], now: datetime) -> int:
 
 
 def build(
-    trained_at: Sequence[datetime], trained_weeks: Iterable[date], goal: Goal, now: datetime
+    trained_at: Sequence[datetime], trained_weeks: Iterable[date], path: Path, now: datetime
 ) -> Build:
     """`trained_at`: when each trained workout finished; `trained_weeks`: their Mondays on
-    the user's calendar (the same list, same order, as GET /me/week uses)."""
+    the user's calendar (the same list, same order, as GET /me/week uses). `path`: the
+    starting body (`start_path`)."""
     kept = kept_weeks(trained_weeks)
     stage = earned(kept)
     left = win_back_left(trained_at, now)
     dropped = left > 0 and stage > 1
     return Build(
         stage=stage - 1 if dropped else stage,
-        path=path_for(goal),
+        path=path,
         kept_weeks=kept,
         next_stage_at=ATHLETIC_AT if kept < ATHLETIC_AT else BUFF_AT if kept < BUFF_AT else None,
         resting_drop=dropped,
@@ -112,7 +131,7 @@ def moment(
     trained_at: Sequence[datetime],
     trained_weeks: Sequence[date],
     this: datetime,
-    goal: Goal,
+    path: Path,
 ) -> Moment | None:
     """The buddy before and after the workout that finished at `this` (one of
     `trained_at`, with `trained_weeks` the matching Mondays). None if it isn't a trained
@@ -126,8 +145,8 @@ def moment(
         return None
     upto = [(t, w) for t, w in zip(trained_at, trained_weeks, strict=True) if t <= this]
     before = [(t, w) for t, w in upto if t != this]
-    b = build([t for t, _ in before], [w for _, w in before], goal, this)
-    a = build([t for t, _ in upto], [w for _, w in upto], goal, this)
+    b = build([t for t, _ in before], [w for _, w in before], path, this)
+    a = build([t for t, _ in upto], [w for _, w in upto], path, this)
     previous = max((t for t, _ in before), default=None)
     return Moment(
         stage_before=b.stage,

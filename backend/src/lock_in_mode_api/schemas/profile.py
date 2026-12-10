@@ -41,7 +41,10 @@ class ProfileWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     goal: Goal
-    level: FitnessLevel = Field(description="From training history, not self-rating.")
+    level: FitnessLevel = Field(
+        description="From training history, not self-rating. Set at onboarding; after that "
+        "only moving up changes it, so changed answers send it as it is (ADR 0043)."
+    )
     location: Location
     equipment: list[Equipment] = Field(
         default_factory=list,
