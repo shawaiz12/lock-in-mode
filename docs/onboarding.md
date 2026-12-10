@@ -56,6 +56,13 @@ set: "Stop if you feel sharp pain, dizziness or chest pain."
 4. **Next workout:** "Next: Thursday. Want a reminder?" A second workout is the next
    milestone, so point at it straight away.
 
+### The web app on iPhone, and "I have a code" (ADR 0042)
+In an iPhone browser tab (not the Home Screen app), before anything else: "Add it to your
+Home Screen" (or "Open this in Safari first" inside Instagram/TikTok), with "Continue in
+Safari anyway". No account is made until they're past it. The goal question's screen has
+"Already training with us? I have a code": a move code from another phone or the web app
+opens that account here instead of starting a new one.
+
 ### Lock In Pro, after workout 1 (ADR 0041)
 The first Pro offer is a card at the very end of workout 1's finish screen, below the
 real progress: "See every lift grow…" with "See Pro ›". "Lock In: done" skips it, and

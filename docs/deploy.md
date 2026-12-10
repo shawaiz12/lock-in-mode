@@ -191,6 +191,18 @@ They see it the next time the app loads it (pull Settings, or reopen the app). P
 the Pro screen come from `PRO_MONTHLY_PRICE_USD` (4.99), `PRO_YEARLY_PRICE_USD` (29.99) and
 `PRO_TRIAL_DAYS` (14) in Vercel's environment variables, only if you change the defaults.
 
+## 8. The web app (ADR 0042)
+Nothing to set up: every deploy builds it (`npm run web:build` in the deploy job) into
+`backend/web_app/` and it goes live with the API at **https://lockinmode.org/app/** (and
+`$API_URL/app/`). The deploy job then checks the page, a reload on `/app/settings`,
+`/app/precache.json` and the Content-Security-Policy header (from `backend/vercel.json`).
+If that step fails, the API is live but the web app isn't right: its error says which.
+
+To try a build locally: from `mobile/`, `npm run web:build`, then from `backend/`,
+`uv run uvicorn lock_in_mode_api.main:app --port 8000` and open
+http://localhost:8000/app/ (Chrome's device toolbar to look like a phone). Delete
+`backend/web_app/` afterwards if you like: it's never committed.
+
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container
   host before the app earns money.** 1M invocations, 4 h of active CPU and 360 GB-h of

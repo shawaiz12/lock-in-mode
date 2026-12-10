@@ -19,6 +19,7 @@ problem document, sent as `Content-Type: application/problem+json`
 
 | Code | Status | Meaning | What the app should do |
 |---|---|---|---|
+| [`invalid_move_code`](#invalid_move_code) | 400 | A move code that's unknown, used, expired, or whose account is gone | Make a new code on the other phone |
 | [`not_authenticated`](#not_authenticated) | 401 | No access token sent | Sign in (or start as guest) |
 | [`invalid_access_token`](#invalid_access_token) | 401 | Access token expired, invalid, or its user is gone or waiting to be deleted | Refresh once, then retry |
 | [`invalid_refresh_token`](#invalid_refresh_token) | 401 | Refresh token unknown, expired, revoked or reused | Sign in again |
@@ -46,8 +47,15 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`rate_limited`](#rate_limited) | 429 | Too many sign-in attempts from this IP, or more than 3 data downloads this hour | Wait `Retry-After` seconds, then retry |
 | [`internal_error`](#internal_error) | 500 | Unexpected server error | Retry later |
 | [`provider_unavailable`](#provider_unavailable) | 503 | Google/Apple sign-in is switched off on the server | Hide that sign-in option |
+| [`move_unavailable`](#move_unavailable) | 503 | Move codes are kept in Redis, which can't be reached | Retry in a minute |
 | [`database_unavailable`](#database_unavailable) | 503 | Health check can't reach the database | Retry later |
 | [`http_error`](#http_error) | any | Any other HTTP error from the framework | Treat by status code |
+
+## invalid_move_code
+`POST /api/v1/auth/move` with a code that doesn't work: never made, already used (a code
+works once), older than 10 minutes, replaced by a newer one, or its account was deleted
+([ADR 0042](decisions/0042-the-web-app-and-moving-phones.md)). The same answer for all of
+these, so a guesser learns nothing. Make a new code on the device that has the account.
 
 ## not_authenticated
 The request needs `Authorization: Bearer <access token>` and didn't send one.
@@ -193,6 +201,11 @@ the server logs the full error.
 
 ## provider_unavailable
 That sign-in provider isn't configured on this server (no client id). Hide the button.
+
+## move_unavailable
+Making or using a move code while Redis (where the codes are kept) can't be reached
+([ADR 0042](decisions/0042-the-web-app-and-moving-phones.md)). Nothing changed; try again
+in a minute.
 
 ## database_unavailable
 Returned by `GET /health` when the database can't be reached.
