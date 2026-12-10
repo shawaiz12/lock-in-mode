@@ -2,6 +2,7 @@
  * Settings (ADR 0036), from the gear on Home:
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
+ *   Your plan       "Change my answers": goal, where, days, time, sore areas (ADR 0043)
  *   Phones          move to another phone / I have a code; on the web, install or
  *                   add to Home Screen (ADR 0042)
  *   Pro and progress  free or Pro, and "Your progress" (ADR 0041)
@@ -18,8 +19,9 @@ import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { getPro, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
+import { getPro, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
+import { summary } from '@/features/answers/edit';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
@@ -59,6 +61,7 @@ export default function Settings() {
   const [choosing, setChoosing] = useState(false);
   const buddy = useBuddy();
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
+  const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
   // The web app (ADR 0042); both are "nothing" on phones.
   const install = useInstallPrompt();
   const [homeScreen] = useState(homeScreenAskHere);
@@ -103,6 +106,16 @@ export default function Settings() {
             last
           />
         ) : null}
+      </RowGroup>
+
+      <Label>Your plan</Label>
+      <RowGroup>
+        <Row
+          title="Change my answers"
+          value={profile.data ? summary(profile.data) : undefined}
+          onPress={() => router.push('/change-my-answers')}
+          last
+        />
       </RowGroup>
 
       <Label>Phones</Label>

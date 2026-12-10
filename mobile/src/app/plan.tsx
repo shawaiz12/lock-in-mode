@@ -28,8 +28,6 @@ import {
   getProfileOrNull,
   type Plan,
   type ProfileWrite,
-  profileWithChanges,
-  saveProfile,
   startNextBlock,
   type WorkoutSummary,
 } from '@/api/endpoints';
@@ -38,6 +36,7 @@ import { hasProgress, type Journal } from '@/features/offline/journal';
 import { groupByWeek, routineLabel, statusLabel } from '@/features/plan/format';
 import { useJournal, useJournalStore } from '@/state/journal';
 import { useOnline } from '@/state/online';
+import { saveProfileChanges } from '@/state/profile';
 import { useReadyOffline } from '@/state/ready';
 import { useAccountSync, useMe } from '@/state/reminders';
 import { keys } from '@/state/startup';
@@ -344,8 +343,10 @@ function useNextBlock() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (levelUp: boolean) => startNextBlock(levelUp),
-    onSuccess: (plan) => {
+    onSuccess: (plan, levelUp) => {
       queryClient.setQueryData(keys.plan, { plan, justCreated: false });
+      // Moving up changed the level in the answers (ADR 0022): load them again.
+      if (levelUp) void queryClient.invalidateQueries({ queryKey: keys.profile });
     },
   });
 }
@@ -396,10 +397,8 @@ function Choices({ plan }: { plan: Plan }) {
   const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
   const change = useMutation({
-    mutationFn: (changes: Partial<ProfileWrite>) => {
-      if (!profile.data) throw new Error('No profile loaded');
-      return saveProfile(profileWithChanges(profile.data, changes));
-    },
+    // Read fresh first (ADR 0043): the level may have moved up since this copy was loaded.
+    mutationFn: (changes: Partial<ProfileWrite>) => saveProfileChanges(changes),
     onSuccess: async (saved) => {
       queryClient.setQueryData(keys.profile, saved);
       await queryClient.invalidateQueries({ queryKey: keys.plan });

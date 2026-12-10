@@ -281,7 +281,9 @@ export interface paths {
          * Save Profile
          * @description Save every onboarding answer. 201 the first time, 200 when replacing.
          *
-         *     The safety fields are never changed here; use `POST /me/safety-screen`.
+         *     The safety fields are never changed here; use `POST /me/safety-screen`. Changing
+         *     answers later (ADR 0043) sends the level unchanged: another level is 409
+         *     `level_is_automatic`. Answers that change the plan start a fresh block at once.
          */
         put: operations["save_profile_api_v1_me_profile_put"];
         post?: never;
@@ -2082,7 +2084,7 @@ export interface components {
          */
         ProfileWrite: {
             goal: components["schemas"]["Goal"];
-            /** @description From training history, not self-rating. */
+            /** @description From training history, not self-rating. Set at onboarding; after that only moving up changes it, so changed answers send it as it is (ADR 0043). */
             level: components["schemas"]["FitnessLevel"];
             location: components["schemas"]["Location"];
             /**

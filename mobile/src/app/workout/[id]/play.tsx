@@ -11,9 +11,10 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { type BodyLimit, getProfileOrNull, profileWithChanges, saveProfile } from '@/api/endpoints';
+import { type BodyLimit, getProfileOrNull } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { JournalLostError, NeedsConnectionError, usePlayer } from '@/state/player';
+import { saveProfileChanges } from '@/state/profile';
 import { keys } from '@/state/startup';
 import { useAlerts } from '@/ui/alerts';
 import { ErrorView, Loading } from '@/ui/kit';
@@ -106,10 +107,11 @@ function useLimitOffer(suggested: BodyLimit | null) {
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
   const [answered, setAnswered] = useState(false);
   const save = useMutation({
-    mutationFn: async (limit: BodyLimit) => {
-      if (!profile.data) throw new Error('No profile');
-      return saveProfile(profileWithChanges(profile.data, { limits: [...profile.data.limits, limit] }));
-    },
+    // Read fresh and add to the limits saved now (ADR 0043), never an old copy's.
+    mutationFn: (limit: BodyLimit) =>
+      saveProfileChanges((current) => ({
+        limits: current.limits.includes(limit) ? current.limits : [...current.limits, limit],
+      })),
     onSuccess: (saved) => {
       queryClient.setQueryData(keys.profile, saved);
       void queryClient.invalidateQueries({ queryKey: keys.plan });
