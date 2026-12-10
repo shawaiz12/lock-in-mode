@@ -468,7 +468,7 @@ async def test_no_health_answers_or_free_text_in_any_event(
         "method", "provider", "goal", "level", "location", "days_per_week",
         "minutes_per_session", "block", "reason", "number", "kind", "feedback", "comeback",
         "level_up_offered", "from", "to", "away_days", "weeks", "milestone", "placement",
-        "plan",
+        "plan", "platform",
     }  # fmt: skip
     keys = {key for e in await _events(db_session) for key in e.props}
     assert keys <= allowed

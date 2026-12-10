@@ -205,3 +205,10 @@ def test_the_page_is_not_in_the_api_docs() -> None:
 
     assert "/" not in paths
     assert "/api/v1/waitlist" in paths
+
+
+async def test_the_page_offers_the_web_app_today(client: AsyncClient) -> None:
+    """ADR 0042: "Try it now" opens the web app; the waitlist (and its offer) stays."""
+    page = (await client.get("/")).text
+    assert '<a class="button try" href="/app/">Try it now in your browser' in page
+    assert 'id="join-form"' in page
