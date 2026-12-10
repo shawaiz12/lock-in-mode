@@ -38,6 +38,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`safety_screen_required`](#safety_screen_required) | 409 | No plan before the safety screen | Show the safety screen |
 | [`plan_in_progress`](#plan_in_progress) | 409 | The current block still has workouts to do | Show the next workout instead |
 | [`level_up_not_offered`](#level_up_not_offered) | 409 | "Ready for more?" was answered, but no move up is on offer now | Refresh the plan |
+| [`level_is_automatic`](#level_is_automatic) | 409 | Changed answers tried to set the level | Reload the answers and save again |
 | [`not_next_workout`](#not_next_workout) | 409 | Only the next workout in the queue can be skipped or started | Refresh the plan |
 | [`session_finished`](#session_finished) | 409 | The workout is finished: sets are locked | Refresh the session |
 | [`session_in_progress`](#session_in_progress) | 409 | A started workout can't be skipped | Offer "Finish now" instead |
@@ -145,6 +146,13 @@ A double tap on "start next block" can also get this: the first tap already star
 not a beginner any more, not earned yet, a comeback after a break is on, or there's no
 block yet (a block that isn't complete answers `plan_in_progress`) ([ADR 0022](decisions/0022-moving-up-a-level.md)).
 Usually the offer changed on another phone. Refresh the plan and show what it says now.
+
+## level_is_automatic
+`PUT /api/v1/me/profile` on an existing profile with a different `level`. The level comes
+from training history at onboarding; after that only moving up changes it ([ADR 0022](decisions/0022-moving-up-a-level.md)),
+so "Change my answers" sends it as it is ([ADR 0043](decisions/0043-change-my-answers.md)).
+Usually the level moved up on another phone after this one loaded the answers: reload
+them and save again. Nothing was changed.
 
 ## not_next_workout
 `POST /api/v1/workouts/{id}/skip` or `POST /api/v1/sessions` on a workout that isn't the

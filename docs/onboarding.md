@@ -69,6 +69,16 @@ real progress: "See every lift grow…" with "See Pro ›". "Lock In: done" skip
 nothing about Pro ever comes before workout 1. After that, Pro opens only when they reach
 for it: a lift's graph, "See how this block compares", or Settings.
 
+### Changing answers later (ADR 0043)
+Settings → Your plan → **Change my answers**: the goal, where they train (with home kit and
+quiet workouts), days, time and what to train around, as rows; each opens this page's own
+question in a sheet. "Save changes" asks once ("Your plan is rebuilt for these answers,
+starting now. Your streak, XP, bests and buddy stay…"), then the plan is rebuilt at once
+and they're back on Home. Training history isn't there: it set the starting level, and
+after that only moving up changes it (`level_is_automatic`). Not while a workout on the
+phone is waiting to send, not offline. A buddy that has trained keeps the body it started
+with when the goal changes.
+
 ## Sign-in prompts after that
 - At milestones only: first level-up, 3-day streak, trying to join a squad (squads need an
   account).
