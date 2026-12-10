@@ -385,10 +385,13 @@ it('starts the next block once this one is complete, after "Ready for more?"', a
   await renderRouter('./src/app');
   expect(await find('Ready for more?')).toBeOnTheScreen();
   expect(screen.getByText('A little more volume each week.')).toBeOnTheScreen();
+  const profileLoads = api.getProfileOrNull.mock.calls.length;
   await tap('Yes, move up');
 
   expect(await find('Your plan · block 2 · 5 weeks')).toBeOnTheScreen();
   expect(api.startNextBlock).toHaveBeenCalledWith(true);
+  // Moving up changed the level in the answers: they're loaded again (ADR 0043).
+  expect(api.getProfileOrNull.mock.calls.length).toBeGreaterThan(profileLoads);
 });
 
 it('without an offer, the button starts the next block', async () => {
