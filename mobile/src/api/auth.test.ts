@@ -248,3 +248,42 @@ describe('forget', () => {
     expect(store.saved()?.accessToken).toBe('access-5');
   });
 });
+
+describe('moveIn (ADR 0042)', () => {
+  it('saves the other account’s sign-in and signs the old one out on the server', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth, requests } = setup(store, (request) =>
+      path(request) === '/api/v1/auth/move' ? json(200, pair(7)) : new Response(null, { status: 204 }),
+    );
+
+    await auth.moveIn('K7QF-3MXA');
+    await Promise.resolve(); // the sign-out isn't awaited
+
+    expect(store.saved()).toEqual({ accessToken: 'access-7', refreshToken: 'refresh-7', accessExpiresAt: NOW + 900_000 });
+    expect(requests.map(path)).toEqual(['/api/v1/auth/move', '/api/v1/auth/logout']);
+    expect(await requests[0]?.json()).toEqual({ code: 'K7QF-3MXA' });
+    expect(await requests[1]?.json()).toEqual({ refresh_token: 'refresh-1' });
+  });
+
+  it('keeps the current sign-in when the code doesn’t work', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth, requests } = setup(store, () =>
+      json(400, { type: 'about:blank', title: 'That code didn’t work', status: 400, detail: 'x', code: 'invalid_move_code' }),
+    );
+
+    await expect(auth.moveIn('AAAA-AAAA')).rejects.toBeInstanceOf(ApiError);
+
+    expect(store.saved()).toEqual(tokens(1));
+    expect(requests.map(path)).toEqual(['/api/v1/auth/move']);
+  });
+
+  it('a phone with no sign-in yet just takes the new one', async () => {
+    const store = memoryStore(null);
+    const { auth, requests } = setup(store, () => json(200, pair(3)));
+
+    await auth.moveIn('K7QF-3MXA');
+
+    expect(store.saved()?.refreshToken).toBe('refresh-3');
+    expect(requests.map(path)).toEqual(['/api/v1/auth/move']);
+  });
+});
