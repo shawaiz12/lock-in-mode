@@ -17,7 +17,7 @@ def kept_weeks_of(n: int, start: datetime = START, per_week: int = 2) -> list[da
 
 
 def build(times: list[datetime], now: datetime, goal: Goal = Goal.BUILD_MUSCLE) -> rules.Build:
-    return rules.build(times, [monday(t.date()) for t in times], goal, now)
+    return rules.build(times, [monday(t.date()) for t in times], rules.path_for(goal), now)
 
 
 def after(times: list[datetime], days: int = 1) -> datetime:
@@ -102,9 +102,7 @@ def test_kept_weeks_counts_by_calendar_week() -> None:
 
 
 def moment(times: list[datetime], this: datetime | None = None) -> rules.Moment | None:
-    return rules.moment(
-        times, [monday(t.date()) for t in times], this or max(times), Goal.BUILD_MUSCLE
-    )
+    return rules.moment(times, [monday(t.date()) for t in times], this or max(times), "lean")
 
 
 def test_a_plain_finish_changes_nothing() -> None:
@@ -148,3 +146,34 @@ def test_a_late_synced_older_workout_sees_its_own_time() -> None:
     times = kept_weeks_of(4)
     # the 7th workout finished offline and synced after the 8th: it didn't keep week 4 yet
     assert moment(times, times[-2]) == rules.Moment(1, 1, won_back=False, comeback=False)
+
+
+# --- the starting body kept (ADR 0043) ----------------------------------------------------
+
+
+def test_the_starting_body_follows_the_goal_until_one_is_kept() -> None:
+    assert rules.start_path(Goal.LOSE_FAT, None) == "chubby"
+    assert rules.start_path(Goal.STRENGTH, None) == "lean"
+    assert rules.start_path(Goal.STRENGTH, "chubby") == "chubby"
+    assert rules.start_path(Goal.LOSE_FAT, "lean") == "lean"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "kept", "trained", "result"),
+    [
+        # After training starts, a goal with the other body keeps the one they started with.
+        (Goal.LOSE_FAT, Goal.BUILD_MUSCLE, None, True, "chubby"),
+        (Goal.STRENGTH, Goal.LOSE_FAT, None, True, "lean"),
+        # Before workout 1 there's no buddy yet to keep: the body follows the goal.
+        (Goal.LOSE_FAT, Goal.BUILD_MUSCLE, None, False, None),
+        # Same body either way: nothing to keep.
+        (Goal.STRENGTH, Goal.STAMINA, None, True, None),
+        # Once kept, kept (even going back to the first goal).
+        (Goal.BUILD_MUSCLE, Goal.LOSE_FAT, "chubby", True, "chubby"),
+        (Goal.LOSE_FAT, Goal.STAMINA, "lean", True, "lean"),
+    ],
+)
+def test_which_body_is_kept_when_the_goal_changes(
+    old: Goal, new: Goal, kept: rules.Path | None, trained: bool, result: rules.Path | None
+) -> None:
+    assert rules.path_to_keep(old, new, kept, trained) == result

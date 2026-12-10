@@ -7,9 +7,11 @@ from typing import Any, get_args
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.models.profile import SESSION_MINUTES
+from lock_in_mode_api.models.enums import FitnessLevel
+from lock_in_mode_api.models.profile import SESSION_MINUTES, Profile
 from lock_in_mode_api.schemas.profile import SessionMinutes
 from lock_in_mode_api.seed.loader import load_exercises
 from lock_in_mode_api.seed.schema import load_library
@@ -364,3 +366,33 @@ async def test_blank_or_too_long_names_are_rejected(
     response = await client.patch(ME, json={"display_name": name}, headers=guest)
 
     assert _invalid_fields(response) == ["display_name"]
+
+
+# --- changing the answers later (ADR 0043) ------------------------------------------------
+
+
+async def test_changed_answers_cannot_set_the_level(
+    client: AsyncClient, guest: dict[str, str]
+) -> None:
+    await _put(client, guest)
+
+    response = await _put(client, guest, level="experienced", goal="stamina")
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "level_is_automatic"
+    kept = (await client.get(PROFILE, headers=guest)).json()
+    assert (kept["level"], kept["goal"]) == ("beginner", "lose_fat")  # nothing changed
+
+
+async def test_changed_answers_keep_the_level_that_moving_up_set(
+    client: AsyncClient, guest: dict[str, str], db_session: AsyncSession
+) -> None:
+    """The level moves up by itself (ADR 0022): the answers then send the new one."""
+    await _put(client, guest)
+    await db_session.execute(update(Profile).values(level=FitnessLevel.SOME_EXPERIENCE))
+    await db_session.flush()
+
+    assert (await _put(client, guest, goal="stamina")).status_code == 409
+    response = await _put(client, guest, level="some_experience", goal="stamina")
+    assert response.status_code == 200
+    assert response.json()["goal"] == "stamina"

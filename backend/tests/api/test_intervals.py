@@ -13,7 +13,14 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.models import Comeback, IntervalStep, SetLog, User, WorkoutSession
+from lock_in_mode_api.models import (
+    Comeback,
+    IntervalStep,
+    Profile,
+    SetLog,
+    User,
+    WorkoutSession,
+)
 from lock_in_mode_api.models.enums import FitnessLevel
 from lock_in_mode_api.seed.loader import load_exercises
 from lock_in_mode_api.seed.schema import load_library
@@ -424,6 +431,10 @@ async def test_a_new_level_starts_at_its_own_timing(
     client: AsyncClient, hiit: Headers, db_session: AsyncSession
 ) -> None:
     await _set_step(db_session, FitnessLevel.SOME_EXPERIENCE, 1)
+    # The level moves up the way moving up does it (ADR 0022: answers can't set it, ADR
+    # 0043); saving the answers again then rebuilds the plan at the new level.
+    await db_session.execute(update(Profile).values(level=FitnessLevel.EXPERIENCED))
+    await db_session.flush()
     profile = HIIT_USER | {"level": "experienced"}
     assert (await client.put("/api/v1/me/profile", json=profile, headers=hiit)).is_success
 

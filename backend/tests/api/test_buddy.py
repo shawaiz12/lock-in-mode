@@ -250,3 +250,44 @@ async def test_no_moment_while_switched_off(
 ) -> None:
     monkeypatch.setattr(settings, "buddy_enabled", False)
     assert (await _train(client, guest))["buddy"] is None
+
+
+# --- the starting body kept when the goal changes (ADR 0043) --------------------------------
+
+
+async def test_a_new_goal_keeps_the_body_they_started_with(client: AsyncClient) -> None:
+    headers = await _guest(client, goal="lose_fat")
+    await client.put(BUDDY, json={"buddy": "him"}, headers=headers)
+    await _train(client, headers)
+
+    assert (await client.put(PROFILE, json=HOME, headers=headers)).status_code == 200
+
+    assert (await client.get(BUDDY, headers=headers)).json()["path"] == "chubby"
+    assert (await _train(client, headers))["buddy"]["path"] == "chubby"  # the finish too
+    # Back to fat loss and away again: still the body they started with.
+    for goal in ("lose_fat", "stamina"):
+        await client.put(PROFILE, json=HOME | {"goal": goal}, headers=headers)
+        assert (await client.get(BUDDY, headers=headers)).json()["path"] == "chubby"
+
+
+async def test_the_lean_start_stays_lean_on_the_fat_loss_goal(
+    client: AsyncClient, guest: Headers
+) -> None:
+    await _train(client, guest)
+    await client.put(PROFILE, json=HOME | {"goal": "lose_fat"}, headers=guest)
+    assert (await client.get(BUDDY, headers=guest)).json()["path"] == "lean"
+
+
+async def test_before_workout_1_the_body_follows_the_goal(client: AsyncClient) -> None:
+    headers = await _guest(client, goal="lose_fat")
+    await client.put(PROFILE, json=HOME, headers=headers)
+    assert (await client.get(BUDDY, headers=headers)).json()["path"] == "lean"
+    await client.put(PROFILE, json=HOME | {"goal": "lose_fat"}, headers=headers)
+    assert (await client.get(BUDDY, headers=headers)).json()["path"] == "chubby"
+
+
+async def test_the_kept_body_is_in_the_export(client: AsyncClient, guest: Headers) -> None:
+    await _train(client, guest)
+    await client.put(PROFILE, json=HOME | {"goal": "lose_fat"}, headers=guest)
+    export = (await client.get("/api/v1/me/export", headers=guest)).json()
+    assert export["profile"]["buddy_path"] == "lean"
