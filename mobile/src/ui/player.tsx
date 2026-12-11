@@ -2,7 +2,7 @@
  * The workout player's screens (ADR 0032), drawn from what `usePlayer` returns
  * (src/state/player.ts). Nothing here decides anything: it shows and it forwards taps.
  *
- *   PlayerView    one station at a time: the current set, the timer or rest, the sets
+ *   PlayerView    one station at a time: the current set, the timer or rest, the demo, the sets
  *   EditSheet     − / + for reps, kg, seconds (a set before or after it's ticked)
  *   MoreSheet     how to do it, "this hurts", "show another", skip, finish now
  *   FeedbackView  "How did that feel?" (one tap, or skip)
@@ -49,6 +49,7 @@ import {
 } from '@/ui/kit';
 import { font, makeStyles, space, usePalette } from '@/ui/theme';
 import { FinishBuddy, NodBuddy, useBuddy } from '@/ui/buddy';
+import { DemoCard } from '@/ui/demo';
 import { celebrate, Confetti, CountUp, FadeIn, FillBar, useSteps } from '@/ui/reveal';
 import { ReminderOffer } from '@/ui/week';
 
@@ -148,6 +149,15 @@ export function PlayerView({
           ) : null}
         </Card>
       ) : null}
+
+      {/* How it's done (ADR 0044): below the set's numbers so they stay in reach, above
+          the sets. "Coming soon" opens the steps that already exist. */}
+      <DemoCard
+        key={item.exercise.exercise.slug}
+        slug={item.exercise.exercise.slug}
+        name={item.exercise.exercise.name}
+        onSteps={() => setHowTo(item.exercise)}
+      />
 
       <SetList player={player} station={station} onEdit={setEditing} />
 

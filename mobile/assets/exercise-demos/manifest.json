@@ -1,0 +1,2224 @@
+{
+ "version": 1,
+ "frame_size": [
+  600,
+  465
+ ],
+ "background": "#FFE9BD",
+ "exercises": {
+  "wall-push-up": {
+   "name": "Wall push-up",
+   "frames": [
+    "wall-push-up/0.webp",
+    "wall-push-up/1.webp",
+    "wall-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 34,
+   "checks_total": 34,
+   "batch": "batch1"
+  },
+  "incline-push-up": {
+   "name": "Incline push-up",
+   "frames": [
+    "incline-push-up/0.webp",
+    "incline-push-up/1.webp",
+    "incline-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch1"
+  },
+  "knee-push-up": {
+   "name": "Knee push-up",
+   "frames": [
+    "knee-push-up/0.webp",
+    "knee-push-up/1.webp",
+    "knee-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 33,
+   "checks_total": 33,
+   "batch": "batch1"
+  },
+  "push-up": {
+   "name": "Push-up",
+   "frames": [
+    "push-up/0.webp",
+    "push-up/1.webp",
+    "push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch1"
+  },
+  "close-grip-push-up": {
+   "name": "Close-grip push-up",
+   "frames": [
+    "close-grip-push-up/0.webp",
+    "close-grip-push-up/1.webp",
+    "close-grip-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch1"
+  },
+  "decline-push-up": {
+   "name": "Decline push-up",
+   "frames": [
+    "decline-push-up/0.webp",
+    "decline-push-up/1.webp",
+    "decline-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch1"
+  },
+  "archer-push-up": {
+   "name": "Archer push-up",
+   "frames": [
+    "archer-push-up/0.webp",
+    "archer-push-up/1.webp",
+    "archer-push-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 47,
+   "checks_total": 47,
+   "batch": "batch1"
+  },
+  "dumbbell-floor-press": {
+   "name": "Dumbbell floor press",
+   "frames": [
+    "dumbbell-floor-press/0.webp",
+    "dumbbell-floor-press/1.webp",
+    "dumbbell-floor-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 58,
+   "checks_total": 58,
+   "batch": "batch2b"
+  },
+  "dumbbell-bench-press": {
+   "name": "Dumbbell bench press",
+   "frames": [
+    "dumbbell-bench-press/0.webp",
+    "dumbbell-bench-press/1.webp",
+    "dumbbell-bench-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 58,
+   "checks_total": 58,
+   "batch": "batch2b"
+  },
+  "incline-dumbbell-press": {
+   "name": "Incline dumbbell press",
+   "frames": [
+    "incline-dumbbell-press/0.webp",
+    "incline-dumbbell-press/1.webp",
+    "incline-dumbbell-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 61,
+   "checks_total": 61,
+   "batch": "batch2b"
+  },
+  "seated-dumbbell-shoulder-press": {
+   "name": "Seated dumbbell shoulder press",
+   "frames": [
+    "seated-dumbbell-shoulder-press/0.webp",
+    "seated-dumbbell-shoulder-press/1.webp",
+    "seated-dumbbell-shoulder-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 55,
+   "checks_total": 55,
+   "batch": "batch2"
+  },
+  "standing-dumbbell-press": {
+   "name": "Standing dumbbell press",
+   "frames": [
+    "standing-dumbbell-press/0.webp",
+    "standing-dumbbell-press/1.webp",
+    "standing-dumbbell-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 55,
+   "checks_total": 55,
+   "batch": "batch2"
+  },
+  "arnold-press": {
+   "name": "Arnold press",
+   "frames": [
+    "arnold-press/0.webp",
+    "arnold-press/1.webp",
+    "arnold-press/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 54,
+   "checks_total": 54,
+   "batch": "batch2"
+  },
+  "dumbbell-fly": {
+   "name": "Dumbbell fly",
+   "frames": [
+    "dumbbell-fly/0.webp",
+    "dumbbell-fly/1.webp",
+    "dumbbell-fly/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 54,
+   "checks_total": 54,
+   "batch": "batch2b"
+  },
+  "incline-dumbbell-fly": {
+   "name": "Incline dumbbell fly",
+   "frames": [
+    "incline-dumbbell-fly/0.webp",
+    "incline-dumbbell-fly/1.webp",
+    "incline-dumbbell-fly/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 57,
+   "checks_total": 57,
+   "batch": "batch2b"
+  },
+  "dumbbell-lateral-raise": {
+   "name": "Dumbbell lateral raise",
+   "frames": [
+    "dumbbell-lateral-raise/0.webp",
+    "dumbbell-lateral-raise/1.webp",
+    "dumbbell-lateral-raise/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 52,
+   "checks_total": 52,
+   "batch": "batch2"
+  },
+  "overhead-dumbbell-extension": {
+   "name": "Overhead dumbbell extension",
+   "frames": [
+    "overhead-dumbbell-extension/0.webp",
+    "overhead-dumbbell-extension/1.webp",
+    "overhead-dumbbell-extension/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 46,
+   "checks_total": 46,
+   "batch": "batch2"
+  },
+  "dumbbell-kickback": {
+   "name": "Dumbbell kickback",
+   "frames": [
+    "dumbbell-kickback/0.webp",
+    "dumbbell-kickback/1.webp",
+    "dumbbell-kickback/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 54,
+   "checks_total": 54,
+   "batch": "batch2"
+  },
+  "lying-dumbbell-extension": {
+   "name": "Lying dumbbell extension",
+   "frames": [
+    "lying-dumbbell-extension/0.webp",
+    "lying-dumbbell-extension/1.webp",
+    "lying-dumbbell-extension/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 55,
+   "checks_total": 55,
+   "batch": "batch2b"
+  },
+  "dumbbell-front-raise": {
+   "name": "Dumbbell front raise",
+   "frames": [
+    "dumbbell-front-raise/0.webp",
+    "dumbbell-front-raise/1.webp",
+    "dumbbell-front-raise/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 48,
+   "checks_total": 48,
+   "batch": "batch2"
+  },
+  "one-arm-dumbbell-row": {
+   "name": "One-arm dumbbell row",
+   "frames": [
+    "one-arm-dumbbell-row/0.webp",
+    "one-arm-dumbbell-row/1.webp",
+    "one-arm-dumbbell-row/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 59,
+   "checks_total": 59,
+   "batch": "batch2b"
+  },
+  "bent-over-dumbbell-row": {
+   "name": "Bent-over dumbbell row",
+   "frames": [
+    "bent-over-dumbbell-row/0.webp",
+    "bent-over-dumbbell-row/1.webp",
+    "bent-over-dumbbell-row/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 54,
+   "checks_total": 54,
+   "batch": "batch2b"
+  },
+  "chest-supported-dumbbell-row": {
+   "name": "Chest-supported dumbbell row",
+   "frames": [
+    "chest-supported-dumbbell-row/0.webp",
+    "chest-supported-dumbbell-row/1.webp",
+    "chest-supported-dumbbell-row/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 51,
+   "checks_total": 51,
+   "batch": "batch2b"
+  },
+  "dumbbell-pullover": {
+   "name": "Dumbbell pullover",
+   "frames": [
+    "dumbbell-pullover/0.webp",
+    "dumbbell-pullover/1.webp",
+    "dumbbell-pullover/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 49,
+   "checks_total": 49,
+   "batch": "batch2b"
+  },
+  "dumbbell-reverse-fly": {
+   "name": "Dumbbell reverse fly",
+   "frames": [
+    "dumbbell-reverse-fly/0.webp",
+    "dumbbell-reverse-fly/1.webp",
+    "dumbbell-reverse-fly/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 52,
+   "checks_total": 52,
+   "batch": "batch2"
+  },
+  "dumbbell-curl": {
+   "name": "Dumbbell curl",
+   "frames": [
+    "dumbbell-curl/0.webp",
+    "dumbbell-curl/1.webp",
+    "dumbbell-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 49,
+   "checks_total": 49,
+   "batch": "batch2"
+  },
+  "hammer-curl": {
+   "name": "Hammer curl",
+   "frames": [
+    "hammer-curl/0.webp",
+    "hammer-curl/1.webp",
+    "hammer-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 50,
+   "checks_total": 50,
+   "batch": "batch2"
+  },
+  "incline-dumbbell-curl": {
+   "name": "Incline dumbbell curl",
+   "frames": [
+    "incline-dumbbell-curl/0.webp",
+    "incline-dumbbell-curl/1.webp",
+    "incline-dumbbell-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 50,
+   "checks_total": 50,
+   "batch": "batch2b"
+  },
+  "concentration-curl": {
+   "name": "Concentration curl",
+   "frames": [
+    "concentration-curl/0.webp",
+    "concentration-curl/1.webp",
+    "concentration-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 47,
+   "checks_total": 47,
+   "batch": "batch2"
+  },
+  "dumbbell-drag-curl": {
+   "name": "Dumbbell drag curl",
+   "frames": [
+    "dumbbell-drag-curl/0.webp",
+    "dumbbell-drag-curl/1.webp",
+    "dumbbell-drag-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 53,
+   "checks_total": 53,
+   "batch": "batch2"
+  },
+  "cross-body-hammer-curl": {
+   "name": "Cross-body hammer curl",
+   "frames": [
+    "cross-body-hammer-curl/0.webp",
+    "cross-body-hammer-curl/1.webp",
+    "cross-body-hammer-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 51,
+   "checks_total": 51,
+   "batch": "batch2"
+  },
+  "reverse-curl": {
+   "name": "Reverse curl",
+   "frames": [
+    "reverse-curl/0.webp",
+    "reverse-curl/1.webp",
+    "reverse-curl/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 49,
+   "checks_total": 49,
+   "batch": "batch2"
+  },
+  "dumbbell-wrist-curl": {
+   "name": "Dumbbell wrist curl",
+   "frames": [
+    "dumbbell-wrist-curl/0.webp",
+    "dumbbell-wrist-curl/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 600
+    }
+   ],
+   "checks_passed": 25,
+   "checks_total": 25,
+   "batch": "batch2"
+  },
+  "dumbbell-reverse-wrist-curl": {
+   "name": "Dumbbell reverse wrist curl",
+   "frames": [
+    "dumbbell-reverse-wrist-curl/0.webp",
+    "dumbbell-reverse-wrist-curl/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 600
+    }
+   ],
+   "checks_passed": 25,
+   "checks_total": 25,
+   "batch": "batch2"
+  },
+  "dumbbell-shrug": {
+   "name": "Dumbbell shrug",
+   "frames": [
+    "dumbbell-shrug/0.webp",
+    "dumbbell-shrug/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 700
+    }
+   ],
+   "checks_passed": 26,
+   "checks_total": 26,
+   "batch": "batch2"
+  },
+  "chair-squat": {
+   "name": "Chair squat",
+   "frames": [
+    "chair-squat/0.webp",
+    "chair-squat/1.webp",
+    "chair-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "bodyweight-squat": {
+   "name": "Bodyweight squat",
+   "frames": [
+    "bodyweight-squat/0.webp",
+    "bodyweight-squat/1.webp",
+    "bodyweight-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "tempo-squat": {
+   "name": "Tempo squat",
+   "frames": [
+    "tempo-squat/0.webp",
+    "tempo-squat/1.webp",
+    "tempo-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 1500
+    },
+    {
+     "frame": 2,
+     "ms": 1000
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "one-and-a-half-squat": {
+   "name": "One-and-a-half squat",
+   "frames": [
+    "one-and-a-half-squat/0.webp",
+    "one-and-a-half-squat/1.webp",
+    "one-and-a-half-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "pistol-squat-to-chair": {
+   "name": "Pistol squat to chair",
+   "frames": [
+    "pistol-squat-to-chair/0.webp",
+    "pistol-squat-to-chair/1.webp",
+    "pistol-squat-to-chair/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 24,
+   "checks_total": 24,
+   "batch": "batch1"
+  },
+  "pistol-squat": {
+   "name": "Pistol squat",
+   "frames": [
+    "pistol-squat/0.webp",
+    "pistol-squat/1.webp",
+    "pistol-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 24,
+   "checks_total": 24,
+   "batch": "batch1"
+  },
+  "dumbbell-front-squat": {
+   "name": "Dumbbell front squat",
+   "frames": [
+    "dumbbell-front-squat/0.webp",
+    "dumbbell-front-squat/1.webp",
+    "dumbbell-front-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 64,
+   "checks_total": 64,
+   "batch": "batch2c"
+  },
+  "supported-split-squat": {
+   "name": "Supported split squat",
+   "frames": [
+    "supported-split-squat/0.webp",
+    "supported-split-squat/1.webp",
+    "supported-split-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "split-squat": {
+   "name": "Split squat",
+   "frames": [
+    "split-squat/0.webp",
+    "split-squat/1.webp",
+    "split-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "reverse-lunge": {
+   "name": "Reverse lunge",
+   "frames": [
+    "reverse-lunge/0.webp",
+    "reverse-lunge/1.webp",
+    "reverse-lunge/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "walking-lunge": {
+   "name": "Walking lunge",
+   "frames": [
+    "walking-lunge/0.webp",
+    "walking-lunge/1.webp",
+    "walking-lunge/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 22,
+   "checks_total": 22,
+   "batch": "batch1"
+  },
+  "step-up": {
+   "name": "Step-up",
+   "frames": [
+    "step-up/0.webp",
+    "step-up/1.webp",
+    "step-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 19,
+   "checks_total": 19,
+   "batch": "batch1"
+  },
+  "bulgarian-split-squat": {
+   "name": "Bulgarian split squat",
+   "frames": [
+    "bulgarian-split-squat/0.webp",
+    "bulgarian-split-squat/1.webp",
+    "bulgarian-split-squat/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 23,
+   "checks_total": 23,
+   "batch": "batch1"
+  },
+  "dumbbell-reverse-lunge": {
+   "name": "Dumbbell reverse lunge",
+   "frames": [
+    "dumbbell-reverse-lunge/0.webp",
+    "dumbbell-reverse-lunge/1.webp",
+    "dumbbell-reverse-lunge/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 46,
+   "checks_total": 46,
+   "batch": "batch2c"
+  },
+  "dumbbell-step-up": {
+   "name": "Dumbbell step-up",
+   "frames": [
+    "dumbbell-step-up/0.webp",
+    "dumbbell-step-up/1.webp",
+    "dumbbell-step-up/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 350
+    }
+   ],
+   "checks_passed": 42,
+   "checks_total": 42,
+   "batch": "batch2c"
+  },
+  "dumbbell-bulgarian-split-squat": {
+   "name": "Dumbbell Bulgarian split squat",
+   "frames": [
+    "dumbbell-bulgarian-split-squat/0.webp",
+    "dumbbell-bulgarian-split-squat/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 550
+    },
+    {
+     "frame": 1,
+     "ms": 650
+    }
+   ],
+   "checks_passed": 35,
+   "checks_total": 35,
+   "batch": "batch2c"
+  },
+  "side-lunge": {
+   "name": "Side lunge",
+   "frames": [
+    "side-lunge/0.webp",
+    "side-lunge/1.webp",
+    "side-lunge/2.webp",
+    "side-lunge/3.webp",
+    "side-lunge/4.webp",
+    "side-lunge/5.webp",
+    "side-lunge/6.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 300
+    },
+    {
+     "frame": 3,
+     "ms": 650
+    },
+    {
+     "frame": 2,
+     "ms": 300
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 4,
+     "ms": 400
+    },
+    {
+     "frame": 5,
+     "ms": 300
+    },
+    {
+     "frame": 6,
+     "ms": 650
+    },
+    {
+     "frame": 5,
+     "ms": 300
+    },
+    {
+     "frame": 4,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 66,
+   "checks_total": 66,
+   "batch": "batch1"
+  },
+  "dumbbell-romanian-deadlift": {
+   "name": "Dumbbell Romanian deadlift",
+   "frames": [
+    "dumbbell-romanian-deadlift/0.webp",
+    "dumbbell-romanian-deadlift/1.webp",
+    "dumbbell-romanian-deadlift/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 53,
+   "checks_total": 53,
+   "batch": "batch2c"
+  },
+  "single-leg-dumbbell-romanian-deadlift": {
+   "name": "Single-leg dumbbell Romanian deadlift",
+   "frames": [
+    "single-leg-dumbbell-romanian-deadlift/0.webp",
+    "single-leg-dumbbell-romanian-deadlift/1.webp",
+    "single-leg-dumbbell-romanian-deadlift/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 650
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 52,
+   "checks_total": 52,
+   "batch": "batch2c"
+  },
+  "glute-bridge": {
+   "name": "Glute bridge",
+   "frames": [
+    "glute-bridge/0.webp",
+    "glute-bridge/1.webp",
+    "glute-bridge/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 22,
+   "checks_total": 22,
+   "batch": "batch1"
+  },
+  "single-leg-glute-bridge": {
+   "name": "Single-leg glute bridge",
+   "frames": [
+    "single-leg-glute-bridge/0.webp",
+    "single-leg-glute-bridge/1.webp",
+    "single-leg-glute-bridge/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 25,
+   "checks_total": 25,
+   "batch": "batch1"
+  },
+  "hip-thrust": {
+   "name": "Hip thrust",
+   "frames": [
+    "hip-thrust/0.webp",
+    "hip-thrust/1.webp",
+    "hip-thrust/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 29,
+   "checks_total": 29,
+   "batch": "batch1"
+  },
+  "single-leg-hip-thrust": {
+   "name": "Single-leg hip thrust",
+   "frames": [
+    "single-leg-hip-thrust/0.webp",
+    "single-leg-hip-thrust/1.webp",
+    "single-leg-hip-thrust/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 35,
+   "checks_total": 35,
+   "batch": "batch1"
+  },
+  "dumbbell-hip-thrust": {
+   "name": "Dumbbell hip thrust",
+   "frames": [
+    "dumbbell-hip-thrust/0.webp",
+    "dumbbell-hip-thrust/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 700
+    }
+   ],
+   "checks_passed": 27,
+   "checks_total": 27,
+   "batch": "batch2c"
+  },
+  "dumbbell-calf-raise": {
+   "name": "Dumbbell calf raise",
+   "frames": [
+    "dumbbell-calf-raise/0.webp",
+    "dumbbell-calf-raise/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 550
+    },
+    {
+     "frame": 1,
+     "ms": 700
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch2c"
+  },
+  "seated-dumbbell-calf-raise": {
+   "name": "Seated dumbbell calf raise",
+   "frames": [
+    "seated-dumbbell-calf-raise/0.webp",
+    "seated-dumbbell-calf-raise/1.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 550
+    },
+    {
+     "frame": 1,
+     "ms": 700
+    }
+   ],
+   "checks_passed": 27,
+   "checks_total": 27,
+   "batch": "batch2c"
+  },
+  "dead-bug": {
+   "name": "Dead bug",
+   "frames": [
+    "dead-bug/0.webp",
+    "dead-bug/1.webp",
+    "dead-bug/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 700
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 19,
+   "checks_total": 19,
+   "batch": "batch1"
+  },
+  "knee-plank": {
+   "name": "Knee plank",
+   "frames": [
+    "knee-plank/0.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 1000
+    }
+   ],
+   "checks_passed": 8,
+   "checks_total": 8,
+   "batch": "batch1"
+  },
+  "plank": {
+   "name": "Plank",
+   "frames": [
+    "plank/0.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 1000
+    }
+   ],
+   "checks_passed": 8,
+   "checks_total": 8,
+   "batch": "batch1"
+  },
+  "plank-shoulder-taps": {
+   "name": "Plank shoulder taps",
+   "frames": [
+    "plank-shoulder-taps/0.webp",
+    "plank-shoulder-taps/1.webp",
+    "plank-shoulder-taps/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 1,
+     "ms": 650
+    },
+    {
+     "frame": 0,
+     "ms": 500
+    },
+    {
+     "frame": 2,
+     "ms": 650
+    }
+   ],
+   "checks_passed": 30,
+   "checks_total": 30,
+   "batch": "batch1"
+  },
+  "long-lever-plank": {
+   "name": "Long-lever plank",
+   "frames": [
+    "long-lever-plank/0.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 1000
+    }
+   ],
+   "checks_passed": 8,
+   "checks_total": 8,
+   "batch": "batch1"
+  },
+  "crunch": {
+   "name": "Crunch",
+   "frames": [
+    "crunch/0.webp",
+    "crunch/1.webp",
+    "crunch/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 19,
+   "checks_total": 19,
+   "batch": "batch1"
+  },
+  "reverse-crunch": {
+   "name": "Reverse crunch",
+   "frames": [
+    "reverse-crunch/0.webp",
+    "reverse-crunch/1.webp",
+    "reverse-crunch/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 18,
+   "checks_total": 18,
+   "batch": "batch1"
+  },
+  "bicycle-crunch": {
+   "name": "Bicycle crunch",
+   "frames": [
+    "bicycle-crunch/0.webp",
+    "bicycle-crunch/1.webp",
+    "bicycle-crunch/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 400
+    },
+    {
+     "frame": 1,
+     "ms": 600
+    },
+    {
+     "frame": 0,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    }
+   ],
+   "checks_passed": 24,
+   "checks_total": 24,
+   "batch": "batch1"
+  },
+  "lying-leg-raise": {
+   "name": "Lying leg raise",
+   "frames": [
+    "lying-leg-raise/0.webp",
+    "lying-leg-raise/1.webp",
+    "lying-leg-raise/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    },
+    {
+     "frame": 2,
+     "ms": 600
+    },
+    {
+     "frame": 1,
+     "ms": 400
+    }
+   ],
+   "checks_passed": 20,
+   "checks_total": 20,
+   "batch": "batch1"
+  },
+  "dumbbell-farmer-carry": {
+   "name": "Dumbbell farmer carry",
+   "frames": [
+    "dumbbell-farmer-carry/0.webp",
+    "dumbbell-farmer-carry/1.webp",
+    "dumbbell-farmer-carry/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 450
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 450
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 39,
+   "checks_total": 39,
+   "batch": "batch2"
+  },
+  "suitcase-carry": {
+   "name": "Suitcase carry",
+   "frames": [
+    "suitcase-carry/0.webp",
+    "suitcase-carry/1.webp",
+    "suitcase-carry/2.webp"
+   ],
+   "loop": [
+    {
+     "frame": 0,
+     "ms": 450
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    },
+    {
+     "frame": 2,
+     "ms": 450
+    },
+    {
+     "frame": 1,
+     "ms": 300
+    }
+   ],
+   "checks_passed": 39,
+   "checks_total": 39,
+   "batch": "batch2"
+  }
+ },
+ "coming_soon": [
+  "band-chest-press",
+  "band-resisted-push-up",
+  "machine-chest-press",
+  "barbell-bench-press",
+  "incline-bench-press",
+  "chest-dip",
+  "pike-push-up",
+  "feet-elevated-pike-push-up",
+  "wall-handstand-push-up",
+  "band-overhead-press",
+  "machine-shoulder-press",
+  "barbell-overhead-press",
+  "wide-push-up",
+  "band-chest-fly",
+  "pec-deck",
+  "cable-fly",
+  "low-to-high-band-fly",
+  "low-to-high-cable-fly",
+  "high-to-low-cable-fly",
+  "water-bottle-lateral-raise",
+  "band-lateral-raise",
+  "cable-lateral-raise",
+  "machine-lateral-raise",
+  "bench-dip",
+  "bodyweight-triceps-extension",
+  "band-pushdown",
+  "band-overhead-extension",
+  "cable-triceps-pushdown",
+  "rope-overhead-extension",
+  "parallel-bar-dip",
+  "close-grip-bench-press",
+  "skull-crusher",
+  "reverse-grip-cable-pushdown",
+  "band-front-raise",
+  "loaded-backpack-row",
+  "table-row",
+  "feet-elevated-table-row",
+  "seated-band-row",
+  "bent-over-band-row",
+  "machine-row",
+  "seated-cable-row",
+  "inverted-row",
+  "barbell-row",
+  "dead-hang",
+  "scapular-pull",
+  "negative-pull-up",
+  "band-assisted-pull-up",
+  "chin-up",
+  "pull-up",
+  "band-lat-pulldown",
+  "band-straight-arm-pulldown",
+  "lat-pulldown",
+  "assisted-pull-up-machine",
+  "prone-y-t-w-raise",
+  "reverse-snow-angel",
+  "band-pull-apart",
+  "band-face-pull",
+  "cable-face-pull",
+  "reverse-pec-deck",
+  "band-external-rotation",
+  "backpack-curl",
+  "backpack-hammer-curl",
+  "band-curl",
+  "barbell-curl",
+  "cable-curl",
+  "preacher-curl",
+  "underhand-table-row",
+  "band-hammer-curl",
+  "band-drag-curl",
+  "band-concentration-curl",
+  "spider-curl",
+  "bayesian-cable-curl",
+  "backpack-reverse-curl",
+  "towel-hang",
+  "backpack-shrug",
+  "band-shrug",
+  "barbell-shrug",
+  "prone-y-raise",
+  "band-squat",
+  "band-front-squat",
+  "goblet-squat",
+  "leg-press",
+  "hack-squat",
+  "barbell-back-squat",
+  "front-squat",
+  "band-split-squat",
+  "smith-machine-split-squat",
+  "barbell-lunge",
+  "single-leg-leg-press",
+  "wall-hip-hinge-drill",
+  "bodyweight-good-morning",
+  "single-leg-romanian-deadlift",
+  "band-pull-through",
+  "band-romanian-deadlift",
+  "band-good-morning",
+  "back-extension",
+  "cable-pull-through",
+  "barbell-romanian-deadlift",
+  "trap-bar-deadlift",
+  "barbell-deadlift",
+  "banded-glute-bridge",
+  "banded-side-walk",
+  "band-kickback",
+  "barbell-hip-thrust",
+  "cable-kickback",
+  "hip-abduction-machine",
+  "towel-sliding-leg-curl",
+  "single-leg-sliding-leg-curl",
+  "assisted-nordic-curl",
+  "lying-band-leg-curl",
+  "leg-curl-machine",
+  "wall-sit",
+  "assisted-sissy-squat",
+  "band-leg-extension",
+  "leg-extension-machine",
+  "calf-raise",
+  "single-leg-calf-raise",
+  "standing-calf-raise-machine",
+  "leg-press-calf-raise",
+  "bent-knee-calf-raise",
+  "seated-calf-raise-machine",
+  "copenhagen-side-plank",
+  "hip-adduction-machine",
+  "ab-wheel-rollout",
+  "hanging-knee-raise",
+  "hanging-leg-raise",
+  "cable-crunch",
+  "bird-dog",
+  "knee-side-plank",
+  "side-plank",
+  "side-plank-with-reach",
+  "russian-twist",
+  "band-pallof-press",
+  "cable-woodchop",
+  "superman",
+  "loaded-bag-carry",
+  "march-in-place",
+  "step-jacks",
+  "side-steps",
+  "low-impact-high-knees",
+  "shadow-boxing",
+  "squat-to-reach",
+  "slow-mountain-climbers",
+  "fast-step-ups",
+  "inchworm",
+  "bear-crawl-hold",
+  "mountain-climbers",
+  "jumping-jacks",
+  "high-knees",
+  "butt-kicks",
+  "skater-hops",
+  "squat-thrust",
+  "jump-rope",
+  "burpee",
+  "jump-squat",
+  "jump-lunge",
+  "tuck-jump",
+  "sprints",
+  "brisk-walk",
+  "jog",
+  "run-intervals",
+  "cycling",
+  "stair-climbing",
+  "exercise-bike",
+  "elliptical",
+  "rowing-machine",
+  "stair-climber",
+  "battle-ropes",
+  "sled-push",
+  "kettlebell-swing",
+  "arm-circles",
+  "cat-cow",
+  "thoracic-rotation",
+  "hip-circles",
+  "leg-swings",
+  "ankle-rocks",
+  "world-s-greatest-stretch",
+  "hamstring-stretch",
+  "quad-stretch",
+  "hip-flexor-stretch",
+  "figure-four-glute-stretch",
+  "calf-stretch",
+  "doorway-chest-stretch",
+  "lat-stretch",
+  "child-s-pose"
+ ]
+}
