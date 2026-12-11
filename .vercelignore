@@ -7,6 +7,8 @@
 
 /mobile
 /docs
+# The drawing rigs and their renders (art/exercise-demos/out is ~7 MB): the API never reads them
+/art
 /.github
 /backend/tests
 /backend/scripts
