@@ -405,3 +405,25 @@ it('without an offer, the button starts the next block', async () => {
   expect(await find('Your plan · block 2 · 5 weeks')).toBeOnTheScreen();
   expect(api.startNextBlock).toHaveBeenCalledWith(false);
 });
+
+it('shows how each move is done: its demo, or "coming soon" that opens the steps (ADR 0044)', async () => {
+  // push-up has a demo (frames.ts); "a" (the bench) has none yet.
+  setUp(workout({ main: [row('push-up', 'Push-up', { sets: 1 }), row('a', 'Dumbbell bench press', { sets: 1, weight_kg: 40 })] }));
+  await openPlayer();
+
+  await find('Push-up');
+  expect(screen.getByTestId('demo-push-up')).toBeOnTheScreen();
+  expect(screen.queryByTestId('demo-coming-soon')).toBeNull();
+
+  // Tick the push-up: the rest shows the next move, the bench, which has no demo yet.
+  await tap(await find(/^✓ \d+ reps$/));
+  for (let waited = 0; waited < 1500 && !screen.queryByTestId('demo-coming-soon'); waited += 50) await wait(50);
+  expect(screen.getByTestId('demo-coming-soon')).toBeOnTheScreen();
+  expect(screen.getByText('Demonstration coming soon')).toBeOnTheScreen();
+  expect(screen.queryByTestId('demo-push-up')).toBeNull();
+
+  // "Tap for the steps" opens the bench's how-to: steps, cues, the common mistake.
+  await fireEvent.press(screen.getByTestId('demo-coming-soon'));
+  expect(await find('1. Start in position.')).toBeOnTheScreen();
+  expect(screen.getByText('Common mistake')).toBeOnTheScreen();
+});
