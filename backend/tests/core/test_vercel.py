@@ -132,7 +132,8 @@ def test_vercel_runs_in_mumbai_and_only_ci_deploys() -> None:
 def test_the_upload_leaves_out_secrets_and_everything_but_the_api() -> None:
     ignored = (REPO / ".vercelignore").read_text().splitlines()
 
-    for pattern in (".env", ".env.*", "/mobile", "/backend/tests"):
+    # /art: the drawing rigs and the exercise demos' renders (~7 MB, ADR 0044).
+    for pattern in (".env", ".env.*", "/mobile", "/backend/tests", "/art"):
         assert pattern in ignored
 
 
