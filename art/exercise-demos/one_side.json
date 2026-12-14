@@ -1,0 +1,27 @@
+{
+ "why": "Demos drawn on one side only on purpose. export_app.py marks them one_side in manifest.json and frames.ts, and the app shows 'One side shown · switch sides' on them. Add a slug here when a batch draws a move on one side.",
+ "slugs": [
+  "archer-push-up",
+  "single-leg-calf-raise",
+  "single-leg-romanian-deadlift",
+  "loaded-bag-carry",
+  "loaded-backpack-row",
+  "bird-dog",
+  "side-plank",
+  "knee-side-plank",
+  "side-plank-with-reach",
+  "copenhagen-side-plank",
+  "single-leg-sliding-leg-curl",
+  "assisted-sissy-squat",
+  "thoracic-rotation",
+  "leg-swings",
+  "ankle-rocks",
+  "world-s-greatest-stretch",
+  "hamstring-stretch",
+  "quad-stretch",
+  "hip-flexor-stretch",
+  "figure-four-glute-stretch",
+  "calf-stretch",
+  "doorway-chest-stretch"
+ ]
+}

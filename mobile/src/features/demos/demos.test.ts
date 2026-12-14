@@ -24,12 +24,16 @@ const { join } = jest.requireActual<{ join(...parts: string[]): string }>('path'
 const MOBILE = join(__dirname, '..', '..', '..');
 const ASSETS = join(MOBILE, 'assets', 'exercise-demos');
 const SEED = join(MOBILE, '..', 'backend', 'src', 'lock_in_mode_api', 'seed', 'exercises.yaml');
+const ONE_SIDE = join(MOBILE, '..', 'art', 'exercise-demos', 'one_side.json');
 
 type Manifest = {
   version: number;
   frame_size: [number, number];
   background: string;
-  exercises: Record<string, { name: string; frames: string[]; loop: { frame: number; ms: number }[]; checks_passed: number; checks_total: number }>;
+  exercises: Record<
+    string,
+    { name: string; frames: string[]; loop: { frame: number; ms: number }[]; checks_passed: number; checks_total: number; one_side: boolean }
+  >;
   coming_soon: string[];
 };
 
@@ -109,6 +113,18 @@ test('only demos that passed every check ship', () => {
   for (const [slug, entry] of Object.entries(manifest.exercises)) {
     expect({ slug, all: entry.checks_total > 0 && entry.checks_passed === entry.checks_total }).toEqual({ slug, all: true });
   }
+});
+
+test('one-side demos: the list in art/ is the one the manifest and frames.ts carry', () => {
+  const list: string[] = JSON.parse(readFileSync(ONE_SIDE, 'utf8')).slugs;
+  expect(new Set(list).size).toBe(list.length);
+  const library = new Set(seed);
+  expect(list.filter((slug) => !library.has(slug))).toEqual([]);
+  const marked = Object.entries(manifest.exercises).filter(([, e]) => e.one_side).map(([slug]) => slug);
+  expect(marked.sort()).toEqual(list.filter((slug) => slug in manifest.exercises).sort());
+  const inFrames = Object.entries(DEMOS).filter(([, d]) => d.oneSide).map(([slug]) => slug);
+  expect(inFrames.sort()).toEqual(marked.sort());
+  expect(marked).toContain('archer-push-up');
 });
 
 test('demoFor finds a demo by slug and says nothing for the rest', () => {

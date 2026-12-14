@@ -1,7 +1,7 @@
 /**
  * The demo card (ADR 0044) with time faked: it steps through the loop's own timings,
  * pauses on a tap, holds still for a plank and with Reduce Motion, says "coming soon"
- * for exercises without a demo, and says "switch sides" for the archer push-up.
+ * for exercises without a demo, and says "switch sides" on demos drawn on one side.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -109,8 +109,11 @@ test('no demo yet: a "coming soon" card that opens the steps', async () => {
   expect(onSteps).toHaveBeenCalledTimes(1);
 });
 
-test('the archer push-up says to switch sides; the push-up does not', async () => {
+test('one-side demos say to switch sides; the push-up does not', async () => {
   await render(<DemoCard slug="archer-push-up" name="Archer push-up" />);
+  expect(screen.getByText(SWITCH_SIDES)).toBeTruthy();
+  await screen.unmount();
+  await render(<DemoCard slug="quad-stretch" name="Quad stretch" />);
   expect(screen.getByText(SWITCH_SIDES)).toBeTruthy();
   await screen.unmount();
   await render(<DemoCard slug="push-up" name="Push-up" />);

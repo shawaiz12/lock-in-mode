@@ -51,7 +51,8 @@ Chosen without a question (said in the decision round):
 - **Reduce Motion: the first pose, still**, no loop and nothing to pause. **Held positions
   (plank, knee plank, long-lever plank) are always a still.**
 - **The archer push-up says "One side shown · switch sides"** (drawn on one side on
-  purpose); side lunge and shoulder taps show both sides in their loop.
+  purpose); side lunge and shoulder taps show both sides in their loop. *(Widened
+  2026-12-14, see "Update: batches 3 to 4d" at the end.)*
 
 ## How it works
 - `art/exercise-demos/` is the master copy (like `art/character/`): `engine/` draws and
@@ -94,3 +95,22 @@ Chosen without a question (said in the decision round):
 - Demos in the workout preview list or the "How to do it" sheet (not picked this time).
 - The other 185 exercises (later batches; each is: render → export → commit).
 - The buddy demonstrating moves (the demo figure is deliberately not the chibi buddy).
+
+## Update: batches 3 to 4d (2026-12-14)
+- 63 more demos (batch 3: pull-up bar and hanging; 4a: standing home moves; 4b: floor and
+  side moves; 4c: table, chair and sliding moves; 4d: warm-ups and held stretches). Now
+  **135 of 257 have a demo, 122 show "Demonstration coming soon"**, 5,566 checks, all pass.
+  Held stretches loop start pose → a 2.2–2.5 s hold frame.
+- **"Switch sides" is data now (his picks, all recommended):** 21 of the new demos are drawn
+  on one side only, like the archer push-up. All 22 get the same line, "One side shown ·
+  switch sides". The list lives with the demo data in `art/exercise-demos/one_side.json`;
+  `export_app.py` writes `one_side` into manifest.json and `oneSide: true` into frames.ts,
+  and `features/demos/play.ts` `sideLine()` reads `demoFor(slug)?.oneSide`. The hard-coded
+  set in play.ts is gone, so a future one-side demo needs a line in the JSON and a re-export,
+  no app code change.
+- Tests: `demos.test.ts` checks one_side.json (no duplicates, every slug in the library) =
+  the manifest's `one_side` demos = frames.ts's `oneSide` demos; `play.test.ts` and
+  `ui/demo.test.tsx` cover a side plank, a single-leg hinge and a stretch. Mutation checks
+  caught: list changed without re-exporting, `oneSide` hand-removed from frames.ts, the app
+  ignoring the flag, the manifest losing a `one_side`, a two-sided demo marked one side; the
+  export stops on a slug that isn't in the seed.

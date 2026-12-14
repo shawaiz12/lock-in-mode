@@ -5,6 +5,9 @@ Reads the rendered demos in art/exercise-demos/out/<batch>/<slug>/ (made by the 
   mobile/assets/exercise-demos/manifest.json      which exercises have a demo, loop order + timing, the rest = coming soon
   mobile/src/features/demos/frames.ts             static require()s for Metro (generated, never edit by hand)
 
+Demos listed in art/exercise-demos/one_side.json are drawn on one side only on purpose: they get
+one_side in the manifest and oneSide in frames.ts, and the app says "switch sides" on them.
+
 Only exercises whose result.json passes EVERY check are exported. Run from the repo root:
   python art/exercise-demos/export_app.py
 """
@@ -18,6 +21,7 @@ OUT_ROOT = os.environ.get("DEMO_OUT", os.path.join(ROOT, "art", "exercise-demos"
 SEED = os.path.join(ROOT, "backend", "src", "lock_in_mode_api", "seed", "exercises.yaml")
 ASSETS = os.path.join(ROOT, "mobile", "assets", "exercise-demos")
 TS = os.path.join(ROOT, "mobile", "src", "features", "demos", "frames.ts")
+ONE_SIDE = os.path.join(ROOT, "art", "exercise-demos", "one_side.json")
 WIDTH = 600
 BACKGROUND = "#FFE9BD"
 
@@ -38,6 +42,10 @@ def main():
     items = yaml.safe_load(open(SEED))
     items = items if isinstance(items, list) else items.get("exercises", items)
     order = [e["slug"] for e in items]
+    one_side = json.load(open(ONE_SIDE))["slugs"]
+    unknown = sorted(set(one_side) - set(order))
+    if unknown:
+        sys.exit(f"one_side.json lists slugs that are not in the seed: {unknown}")
     done = {}
     for f in glob.glob(os.path.join(OUT_ROOT, "*", "*", "result.json")):
         r = json.load(open(f))
@@ -63,7 +71,7 @@ def main():
             man["frame_size"] = [WIDTH, h]
         man["exercises"][slug] = {"name": r["name"], "frames": files, "loop": seq,
                                   "checks_passed": sum(1 for x in r["rows"] if x["ok"]), "checks_total": len(r["rows"]),
-                                  "batch": os.path.basename(os.path.dirname(d))}
+                                  "batch": os.path.basename(os.path.dirname(d)), "one_side": slug in one_side}
     extra = sorted(set(done) - set(order))
     if extra:
         print("demos with no matching seed slug (not exported):", extra)
@@ -78,14 +86,16 @@ def main():
              '// Looping key-pose demos for exercises that have one; every other exercise shows "demonstration coming soon".',
              'import type { ImageSourcePropType } from "react-native";', "",
              "export type DemoStep = { frame: number; ms: number };",
-             "export type ExerciseDemo = { frames: ImageSourcePropType[]; loop: DemoStep[] };", "",
+             "/** oneSide: drawn on one side only on purpose (art/exercise-demos/one_side.json). */",
+             "export type ExerciseDemo = { frames: ImageSourcePropType[]; loop: DemoStep[]; oneSide?: true };", "",
              f"export const DEMO_ASPECT = {w / h:.4f}; // width / height",
              f'export const DEMO_BACKGROUND = "{BACKGROUND}";', "",
              "export const DEMOS: Record<string, ExerciseDemo> = {"]
     for slug, e in man["exercises"].items():
         fr = ", ".join(f'require("../../../assets/exercise-demos/{f}")' for f in e["frames"])
         lp = ", ".join(f'{{ frame: {s["frame"]}, ms: {s["ms"]} }}' for s in e["loop"])
-        lines.append(f'  "{slug}": {{ frames: [{fr}], loop: [{lp}] }},')
+        side = ", oneSide: true" if e["one_side"] else ""
+        lines.append(f'  "{slug}": {{ frames: [{fr}], loop: [{lp}]{side} }},')
     lines += ["};", "", "export function demoFor(slug: string): ExerciseDemo | null {", "  return DEMOS[slug] ?? null;", "}", ""]
     os.makedirs(os.path.dirname(TS), exist_ok=True)
     with open(TS, "w") as f:
