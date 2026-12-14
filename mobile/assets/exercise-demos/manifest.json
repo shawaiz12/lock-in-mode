@@ -33,7 +33,8 @@
    ],
    "checks_passed": 34,
    "checks_total": 34,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "incline-push-up": {
    "name": "Incline push-up",
@@ -62,7 +63,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "knee-push-up": {
    "name": "Knee push-up",
@@ -91,7 +93,8 @@
    ],
    "checks_passed": 33,
    "checks_total": 33,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "push-up": {
    "name": "Push-up",
@@ -120,7 +123,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "close-grip-push-up": {
    "name": "Close-grip push-up",
@@ -149,7 +153,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "decline-push-up": {
    "name": "Decline push-up",
@@ -178,7 +183,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "archer-push-up": {
    "name": "Archer push-up",
@@ -207,7 +213,8 @@
    ],
    "checks_passed": 47,
    "checks_total": 47,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": true
   },
   "dumbbell-floor-press": {
    "name": "Dumbbell floor press",
@@ -236,7 +243,8 @@
    ],
    "checks_passed": 58,
    "checks_total": 58,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "dumbbell-bench-press": {
    "name": "Dumbbell bench press",
@@ -265,7 +273,8 @@
    ],
    "checks_passed": 58,
    "checks_total": 58,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "incline-dumbbell-press": {
    "name": "Incline dumbbell press",
@@ -294,7 +303,8 @@
    ],
    "checks_passed": 61,
    "checks_total": 61,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "pike-push-up": {
    "name": "Pike push-up",
@@ -323,7 +333,8 @@
    ],
    "checks_passed": 62,
    "checks_total": 62,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "feet-elevated-pike-push-up": {
    "name": "Feet-elevated pike push-up",
@@ -352,7 +363,8 @@
    ],
    "checks_passed": 61,
    "checks_total": 61,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "wall-handstand-push-up": {
    "name": "Wall handstand push-up",
@@ -381,7 +393,8 @@
    ],
    "checks_passed": 61,
    "checks_total": 61,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "seated-dumbbell-shoulder-press": {
    "name": "Seated dumbbell shoulder press",
@@ -410,7 +423,8 @@
    ],
    "checks_passed": 55,
    "checks_total": 55,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "standing-dumbbell-press": {
    "name": "Standing dumbbell press",
@@ -439,7 +453,8 @@
    ],
    "checks_passed": 55,
    "checks_total": 55,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "arnold-press": {
    "name": "Arnold press",
@@ -468,7 +483,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "wide-push-up": {
    "name": "Wide push-up",
@@ -497,7 +513,8 @@
    ],
    "checks_passed": 51,
    "checks_total": 51,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "dumbbell-fly": {
    "name": "Dumbbell fly",
@@ -526,7 +543,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "incline-dumbbell-fly": {
    "name": "Incline dumbbell fly",
@@ -555,7 +573,8 @@
    ],
    "checks_passed": 57,
    "checks_total": 57,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "water-bottle-lateral-raise": {
    "name": "Water bottle lateral raise",
@@ -584,7 +603,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "dumbbell-lateral-raise": {
    "name": "Dumbbell lateral raise",
@@ -613,7 +633,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "bench-dip": {
    "name": "Bench dip",
@@ -642,7 +663,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "bodyweight-triceps-extension": {
    "name": "Bodyweight triceps extension",
@@ -671,7 +693,8 @@
    ],
    "checks_passed": 51,
    "checks_total": 51,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "overhead-dumbbell-extension": {
    "name": "Overhead dumbbell extension",
@@ -700,7 +723,8 @@
    ],
    "checks_passed": 46,
    "checks_total": 46,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "dumbbell-kickback": {
    "name": "Dumbbell kickback",
@@ -729,7 +753,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "lying-dumbbell-extension": {
    "name": "Lying dumbbell extension",
@@ -758,7 +783,8 @@
    ],
    "checks_passed": 55,
    "checks_total": 55,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "dumbbell-front-raise": {
    "name": "Dumbbell front raise",
@@ -787,7 +813,8 @@
    ],
    "checks_passed": 48,
    "checks_total": 48,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "loaded-backpack-row": {
    "name": "Loaded backpack row",
@@ -816,7 +843,8 @@
    ],
    "checks_passed": 59,
    "checks_total": 59,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": true
   },
   "table-row": {
    "name": "Table row",
@@ -845,7 +873,8 @@
    ],
    "checks_passed": 57,
    "checks_total": 57,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "feet-elevated-table-row": {
    "name": "Feet-elevated table row",
@@ -874,7 +903,8 @@
    ],
    "checks_passed": 57,
    "checks_total": 57,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "one-arm-dumbbell-row": {
    "name": "One-arm dumbbell row",
@@ -903,7 +933,8 @@
    ],
    "checks_passed": 59,
    "checks_total": 59,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "bent-over-dumbbell-row": {
    "name": "Bent-over dumbbell row",
@@ -932,7 +963,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "chest-supported-dumbbell-row": {
    "name": "Chest-supported dumbbell row",
@@ -961,7 +993,8 @@
    ],
    "checks_passed": 51,
    "checks_total": 51,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "dead-hang": {
    "name": "Dead hang",
@@ -976,7 +1009,8 @@
    ],
    "checks_passed": 17,
    "checks_total": 17,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "scapular-pull": {
    "name": "Scapular pull",
@@ -996,7 +1030,8 @@
    ],
    "checks_passed": 33,
    "checks_total": 33,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "negative-pull-up": {
    "name": "Negative pull-up",
@@ -1031,7 +1066,8 @@
    ],
    "checks_passed": 106,
    "checks_total": 106,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "band-assisted-pull-up": {
    "name": "Band-assisted pull-up",
@@ -1060,7 +1096,8 @@
    ],
    "checks_passed": 66,
    "checks_total": 66,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "chin-up": {
    "name": "Chin-up",
@@ -1089,7 +1126,8 @@
    ],
    "checks_passed": 66,
    "checks_total": 66,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "pull-up": {
    "name": "Pull-up",
@@ -1118,7 +1156,8 @@
    ],
    "checks_passed": 66,
    "checks_total": 66,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "dumbbell-pullover": {
    "name": "Dumbbell pullover",
@@ -1147,7 +1186,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "prone-y-t-w-raise": {
    "name": "Prone Y-T-W raise",
@@ -1172,7 +1212,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "reverse-snow-angel": {
    "name": "Reverse snow angel",
@@ -1201,7 +1242,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "dumbbell-reverse-fly": {
    "name": "Dumbbell reverse fly",
@@ -1230,7 +1272,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "backpack-curl": {
    "name": "Backpack curl",
@@ -1259,7 +1302,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "backpack-hammer-curl": {
    "name": "Backpack hammer curl",
@@ -1288,7 +1332,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "dumbbell-curl": {
    "name": "Dumbbell curl",
@@ -1317,7 +1362,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "hammer-curl": {
    "name": "Hammer curl",
@@ -1346,7 +1392,8 @@
    ],
    "checks_passed": 50,
    "checks_total": 50,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "incline-dumbbell-curl": {
    "name": "Incline dumbbell curl",
@@ -1375,7 +1422,8 @@
    ],
    "checks_passed": 50,
    "checks_total": 50,
-   "batch": "batch2b"
+   "batch": "batch2b",
+   "one_side": false
   },
   "underhand-table-row": {
    "name": "Underhand table row",
@@ -1404,7 +1452,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "concentration-curl": {
    "name": "Concentration curl",
@@ -1433,7 +1482,8 @@
    ],
    "checks_passed": 47,
    "checks_total": 47,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "spider-curl": {
    "name": "Spider curl",
@@ -1462,7 +1512,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "dumbbell-drag-curl": {
    "name": "Dumbbell drag curl",
@@ -1491,7 +1542,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "cross-body-hammer-curl": {
    "name": "Cross-body hammer curl",
@@ -1520,7 +1572,8 @@
    ],
    "checks_passed": 51,
    "checks_total": 51,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "backpack-reverse-curl": {
    "name": "Backpack reverse curl",
@@ -1549,7 +1602,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "reverse-curl": {
    "name": "Reverse curl",
@@ -1578,7 +1632,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "dumbbell-wrist-curl": {
    "name": "Dumbbell wrist curl",
@@ -1598,7 +1653,8 @@
    ],
    "checks_passed": 25,
    "checks_total": 25,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "dumbbell-reverse-wrist-curl": {
    "name": "Dumbbell reverse wrist curl",
@@ -1618,7 +1674,8 @@
    ],
    "checks_passed": 25,
    "checks_total": 25,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "towel-hang": {
    "name": "Towel hang",
@@ -1633,7 +1690,8 @@
    ],
    "checks_passed": 18,
    "checks_total": 18,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "backpack-shrug": {
    "name": "Backpack shrug",
@@ -1653,7 +1711,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "dumbbell-shrug": {
    "name": "Dumbbell shrug",
@@ -1673,7 +1732,8 @@
    ],
    "checks_passed": 26,
    "checks_total": 26,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "prone-y-raise": {
    "name": "Prone Y raise",
@@ -1693,7 +1753,8 @@
    ],
    "checks_passed": 34,
    "checks_total": 34,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "chair-squat": {
    "name": "Chair squat",
@@ -1722,7 +1783,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "bodyweight-squat": {
    "name": "Bodyweight squat",
@@ -1751,7 +1813,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "tempo-squat": {
    "name": "Tempo squat",
@@ -1780,7 +1843,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "one-and-a-half-squat": {
    "name": "One-and-a-half squat",
@@ -1817,7 +1881,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "pistol-squat-to-chair": {
    "name": "Pistol squat to chair",
@@ -1846,7 +1911,8 @@
    ],
    "checks_passed": 24,
    "checks_total": 24,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "pistol-squat": {
    "name": "Pistol squat",
@@ -1875,7 +1941,8 @@
    ],
    "checks_passed": 24,
    "checks_total": 24,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "goblet-squat": {
    "name": "Goblet squat",
@@ -1904,7 +1971,8 @@
    ],
    "checks_passed": 56,
    "checks_total": 56,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "dumbbell-front-squat": {
    "name": "Dumbbell front squat",
@@ -1933,7 +2001,8 @@
    ],
    "checks_passed": 64,
    "checks_total": 64,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "supported-split-squat": {
    "name": "Supported split squat",
@@ -1962,7 +2031,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "split-squat": {
    "name": "Split squat",
@@ -1991,7 +2061,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "reverse-lunge": {
    "name": "Reverse lunge",
@@ -2020,7 +2091,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "walking-lunge": {
    "name": "Walking lunge",
@@ -2049,7 +2121,8 @@
    ],
    "checks_passed": 22,
    "checks_total": 22,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "step-up": {
    "name": "Step-up",
@@ -2078,7 +2151,8 @@
    ],
    "checks_passed": 19,
    "checks_total": 19,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "bulgarian-split-squat": {
    "name": "Bulgarian split squat",
@@ -2107,7 +2181,8 @@
    ],
    "checks_passed": 23,
    "checks_total": 23,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "dumbbell-reverse-lunge": {
    "name": "Dumbbell reverse lunge",
@@ -2136,7 +2211,8 @@
    ],
    "checks_passed": 46,
    "checks_total": 46,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "dumbbell-step-up": {
    "name": "Dumbbell step-up",
@@ -2165,7 +2241,8 @@
    ],
    "checks_passed": 42,
    "checks_total": 42,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "dumbbell-bulgarian-split-squat": {
    "name": "Dumbbell Bulgarian split squat",
@@ -2185,7 +2262,8 @@
    ],
    "checks_passed": 35,
    "checks_total": 35,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "side-lunge": {
    "name": "Side lunge",
@@ -2250,7 +2328,8 @@
    ],
    "checks_passed": 66,
    "checks_total": 66,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "wall-hip-hinge-drill": {
    "name": "Wall hip hinge drill",
@@ -2279,7 +2358,8 @@
    ],
    "checks_passed": 44,
    "checks_total": 44,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "bodyweight-good-morning": {
    "name": "Bodyweight good morning",
@@ -2308,7 +2388,8 @@
    ],
    "checks_passed": 51,
    "checks_total": 51,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "single-leg-romanian-deadlift": {
    "name": "Single-leg Romanian deadlift",
@@ -2337,7 +2418,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": true
   },
   "dumbbell-romanian-deadlift": {
    "name": "Dumbbell Romanian deadlift",
@@ -2366,7 +2448,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "single-leg-dumbbell-romanian-deadlift": {
    "name": "Single-leg dumbbell Romanian deadlift",
@@ -2395,7 +2478,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "glute-bridge": {
    "name": "Glute bridge",
@@ -2424,7 +2508,8 @@
    ],
    "checks_passed": 22,
    "checks_total": 22,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "single-leg-glute-bridge": {
    "name": "Single-leg glute bridge",
@@ -2453,7 +2538,8 @@
    ],
    "checks_passed": 25,
    "checks_total": 25,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "hip-thrust": {
    "name": "Hip thrust",
@@ -2482,7 +2568,8 @@
    ],
    "checks_passed": 29,
    "checks_total": 29,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "single-leg-hip-thrust": {
    "name": "Single-leg hip thrust",
@@ -2511,7 +2598,8 @@
    ],
    "checks_passed": 35,
    "checks_total": 35,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "dumbbell-hip-thrust": {
    "name": "Dumbbell hip thrust",
@@ -2531,7 +2619,8 @@
    ],
    "checks_passed": 27,
    "checks_total": 27,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "towel-sliding-leg-curl": {
    "name": "Towel sliding leg curl",
@@ -2560,7 +2649,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "single-leg-sliding-leg-curl": {
    "name": "Single-leg sliding leg curl",
@@ -2589,7 +2679,8 @@
    ],
    "checks_passed": 55,
    "checks_total": 55,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": true
   },
   "assisted-nordic-curl": {
    "name": "Assisted Nordic curl",
@@ -2619,7 +2710,8 @@
    ],
    "checks_passed": 53,
    "checks_total": 53,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": false
   },
   "wall-sit": {
    "name": "Wall sit",
@@ -2648,7 +2740,8 @@
    ],
    "checks_passed": 46,
    "checks_total": 46,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "assisted-sissy-squat": {
    "name": "Assisted sissy squat",
@@ -2677,7 +2770,8 @@
    ],
    "checks_passed": 41,
    "checks_total": 41,
-   "batch": "batch4c"
+   "batch": "batch4c",
+   "one_side": true
   },
   "calf-raise": {
    "name": "Calf raise",
@@ -2697,7 +2791,8 @@
    ],
    "checks_passed": 32,
    "checks_total": 32,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "single-leg-calf-raise": {
    "name": "Single-leg calf raise",
@@ -2717,7 +2812,8 @@
    ],
    "checks_passed": 34,
    "checks_total": 34,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": true
   },
   "dumbbell-calf-raise": {
    "name": "Dumbbell calf raise",
@@ -2737,7 +2833,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "bent-knee-calf-raise": {
    "name": "Bent-knee calf raise",
@@ -2757,7 +2854,8 @@
    ],
    "checks_passed": 31,
    "checks_total": 31,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": false
   },
   "seated-dumbbell-calf-raise": {
    "name": "Seated dumbbell calf raise",
@@ -2777,7 +2875,8 @@
    ],
    "checks_passed": 27,
    "checks_total": 27,
-   "batch": "batch2c"
+   "batch": "batch2c",
+   "one_side": false
   },
   "copenhagen-side-plank": {
    "name": "Copenhagen side plank",
@@ -2797,7 +2896,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": true
   },
   "dead-bug": {
    "name": "Dead bug",
@@ -2826,7 +2926,8 @@
    ],
    "checks_passed": 19,
    "checks_total": 19,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "knee-plank": {
    "name": "Knee plank",
@@ -2841,7 +2942,8 @@
    ],
    "checks_passed": 8,
    "checks_total": 8,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "plank": {
    "name": "Plank",
@@ -2856,7 +2958,8 @@
    ],
    "checks_passed": 8,
    "checks_total": 8,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "plank-shoulder-taps": {
    "name": "Plank shoulder taps",
@@ -2885,7 +2988,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "long-lever-plank": {
    "name": "Long-lever plank",
@@ -2900,7 +3004,8 @@
    ],
    "checks_passed": 8,
    "checks_total": 8,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "crunch": {
    "name": "Crunch",
@@ -2929,7 +3034,8 @@
    ],
    "checks_passed": 19,
    "checks_total": 19,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "reverse-crunch": {
    "name": "Reverse crunch",
@@ -2958,7 +3064,8 @@
    ],
    "checks_passed": 18,
    "checks_total": 18,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "bicycle-crunch": {
    "name": "Bicycle crunch",
@@ -2987,7 +3094,8 @@
    ],
    "checks_passed": 24,
    "checks_total": 24,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "lying-leg-raise": {
    "name": "Lying leg raise",
@@ -3016,7 +3124,8 @@
    ],
    "checks_passed": 20,
    "checks_total": 20,
-   "batch": "batch1"
+   "batch": "batch1",
+   "one_side": false
   },
   "hanging-knee-raise": {
    "name": "Hanging knee raise",
@@ -3045,7 +3154,8 @@
    ],
    "checks_passed": 52,
    "checks_total": 52,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "hanging-leg-raise": {
    "name": "Hanging leg raise",
@@ -3074,7 +3184,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch3"
+   "batch": "batch3",
+   "one_side": false
   },
   "bird-dog": {
    "name": "Bird dog",
@@ -3094,7 +3205,8 @@
    ],
    "checks_passed": 35,
    "checks_total": 35,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": true
   },
   "knee-side-plank": {
    "name": "Knee side plank",
@@ -3114,7 +3226,8 @@
    ],
    "checks_passed": 33,
    "checks_total": 33,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": true
   },
   "side-plank": {
    "name": "Side plank",
@@ -3134,7 +3247,8 @@
    ],
    "checks_passed": 33,
    "checks_total": 33,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": true
   },
   "side-plank-with-reach": {
    "name": "Side plank with reach",
@@ -3154,7 +3268,8 @@
    ],
    "checks_passed": 34,
    "checks_total": 34,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": true
   },
   "russian-twist": {
    "name": "Russian twist",
@@ -3183,7 +3298,8 @@
    ],
    "checks_passed": 54,
    "checks_total": 54,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "superman": {
    "name": "Superman",
@@ -3203,7 +3319,8 @@
    ],
    "checks_passed": 31,
    "checks_total": 31,
-   "batch": "batch4b"
+   "batch": "batch4b",
+   "one_side": false
   },
   "loaded-bag-carry": {
    "name": "Loaded bag carry",
@@ -3232,7 +3349,8 @@
    ],
    "checks_passed": 42,
    "checks_total": 42,
-   "batch": "batch4a"
+   "batch": "batch4a",
+   "one_side": true
   },
   "dumbbell-farmer-carry": {
    "name": "Dumbbell farmer carry",
@@ -3261,7 +3379,8 @@
    ],
    "checks_passed": 39,
    "checks_total": 39,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "suitcase-carry": {
    "name": "Suitcase carry",
@@ -3290,7 +3409,8 @@
    ],
    "checks_passed": 39,
    "checks_total": 39,
-   "batch": "batch2"
+   "batch": "batch2",
+   "one_side": false
   },
   "arm-circles": {
    "name": "Arm circles",
@@ -3320,7 +3440,8 @@
    ],
    "checks_passed": 65,
    "checks_total": 65,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": false
   },
   "cat-cow": {
    "name": "Cat-cow",
@@ -3349,7 +3470,8 @@
    ],
    "checks_passed": 41,
    "checks_total": 41,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": false
   },
   "thoracic-rotation": {
    "name": "Thoracic rotation",
@@ -3378,7 +3500,8 @@
    ],
    "checks_passed": 49,
    "checks_total": 49,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "hip-circles": {
    "name": "Hip circles",
@@ -3408,7 +3531,8 @@
    ],
    "checks_passed": 57,
    "checks_total": 57,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": false
   },
   "leg-swings": {
    "name": "Leg swings",
@@ -3437,7 +3561,8 @@
    ],
    "checks_passed": 48,
    "checks_total": 48,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "ankle-rocks": {
    "name": "Ankle rocks",
@@ -3457,7 +3582,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "world-s-greatest-stretch": {
    "name": "World's greatest stretch",
@@ -3486,7 +3612,8 @@
    ],
    "checks_passed": 45,
    "checks_total": 45,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "hamstring-stretch": {
    "name": "Hamstring stretch",
@@ -3506,7 +3633,8 @@
    ],
    "checks_passed": 29,
    "checks_total": 29,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "quad-stretch": {
    "name": "Quad stretch",
@@ -3526,7 +3654,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "hip-flexor-stretch": {
    "name": "Hip flexor stretch",
@@ -3546,7 +3675,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "figure-four-glute-stretch": {
    "name": "Figure-four glute stretch",
@@ -3566,7 +3696,8 @@
    ],
    "checks_passed": 29,
    "checks_total": 29,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "calf-stretch": {
    "name": "Calf stretch",
@@ -3586,7 +3717,8 @@
    ],
    "checks_passed": 30,
    "checks_total": 30,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "doorway-chest-stretch": {
    "name": "Doorway chest stretch",
@@ -3606,7 +3738,8 @@
    ],
    "checks_passed": 29,
    "checks_total": 29,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": true
   },
   "lat-stretch": {
    "name": "Lat stretch",
@@ -3626,7 +3759,8 @@
    ],
    "checks_passed": 28,
    "checks_total": 28,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": false
   },
   "child-s-pose": {
    "name": "Child's pose",
@@ -3646,7 +3780,8 @@
    ],
    "checks_passed": 28,
    "checks_total": 28,
-   "batch": "batch4d"
+   "batch": "batch4d",
+   "one_side": false
   }
  },
  "coming_soon": [

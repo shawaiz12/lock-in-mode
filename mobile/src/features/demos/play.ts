@@ -13,8 +13,7 @@ export const COMING_SOON = 'Demonstration coming soon';
 /** Under the "coming soon" card: the steps already exist, one tap away. */
 export const COMING_SOON_HINT = 'Tap for the steps';
 
-/** Demos drawn on one side only on purpose: the app says to do the other side too. */
-const ONE_SIDE: ReadonlySet<string> = new Set(['archer-push-up']);
+/** Under a demo drawn on one side only on purpose (oneSide in frames.ts, from art/exercise-demos/one_side.json). */
 export const SWITCH_SIDES = 'One side shown · switch sides';
 
 export type DemoView =
@@ -45,5 +44,5 @@ export function frameAt(loop: readonly DemoStep[], index: number): number {
 }
 
 export function sideLine(slug: string): string | null {
-  return ONE_SIDE.has(slug) ? SWITCH_SIDES : null;
+  return demoFor(slug)?.oneSide ? SWITCH_SIDES : null;
 }

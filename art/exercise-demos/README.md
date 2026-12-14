@@ -33,6 +33,7 @@ art/exercise-demos/
     paths.py                                   output folder (out/ by default, or DEMO_OUT)
     tile.py, tile2.py, handzoom.py, diag.py    review helpers (contact strips, hand close-ups, part overlap finder)
   export_app.py  copies finished demos into the app (WebP frames + manifest + generated frames.ts)
+  one_side.json  demos drawn on one side only on purpose; the app says "One side shown · switch sides"
   out/           rendered demos: result.json (every check) + the 800 px GIF the export reads.
                  Committed (~7 MB) so either PC can export without re-rendering.
 ```
@@ -49,6 +50,12 @@ cd ../../.. && python art/exercise-demos/export_app.py
 ```
 Each run prints `passed/total` per exercise and writes `out/<batch>/<slug>/` (GIF + result.json).
 `export_app.py` only exports exercises that pass every check.
+
+**One-side demos.** When a new demo shows one side only (a side plank, a single-leg move, a stretch),
+add its slug to `one_side.json` before exporting. The export marks it `one_side` in manifest.json and
+`oneSide` in frames.ts, and the app shows "One side shown · switch sides" under it (no app code
+change). `mobile/src/features/demos/demos.test.ts` checks that the list, the manifest and frames.ts
+agree, and the export stops if the list names a slug that is not in the seed.
 
 ## Rules that every new exercise must keep
 Shared checks run on every still: joints inside their hard ranges, planted hands/feet don't slide or turn,
