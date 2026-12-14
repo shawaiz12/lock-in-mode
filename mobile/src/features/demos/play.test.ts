@@ -28,8 +28,12 @@ test('a hold is one frame, or a loop that never leaves one frame', () => {
   expect(isHold({ frames: [1, 2], loop: [{ frame: 0, ms: 500 }, { frame: 1, ms: 500 }] })).toBe(false);
 });
 
-test('the archer push-up says to switch sides; moves drawn on both sides do not', () => {
+test('one-side demos say to switch sides; moves drawn on both sides do not', () => {
   expect(sideLine('archer-push-up')).toBe(SWITCH_SIDES);
+  expect(sideLine('side-plank')).toBe(SWITCH_SIDES);
+  expect(sideLine('single-leg-romanian-deadlift')).toBe(SWITCH_SIDES);
+  expect(sideLine('quad-stretch')).toBe(SWITCH_SIDES);
+  expect(sideLine('barbell-bench-press')).toBeNull();
   expect(sideLine('side-lunge')).toBeNull();
   expect(sideLine('plank-shoulder-taps')).toBeNull();
   expect(sideLine('push-up')).toBeNull();
