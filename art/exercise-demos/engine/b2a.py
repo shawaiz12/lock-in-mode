@@ -554,6 +554,15 @@ def frame_for(spec, cam, poses):
         pad = spec.get("pad", 0.12)
         sc = min(W / (max(xs) - min(xs) + 2 * pad), HH / (max(ys) - min(ys) + 2 * pad))
         frame = ((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, sc)
+    elif spec.get("frame_pts"):            # props that must stay in the picture (e.g. a pull-up bar above the head)
+        from draw3d import W, HH
+        from model3d import surface_spheres
+        pts = [c for P in poses for c, _ in surface_spheres(P)] + [np.asarray(p, float) for p in spec["frame_pts"]]
+        xy = [cam.project(p)[:2] for p in pts]
+        xs, ys = [a for a, _ in xy], [b for _, b in xy]
+        m = 60
+        sc = min((W - 2 * m) / max(max(xs) - min(xs), 1e-6), (HH - 2 * m) / max(max(ys) - min(ys), 1e-6), 560)
+        frame = ((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, sc)
     return frame
 
 def evaluate(spec):
@@ -572,7 +581,7 @@ def evaluate(spec):
             b = abs(com_b(P)[0] - midfoot(P)[0])
             rows.append(dict(id="0.10", still=name, text="Body balanced over the feet (centre of mass vs mid-foot)", value=b, lo=0, hi=0.04, unit=" H", ok=b <= 0.04))
         sc = max(self_collision(P)) / 300
-        ft = max(F.foot_turn(P, s) for s in spec.get("turn_feet", "NF"))
+        ft = max([F.foot_turn(P, s) for s in spec.get("turn_feet", "NF")] or [0.0])
         rows.append(dict(id="0.11", still=name, text="Toes point forward (turn-out)", value=ft, lo=0, hi=spec.get("turn_max", 25), unit="°", ok=ft <= spec.get("turn_max", 25)))
         rows.append(dict(id="0.9", still=name, text="No body part passes through another", value=sc, lo=0, hi=0.004, unit=" H", ok=sc <= 0.004))
         bs = bell_spheres(ex["bells"](P)) if ex.get("bells") else []

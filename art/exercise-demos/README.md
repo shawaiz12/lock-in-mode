@@ -4,13 +4,18 @@ Looping key-pose demos (2–4 stills per exercise) drawn by code from form rules
 measured and must pass its checks before it ships. The rules for each exercise live in the project doc
 `lock-in-mode/exercise-form-cards.md` and in the specs below.
 
-## Status (2026-12-11)
-72 of the 257 seed exercises have a demo; every one passes all its checks (2,689 checks in total).
+## Status (2026-12-12)
+135 of the 257 seed exercises have a demo; every one passes all its checks (5,566 checks in total).
 - Batch 1: 33 bodyweight home moves (29 side view + side lunge, archer push-up, shoulder taps, bicycle crunch)
 - Batch 2a: 19 standing and seated dumbbell arm/shoulder moves
 - Batch 2b: 11 lying, inclined and rowing dumbbell moves
 - Batch 2c: 9 dumbbell leg moves
-Next in the plan: pull-up bar and hanging (9), then resistance bands (34), then gym machines and barbells (68).
+- Batch 3: 9 pull-up bar and hanging moves + spider curl + goblet squat (wall-mounted bar, band and towels drawn as rods)
+- Batch 4a: 14 standing home moves with no gym kit (calf raises, wall sit, hinges; water bottles, a backpack and shopping bags as loads)
+- Batch 4b: 14 floor and side moves (wide, pike, feet-elevated pike and wall handstand push-ups; superman and face-down raises; bird dog; side planks; Russian twist)
+- Batch 4c: 9 table, chair and sliding moves (table rows, bench dip, triceps extension on a table, sliding leg curls, assisted Nordic curl, assisted sissy squat)
+- Batch 4d: 15 warm-up and cool-down moves (mobility drills and held stretches)
+Next in the plan: the remaining no-equipment moves (27 conditioning), then resistance bands (33) and gym machines and barbells (62).
 
 ## Layout
 ```
@@ -20,6 +25,11 @@ art/exercise-demos/
     model3d.py, rig.py, zdraw.py, draw3d.py   3D IK rig (hard joint limits) + depth-buffer renderer
     front.py, rigx.py                          shared 3D checks; side lunge, archer push-up, shoulder taps, bicycle crunch
     b2a.py, b2b.py, b2c.py                     dumbbell batches 2a / 2b / 2c
+    b3.py                                      pull-up bar and hanging batch 3 (+ spider curl)
+    b4a.py                                     standing home moves, batch 4a
+    b4b.py                                     floor and side moves, batch 4b
+    b4c.py                                     table, chair and sliding moves, batch 4c
+    b4d.py                                     warm-up and cool-down, batch 4d
     paths.py                                   output folder (out/ by default, or DEMO_OUT)
     tile.py, tile2.py, handzoom.py, diag.py    review helpers (contact strips, hand close-ups, part overlap finder)
   export_app.py  copies finished demos into the app (WebP frames + manifest + generated frames.ts)
@@ -34,7 +44,7 @@ Needs Python 3.11+, numpy, scipy, Pillow, opencv-python-headless, PyYAML and `rs
 cd art/exercise-demos/engine
 python run.py                 # batch 1 side view (or: python run.py push-up squat …)
 python rigx.py side-lunge archer-push-up plank-shoulder-taps
-python b2a.py   python b2b.py   python b2c.py      # each takes slugs too
+python b2a.py   python b2b.py   python b2c.py   python b3.py   python b4a.py   python b4b.py   python b4c.py   python b4d.py      # each takes slugs too
 cd ../../.. && python art/exercise-demos/export_app.py
 ```
 Each run prints `passed/total` per exercise and writes `out/<batch>/<slug>/` (GIF + result.json).

@@ -17,6 +17,8 @@ SS = 2
 INK = np.array([26, 20, 16], float)
 MAGENTA = (255, 0, 255)
 
+BOTTLE = "#8CC3E3"
+
 def rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -198,6 +200,11 @@ class ZCanvas:
                 self.surface_line(pts, width=wd, gid=g)
 
     def dumbbells(self, g):
+        if self.ex.get("bell_style") == "bottle":         # a full water bottle held round its middle, cap end forward/up
+            for c, ax in self.ex.get("bells", lambda P: [])(self.P):
+                self.chain(c - 0.090 * ax, c + 0.060 * ax, [(0, 0.025), (0.8, 0.025), (1, 0.017)], BOTTLE, g, step=0.003)
+                self.chain(c + 0.066 * ax, c + 0.082 * ax, [(0, 0.012), (1, 0.012)], "#2E6FA8", g, step=0.003)
+            return
         for c, ax in self.ex.get("bells", lambda P: [])(self.P):
             u = unit(np.cross(ax, np.array([0.3, 1.0, 0.2])))
             v = np.cross(ax, u)
@@ -258,8 +265,13 @@ class ZCanvas:
             self.hand(s, g, sk)
         self.head(gid["head"])
         self.dumbbells(9)
-        for i, bx in enumerate(self.ex.get("boxes", [])):
+        db = self.ex.get("draw_boxes", [])
+        db = db(P) if callable(db) else db                # props that move with the body (a backpack held in the hands)
+        for i, bx in enumerate(self.ex.get("boxes", []) + list(db)):
             self.box(bx["c"], bx["ax"], bx.get("color", PROP), 20 + i)
+        rods = self.ex.get("rods")                       # bars, bands, towels: round rods (p0, p1, radius, colour)
+        for i, (a, b, r, col) in enumerate(rods(P) if callable(rods) else (rods or [])):
+            self.chain(np.asarray(a, float), np.asarray(b, float), [(0, r), (1, r)], col, 40 + i, step=max(0.002, r * 0.5))
 
     def shoe(self, s, g, far):
         P = self.P
