@@ -169,6 +169,7 @@ class EventName(StrEnum):
     PRO_OFFERED = "pro_offered"  # ADR 0041: the Pro card on workout 1's finish screen
     PRO_INTEREST = "pro_interest"  # ADR 0041: "Get Pro" tapped before buying is open
     ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
+    BUDDY_DRESSED = "buddy_dressed"  # ADR 0045: a new look saved in the wardrobe
 
 
 class Buddy(StrEnum):
@@ -184,6 +185,30 @@ class BuddyPath(StrEnum):
 
     LEAN = "lean"
     CHUBBY = "chubby"
+
+
+class BuddyBand(StrEnum):
+    """The buddy's accent colour (ADR 0045): his headband or her scrunchie, plus the wristband,
+    the sneaker stripe and her earrings. The app holds the paint; the server the rules."""
+
+    GOLD = "gold"  # the usual look, everyone has it
+    MINT = "mint"  # earned at Athletic (4 kept weeks), free
+    SKY = "sky"
+    PINK = "pink"
+    VIOLET = "violet"
+    WHITE = "white"
+
+
+class BuddyTee(StrEnum):
+    """The buddy's tee colour (ADR 0045). Brand orange stays the usual look (the bible: he is
+    the brand); every colour keeps the cream logo readable."""
+
+    ORANGE = "orange"  # the usual look, everyone has it
+    CHARCOAL = "charcoal"  # earned at Buff (12 kept weeks), free
+    NAVY = "navy"
+    FOREST = "forest"
+    PLUM = "plum"
+    TEAL = "teal"
 
 
 class ProSource(StrEnum):
