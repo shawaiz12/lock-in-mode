@@ -1,10 +1,17 @@
 """The weekly streak and personal bests (ADR 0034): pure rules, worked examples."""
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from lock_in_mode_api.training.bests import Best, SetValues, best_of, new_best
-from lock_in_mode_api.training.week import local_monday, monday, summarize
+from lock_in_mode_api.training.week import (
+    MAX_FREEZES,
+    PRO_MAX_FREEZES,
+    local_monday,
+    monday,
+    summarize,
+)
 
 NOW = date(2026, 11, 23)  # a Monday: "this week"
 
@@ -112,3 +119,46 @@ def test_the_first_time_is_never_a_best() -> None:
 
 def test_weight_comes_first() -> None:
     assert new_best(Best(weight_kg=45, reps=20), Best(weight_kg=40, reps=10)) == ("weight", 45, 40)
+
+
+# --- the Pro freeze bank (ADR 0046) ----------------------------------------------------
+
+
+def pro_for(first: int, last: int) -> Callable[[date], bool]:
+    """Pro at the end of the weeks `first` … `last` weeks ago (0 = this week)."""
+    covered = {NOW - timedelta(weeks=back) for back in range(last, first + 1)}
+    return lambda week: week in covered
+
+
+def test_pro_holds_up_to_four_freezes() -> None:
+    pro = summarize(weeks(*[2] * 20), NOW, lambda _: True)
+    assert (pro.freezes, pro.freeze_cap) == (4, PRO_MAX_FREEZES)
+    free = summarize(weeks(*[2] * 20), NOW)
+    assert (free.freezes, free.freeze_cap) == (2, MAX_FREEZES)
+
+
+def test_earning_is_unchanged_with_pro() -> None:
+    """Pro raises the cap only: still one freeze per 4 kept weeks, none bought."""
+    for kept in range(0, 17):
+        assert summarize(weeks(*[2] * kept), NOW, lambda _: True).freezes == kept // 4
+
+
+def test_freezes_earned_under_pro_are_never_taken_away() -> None:
+    """Earn 4 as Pro, Pro ends: still 4. Earning waits until fewer than 2 are left."""
+    done = [2] * 16  # 16 kept weeks with Pro: 4 freezes
+    after_pro = [2] * 4  # 4 more kept weeks, free: the 5th freeze can't be held, 4 stay
+    ended = summarize(weeks(*done, *after_pro), NOW, pro_for(20, 5))
+    assert (ended.freezes, ended.freeze_cap) == (4, MAX_FREEZES)
+
+    used = summarize(weeks(*done, *after_pro, 0, 0, 0), NOW, pro_for(23, 8))
+    assert (used.freezes, used.last_week, used.streak) == (1, "frozen", 20)
+
+    earned_again = summarize(weeks(*done, *after_pro, 0, 0, 0, 2, 2, 2, 2), NOW, pro_for(27, 12))
+    assert earned_again.freezes == 2  # earning started again, up to the free 2
+
+
+def test_the_cap_that_counts_is_the_one_when_a_freeze_was_earned() -> None:
+    """Pro only for the last week: freezes earned before stayed at the free cap."""
+    late = summarize(weeks(*[2] * 16), NOW, pro_for(1, 1))
+    assert late.freezes == 3  # 2 held (free cap) + the one earned last week with Pro
+    assert late.freeze_cap == MAX_FREEZES  # not Pro this week

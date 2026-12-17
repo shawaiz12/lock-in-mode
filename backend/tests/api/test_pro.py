@@ -264,6 +264,7 @@ def test_only_what_pro_adds_needs_pro() -> None:
     assert gated == {
         ("GET", "/api/v1/me/history/exercises/{exercise_id}"),
         ("GET", "/api/v1/me/history/blocks"),
+        ("PUT", "/api/v1/me/focus"),  # ADR 0046: saving a focus (looking at it is free)
     }
 
 
