@@ -1,5 +1,4 @@
 """Batch 2a: standing and seated dumbbell arm/shoulder work on the IK rig + depth renderer."""
-from paths import OUT_ROOT
 import os, sys, json, math, time, traceback
 import numpy as np
 from rig import fk, q_from, solve_rig, mirror_q, PI, dumbbell, bell_spheres, box_pen, self_collision, LO, HI
@@ -9,7 +8,7 @@ from zdraw import render_z, coverage_z
 import front as F
 from PIL import Image
 
-OUT = os.path.join(OUT_ROOT, "batch2")
+OUT = "/home/claude/demo/out/batch2"
 Y = np.array([0, 1.0, 0]); X = np.array([1.0, 0, 0]); Z = np.array([0, 0, 1.0])
 chk = F.chk
 

@@ -1,4 +1,3 @@
-from paths import OUT_ROOT
 import sys, os, json, time, traceback
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -6,7 +5,7 @@ from model import LIMITS, limit_of
 from draw import Canvas, render_png, coverage_px, penetration, W, HH
 import batch1, pickle
 
-OUT = os.path.join(OUT_ROOT, "batch1")
+OUT = "/home/claude/demo/out/batch1"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 

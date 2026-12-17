@@ -1,5 +1,4 @@
 """Batch 2c: dumbbell legs (squat, lunges, step-up, hinges, hip thrust, calf raises) on the IK rig."""
-from paths import OUT_ROOT
 import os, sys, json, math, time, traceback
 import numpy as np
 from rig import fk, q_from, PI, dumbbell, mirror_q
@@ -12,7 +11,7 @@ from b2a import (X, Y, Z, chk, deg_, lean, side_tilt, from_down, palm, hax, aim,
                  solve, STAND_Q, TRUE_SIDE, upright)
 from b2b import box_gap, foot_items, PAD, FRAME
 
-OUT = os.path.join(OUT_ROOT, "batch2c")
+OUT = "/home/claude/demo/out/batch2c"
 
 # ---------------- shared helpers ----------------
 def ball(P, s):

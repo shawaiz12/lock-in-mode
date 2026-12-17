@@ -1,5 +1,4 @@
 """Side lunge, archer push-up and plank shoulder taps on the constrained IK rig."""
-from paths import OUT_ROOT
 import os, sys, json, math, time, traceback
 import numpy as np
 from PIL import Image
@@ -13,7 +12,7 @@ def HIGH34():                     # raised side three-quarter view (near side, a
 from draw import render_png
 import front as F
 
-OUT = os.path.join(OUT_ROOT, "batch1")
+OUT = "/home/claude/demo/out/batch1"
 Y = np.array([0, 1.0, 0])
 
 def y_(name, y, w=2):
