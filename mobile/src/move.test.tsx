@@ -28,7 +28,7 @@ import { ApiError } from '@/api/problem';
 import { begin } from '@/features/offline/journal';
 import { JOURNAL_KEY } from '@/state/journal';
 import { deviceTimeZone } from '@/state/reminders';
-import { detail, row, workout } from '@/test/fixtures';
+import { detail, row, workout, wardrobe } from '@/test/fixtures';
 import { default as storage, resetStorage, storedItem } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
 import { resetNotifications } from '@/test/notifications';
@@ -130,7 +130,7 @@ const WEEK: Week = {
   last_week: 'kept',
 };
 
-const BUDDY: Buddy = { enabled: true, buddy: 'him', stage: 1, path: 'lean', kept_weeks: 1, next_stage_at: 4, win_back_left: 0 };
+const BUDDY: Buddy = { enabled: true, buddy: 'him', stage: 1, path: 'lean', kept_weeks: 1, next_stage_at: 4, win_back_left: 0, look: { band: 'gold', tee: 'orange' }, wardrobe: wardrobe(1) };
 
 const FREE: Pro = {
   pro: false,

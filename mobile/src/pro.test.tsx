@@ -26,7 +26,7 @@ import type {
 import * as endpoints from '@/api/endpoints';
 import { ApiError } from '@/api/problem';
 import { deviceTimeZone } from '@/state/reminders';
-import { detail, row, workout } from '@/test/fixtures';
+import { detail, row, workout, wardrobe } from '@/test/fixtures';
 import { resetStorage } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
 import { resetNotifications } from '@/test/notifications';
@@ -126,7 +126,7 @@ const WEEK: Week = {
   last_week: 'kept',
 };
 
-const BUDDY: Buddy = { enabled: true, buddy: 'him', stage: 1, path: 'lean', kept_weeks: 1, next_stage_at: 4, win_back_left: 0 };
+const BUDDY: Buddy = { enabled: true, buddy: 'him', stage: 1, path: 'lean', kept_weeks: 1, next_stage_at: 4, win_back_left: 0, look: { band: 'gold', tee: 'orange' }, wardrobe: wardrobe(1) };
 
 const FREE: Pro = {
   pro: false,
@@ -299,7 +299,7 @@ it('workout 1’s finish screen offers Pro last; the Pro screen counts the tap; 
   expect(screen.getByText('Save 49%')).toBeOnTheScreen();
   expect(screen.getByText('Cancel any time before day 14 and pay nothing.')).toBeOnTheScreen();
   expect(screen.getByText('Founding members get 50% off')).toBeOnTheScreen();
-  expect(screen.getAllByText('Coming soon')).toHaveLength(3); // promises match what's built
+  expect(screen.getAllByText('Coming soon')).toHaveLength(2); // promises match what's built (wardrobe: ADR 0045)
   expect(screen.getByText(/^Free stays free/)).toBeOnTheScreen();
 
   await tap('Coming at launch ›');
