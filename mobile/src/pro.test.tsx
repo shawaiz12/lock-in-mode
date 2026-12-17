@@ -99,6 +99,7 @@ const PROFILE = {
 const PLAN: Plan = {
   id: 'plan-1',
   block_number: 1,
+  focus: null,
   routine_kind: 'full_body',
   reasons: ['3 days a week: full body each time.'],
   weekdays: [0, 2, 4],
@@ -123,6 +124,7 @@ const WEEK: Week = {
   streak: 2,
   best_streak: 2,
   freezes: 0,
+  freeze_cap: 2,
   last_week: 'kept',
 };
 
@@ -299,7 +301,7 @@ it('workout 1’s finish screen offers Pro last; the Pro screen counts the tap; 
   expect(screen.getByText('Save 49%')).toBeOnTheScreen();
   expect(screen.getByText('Cancel any time before day 14 and pay nothing.')).toBeOnTheScreen();
   expect(screen.getByText('Founding members get 50% off')).toBeOnTheScreen();
-  expect(screen.getAllByText('Coming soon')).toHaveLength(2); // promises match what's built (wardrobe: ADR 0045)
+  expect(screen.getAllByText('Coming soon')).toHaveLength(1); // promises match what's built (ADR 0045, 0046)
   expect(screen.getByText(/^Free stays free/)).toBeOnTheScreen();
 
   await tap('Coming at launch ›');

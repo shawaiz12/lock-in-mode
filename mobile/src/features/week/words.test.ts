@@ -35,7 +35,11 @@ it('the streak line says what keeps it going, never what was lost', () => {
 
 it('freezes and last week', () => {
   expect(freezeLine({ freezes: 0, last_week: 'kept' })).toBeNull();
+  expect(freezeLine({ freezes: 1, last_week: 'kept' })).toBe('1 freeze ready: it saves a week you miss.');
   expect(freezeLine({ freezes: 2, last_week: 'kept' })).toBe('2 freezes ready: each saves a week you miss.');
+  // Pro holds up to 4 (ADR 0046); kept after Pro ends, so any count reads right.
+  expect(freezeLine({ freezes: 4, last_week: 'kept' })).toBe('4 freezes ready: each saves a week you miss.');
+  expect(freezeLine({ freezes: 3, last_week: 'kept' })).toBe('3 freezes ready: each saves a week you miss.');
   expect(freezeLine({ freezes: 0, last_week: 'frozen' })).toBe('A freeze saved last week. Your streak is safe.');
   expect(lastWeekLine({ last_week: 'missed', streak: 0 })).toBe('Last week was quiet. A new streak starts this week.');
   expect(lastWeekLine({ last_week: 'kept', streak: 2 })).toBeNull();
