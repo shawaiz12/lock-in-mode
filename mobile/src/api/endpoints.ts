@@ -101,6 +101,12 @@ export async function pickBuddy(buddy: BuddyChoice): Promise<Buddy> {
   return unwrap(await api.PUT('/api/v1/me/buddy', { body: { buddy } }));
 }
 
+/** Save the buddy's band and tee colours (ADR 0045). 403 `pro_required` for a colour they
+ * can't wear yet: the app only lets them try those on. */
+export async function dressBuddy(look: Buddy['look']): Promise<Buddy> {
+  return unwrap(await api.PUT('/api/v1/me/buddy/look', { body: look }));
+}
+
 /** The Lock In level and XP (ADR 0035). */
 export async function getXp(): Promise<XpLevel> {
   return unwrap(await api.GET('/api/v1/me/xp'));
