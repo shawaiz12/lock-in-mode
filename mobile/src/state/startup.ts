@@ -54,6 +54,8 @@ export const keys = {
   bests: ['me', 'bests'] as const,
   /** Free or Pro, and the offer (GET /me/pro, ADR 0041). */
   pro: ['me', 'pro'] as const,
+  /** Focus blocks (GET /me/focus, ADR 0046): the picker and the saved focus. */
+  focus: ['me', 'focus'] as const,
   /** Deeper progress (ADR 0041): the list, then one lift and the blocks under it. */
   history: ['me', 'history'] as const,
   liftHistory: (id: string) => ['me', 'history', 'lift', id] as const,

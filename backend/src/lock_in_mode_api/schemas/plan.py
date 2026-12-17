@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from lock_in_mode_api.models.enums import (
     FitnessLevel,
+    Focus,
     RoutineKind,
     SessionKind,
     WorkoutFormat,
@@ -133,6 +134,10 @@ class PlanRead(BaseModel):
 
     id: uuid.UUID
     block_number: int
+    focus: Focus | None = Field(
+        description="This block's focus (ADR 0046, Pro): extra weekly sets for one area. "
+        "null: balanced."
+    )
     routine_kind: RoutineKind
     reasons: list[str] = Field(description="Plain-language 'why' lines for the reveal screen.")
     weekdays: list[int] = Field(

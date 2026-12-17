@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from lock_in_mode_api.models.enums import (
     ExerciseType,
     FitnessLevel,
+    Focus,
     Goal,
     MovementSlot,
     MuscleGroup,
@@ -21,6 +22,7 @@ from lock_in_mode_api.models.enums import (
     WorkoutFormat,
 )
 from lock_in_mode_api.training import conditioning
+from lock_in_mode_api.training import focus as focus_rules
 from lock_in_mode_api.training.picker import Picker
 from lock_in_mode_api.training.plan_types import (
     MAIN_BLOCK_MINUTES,
@@ -38,15 +40,13 @@ from lock_in_mode_api.training.plan_types import (
 )
 from lock_in_mode_api.training.routine import PlannedSession, Routine
 from lock_in_mode_api.training.templates import STRENGTH_KINDS, Slot, template
+from lock_in_mode_api.training.timing import estimate_seconds, timed_seconds
 
 __all__ = ["MAIN_BLOCK_MINUTES", "PlannedExercise", "Workout", "as_test_workout", "build_block"]
 
 S = SessionKind
 M = MovementSlot
 
-SET_WORK_SECONDS = 40  # one set is about 40 s of work (KB section 9)
-SUPERSET_TIME_FACTOR = 0.6  # a superset pair shares its rest: about 40% faster
-CIRCUIT_ROUND_REST = 60
 MIN_SETS = 2
 PROTECTED_SLOTS = 3  # never drop the first three slots: they are the session
 HARD_BODYWEIGHT = 4  # difficulty from which a bodyweight move counts as heavy
@@ -181,33 +181,6 @@ def _group(exercises: list[PlannedExercise], fmt: WorkoutFormat) -> list[Planned
                 group = index
         grouped.append(replace(exercise, group=group))
     return grouped
-
-
-def _work_seconds(exercise: PlannedExercise) -> int:
-    return exercise.seconds if exercise.seconds is not None else SET_WORK_SECONDS
-
-
-def timed_seconds(moves: Sequence[PlannedExercise]) -> float:
-    """Intervals, continuous cardio, flows, warm-ups and cool-downs: work plus rest, per set."""
-    return float(sum(m.sets * ((m.seconds or SET_WORK_SECONDS) + m.rest_seconds) for m in moves))
-
-
-def estimate_seconds(exercises: Sequence[PlannedExercise], fmt: WorkoutFormat) -> float:
-    """Main-block time: a set is ~40 s of work plus its rest; a pair shares its rest."""
-    if not exercises:
-        return 0.0
-    if fmt in (WorkoutFormat.INTERVALS, WorkoutFormat.CONTINUOUS, WorkoutFormat.FLOW):
-        return timed_seconds(exercises)
-    if fmt == WorkoutFormat.CIRCUIT:
-        rounds = exercises[0].sets
-        per_round = sum(_work_seconds(e) + e.rest_seconds for e in exercises)
-        return rounds * per_round + (rounds - 1) * CIRCUIT_ROUND_REST
-    total = 0.0
-    for group in sorted({e.group for e in exercises}):
-        members = [e for e in exercises if e.group == group]
-        seconds = sum(e.sets * (_work_seconds(e) + e.rest_seconds) for e in members)
-        total += seconds * (SUPERSET_TIME_FACTOR if len(members) > 1 else 1)
-    return total
 
 
 # --- building one session ------------------------------------------------------------
@@ -387,6 +360,16 @@ def _muscles(main: Sequence[PlannedExercise], picker: Picker) -> list[MuscleGrou
     ]
 
 
+def main_budget_seconds(answers: BuildInputs, session: PlannedSession) -> int | None:
+    """The main block's time, the finisher taken out (KB section 9). None: no limit."""
+    minutes = answers.minutes_per_session
+    main_min = NO_LIMIT_SPLIT[1] if minutes is None else SESSION_SPLIT[minutes][1]
+    if main_min is None:
+        return None
+    finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
+    return (main_min - finisher_min) * 60
+
+
 def build_session(
     answers: BuildInputs,
     session: PlannedSession,
@@ -400,10 +383,10 @@ def build_session(
     `recovery`: the block's lighter week. Same exercises, lighter numbers.
     """
     minutes = answers.minutes_per_session
-    warm_min, main_min, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
+    warm_min, _, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
     kind = session.kind
     finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
-    main_budget = None if main_min is None else (main_min - finisher_min) * 60
+    main_budget = main_budget_seconds(answers, session)
     title = TITLES[kind] + (f" {letter}" if letter else "")
 
     if kind in STRENGTH_KINDS:
@@ -476,6 +459,7 @@ def build_block(
     recovery_week: bool = False,
     rungs: Mapping[MovementSlot, int] | None = None,
     excluded: Collection[str] = (),
+    focus: Focus | None = None,
 ) -> list[list[Workout]]:
     """Every workout of a training block, week by week, with rotation applied.
 
@@ -484,6 +468,7 @@ def build_block(
     the test (ADR 0012, decision 4). `block_number` freshens the small moves (ADR 0017).
     `rungs`: where the strength test placed the user, per movement (ADR 0018).
     `excluded`: exercises the user swapped out (ADR 0020).
+    `focus`: a focus block's extra sets on the build-up weeks (ADR 0046, focus.py).
     """
     picker = Picker(answers, library, block_number, rungs, excluded)
     letter_turns: Counter[SessionKind] = Counter()
@@ -503,5 +488,8 @@ def build_block(
                     answers, session, letter, picker, first_workout=is_test, recovery=recovery
                 )
             )
+        if focus is not None and not recovery:
+            budgets = [main_budget_seconds(answers, s) for s in routine.sessions]
+            week = focus_rules.apply(week, budgets, focus, answers, picker.by_slug)
         block.append(week)
     return block

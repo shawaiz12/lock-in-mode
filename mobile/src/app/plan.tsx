@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import {
+  getFocus,
   getOpenSessionOrNull,
   getOrCreatePlan,
   getProfileOrNull,
@@ -32,6 +33,7 @@ import {
   type WorkoutSummary,
 } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
+import { nextBlockLink, planFocusLine } from '@/features/focus/words';
 import { hasProgress, type Journal } from '@/features/offline/journal';
 import { groupByWeek, routineLabel, statusLabel } from '@/features/plan/format';
 import { useJournal, useJournalStore } from '@/state/journal';
@@ -202,7 +204,7 @@ function Week({ plan }: { plan: Plan }) {
 
       <Gap size="s" />
       <Label>
-        Your plan · block {plan.block_number} · {plan.weeks} weeks
+        {`Your plan · block ${plan.block_number} · ${plan.weeks} weeks${planFocusLine(plan.focus)}`}
       </Label>
       <Title>{routineLabel(plan.routine_kind)}</Title>
 
@@ -224,6 +226,7 @@ function Week({ plan }: { plan: Plan }) {
             title="See how this block compares ›"
             onPress={() => router.push('/progress?from=block_complete' as Href)}
           />
+          {online ? <FocusLink nextBlock={plan.block_number + 1} /> : null}
           {plan.level_up ? <ReadyForMore plan={plan} nextBlock={nextBlock} online={online} /> : null}
           {nextBlock.isError ? <Body>{describeError(nextBlock.error)}</Body> : null}
         </Card>
@@ -335,6 +338,18 @@ function WorkoutRow({ workout, isNext }: { workout: WorkoutSummary; isNext: bool
       </View>
       {status ? <Text style={styles.status}>{status}</Text> : null}
     </Pressable>
+  );
+}
+
+/** Block complete: pick the next block's focus (ADR 0046). Before "start block", so a
+ * focus picked here builds into the block started next. */
+function FocusLink({ nextBlock }: { nextBlock: number }) {
+  const picker = useQuery({ queryKey: keys.focus, queryFn: getFocus });
+  return (
+    <TextButton
+      title={nextBlockLink(nextBlock, picker.data)}
+      onPress={() => router.push('/focus-block?from=block_complete' as Href)}
+    />
   );
 }
 

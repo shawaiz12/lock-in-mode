@@ -444,6 +444,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Focus
+         * @description Focus blocks (ADR 0046): the focus saved for the next blocks, this block's focus, and
+         *     what each choice would add to their own next block. Free to look at; saving is Pro.
+         */
+        get: operations["read_focus_api_v1_me_focus_get"];
+        /**
+         * Pick Focus
+         * @description Save the focus for the next blocks (Pro). The block in progress keeps its sets: the
+         *     next block (POST /plans) is built with it. 403 `pro_required` when free; 409
+         *     `focus_doesnt_fit` when it would add fewer than 2 sets a week to their plan.
+         */
+        put: operations["pick_focus_api_v1_me_focus_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/history": {
         parameters: {
             query?: never;
@@ -1537,6 +1564,51 @@ export interface components {
          */
         FitnessLevel: "beginner" | "some_experience" | "experienced";
         /**
+         * Focus
+         * @description A focus block (ADR 0046, Pro): the same routine plus extra weekly sets for one area.
+         *     None on a plan = balanced, as every plan was before.
+         * @enum {string}
+         */
+        Focus: "arms" | "shoulders" | "chest" | "back" | "glutes" | "legs";
+        /** FocusChoice */
+        FocusChoice: {
+            focus: components["schemas"]["Focus"];
+            /**
+             * Muscles
+             * @description The muscle groups that get the extra sets.
+             */
+            muscles: components["schemas"]["MuscleGroup"][];
+            /**
+             * Extra Sets
+             * @description Extra hard sets a week it would add to their next block (every build-up week gets at least this many). Worked out from their own plan, minutes and level.
+             */
+            extra_sets: number;
+            /**
+             * Fits
+             * @description False: their plan already trains this near its weekly maximum, or has no room for it (e.g. circuits). It can't be picked.
+             */
+            fits: boolean;
+        };
+        /**
+         * FocusRead
+         * @description What the focus picker shows. Everyone can see it; saving a focus is Lock In Pro.
+         */
+        FocusRead: {
+            /** @description The focus saved for the next blocks. null: balanced. Only used while Pro. */
+            focus: components["schemas"]["Focus"] | null;
+            /** @description This block's focus. null: balanced. */
+            current: components["schemas"]["Focus"] | null;
+            /** Pro */
+            pro: boolean;
+            /** Choices */
+            choices: components["schemas"]["FocusChoice"][];
+        };
+        /** FocusWrite */
+        FocusWrite: {
+            /** @description null: balanced, like every plan before focus blocks. */
+            focus: components["schemas"]["Focus"] | null;
+        };
+        /**
          * Goal
          * @enum {string}
          */
@@ -1878,6 +1950,8 @@ export interface components {
             id: string;
             /** Block Number */
             block_number: number;
+            /** @description This block's focus (ADR 0046, Pro): extra weekly sets for one area. null: balanced. */
+            focus: components["schemas"]["Focus"] | null;
             routine_kind: components["schemas"]["RoutineKind"];
             /**
              * Reasons
@@ -2758,9 +2832,14 @@ export interface components {
             best_streak: number;
             /**
              * Freezes
-             * @description Freezes held (0-2): one earned per 4 kept weeks; a missed week uses one.
+             * @description Freezes held (0-4): one earned per 4 kept weeks; a missed week uses one. Up to 2 free, up to 4 with Lock In Pro (ADR 0046); never bought, never taken away.
              */
             freezes: number;
+            /**
+             * Freeze Cap
+             * @description The most that can be earned and held now: 2, or 4 with Pro. `freezes` can be above it after Pro ends (kept until used).
+             */
+            freeze_cap: number;
             /**
              * Last Week
              * @description How last week ended ("frozen": a freeze saved it). null: no weeks yet.
@@ -3952,6 +4031,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_focus_api_v1_me_focus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pick_focus_api_v1_me_focus_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusRead"];
+                };
             };
             /** @description Request body or parameters are invalid */
             422: {

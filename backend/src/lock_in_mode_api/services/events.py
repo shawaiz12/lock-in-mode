@@ -21,6 +21,7 @@ from lock_in_mode_api.models.enums import (
     EventName,
     Feedback,
     FitnessLevel,
+    Focus,
     ProPlacement,
     ProPlan,
     SessionKind,
@@ -221,6 +222,13 @@ async def buddy_dressed(
 ) -> None:
     """A new look was saved in the wardrobe (ADR 0045): which colours people wear."""
     await _record(session, user_id, EventName.BUDDY_DRESSED, {"band": band.value, "tee": tee.value})
+
+
+async def focus_picked(session: AsyncSession, user_id: uuid.UUID, focus: Focus | None) -> None:
+    """A focus saved for the next blocks (ADR 0046): which areas people want to grow."""
+    await _record(
+        session, user_id, EventName.FOCUS_PICKED, {"focus": None if focus is None else focus.value}
+    )
 
 
 async def pro_offered(session: AsyncSession, user_id: uuid.UUID) -> None:

@@ -15,8 +15,9 @@ export const FEATURES: { title: string; line: string; ready: boolean }[] = [
   { title: 'Every lift over time', line: 'A graph per exercise and every new best as it happened.', ready: true },
   { title: 'Block trends', line: 'How each training block compares: workouts, sets, kg moved.', ready: true },
   { title: 'Buddy wardrobe', line: 'Every band and tee colour for Mr. and Ms. Locked-In.', ready: true },
-  { title: 'New program styles', line: 'Focus blocks and skill tracks, like your first pull-up.', ready: false },
-  { title: 'A bigger freeze bank', line: 'Room for more of the freezes you earn.', ready: false },
+  { title: 'Focus blocks', line: 'Extra weekly sets for the area you want to grow, picked each block.', ready: true },
+  { title: 'A bigger freeze bank', line: 'Hold up to 4 of the freezes you earn, not 2.', ready: true },
+  { title: 'More program styles', line: 'Skill tracks, like your first pull-up, and your own split.', ready: false },
 ];
 
 export const FREE_STAYS_FREE =

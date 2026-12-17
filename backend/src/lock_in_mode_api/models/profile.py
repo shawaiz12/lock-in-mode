@@ -12,6 +12,7 @@ from lock_in_mode_api.models.enums import (
     BuddyPath,
     BuddyTee,
     FitnessLevel,
+    Focus,
     Goal,
     Location,
     ShoulderDay,
@@ -74,6 +75,10 @@ class Profile(Base):
     # locked again, and the saved one comes back with Pro.
     buddy_band: Mapped[BuddyBand | None] = mapped_column(enum_column(BuddyBand))
     buddy_tee: Mapped[BuddyTee | None] = mapped_column(enum_column(BuddyTee))
+    # The focus picked for the next blocks (ADR 0046, Pro). None: balanced. Used when a block
+    # is BUILT, never mid-block; kept when Pro ends (blocks are then built balanced) and used
+    # again with Pro. Not a plan answer: changing it never rebuilds the current block.
+    focus: Mapped[Focus | None] = mapped_column(enum_column(Focus))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

@@ -85,6 +85,7 @@ function plan(overrides: Partial<Plan> = {}): Plan {
   return {
     id: 'plan-1',
     block_number: 1,
+    focus: null,
     routine_kind: 'full_body',
     reasons: ['3 days a week: full body each time.'],
     weekdays: [0, 2, 4],

@@ -37,7 +37,9 @@ export function streakLine(week: Pick<Week, 'streak' | 'kept' | 'done' | 'keep_a
 export function freezeLine(week: Pick<Week, 'freezes' | 'last_week'>): string | null {
   if (week.last_week === 'frozen') return 'A freeze saved last week. Your streak is safe.';
   if (week.freezes === 0) return null;
-  return week.freezes === 1 ? '1 freeze ready: it saves a week you miss.' : '2 freezes ready: each saves a week you miss.';
+  return week.freezes === 1
+    ? '1 freeze ready: it saves a week you miss.'
+    : `${week.freezes} freezes ready: each saves a week you miss.`;
 }
 
 export function lastWeekLine(week: Pick<Week, 'last_week' | 'streak'>): string | null {

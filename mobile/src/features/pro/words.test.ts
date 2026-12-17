@@ -67,8 +67,15 @@ it('the button’s second line: the founding offer, or when buying opens', () =>
   expect(launchDetail({ founding_discount_percent: 0 } as Pro)).toBe('Buying opens when the app launches');
 });
 
-it('what isn’t built yet says so; what is: deeper progress and the wardrobe', () => {
-  expect(FEATURES.filter((f) => f.ready).map((f) => f.title)).toEqual(['Every lift over time', 'Block trends', 'Buddy wardrobe']);
+it('what isn’t built yet says so; what is: deeper progress, the wardrobe, focus blocks, freezes', () => {
+  expect(FEATURES.filter((f) => f.ready).map((f) => f.title)).toEqual([
+    'Every lift over time',
+    'Block trends',
+    'Buddy wardrobe',
+    'Focus blocks',
+    'A bigger freeze bank',
+  ]);
+  expect(FEATURES.filter((f) => !f.ready).map((f) => f.title)).toEqual(['More program styles']);
   // No fear or loss in the words (the extra-freezes flag, ADR 0041).
   expect(FEATURES.map((f) => `${f.title} ${f.line}`).join(' ')).not.toMatch(/lose|lost|protect|don’t|never miss/i);
 });

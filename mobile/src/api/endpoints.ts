@@ -47,6 +47,8 @@ export type History = Schemas['HistoryRead'];
 export type ExerciseProgress = Schemas['ExerciseProgress'];
 export type ExerciseHistory = Schemas['ExerciseHistory'];
 export type BlockTrend = Schemas['BlockTrend'];
+export type FocusPicker = Schemas['FocusRead'];
+export type Focus = Schemas['Focus'];
 
 /** openapi-fetch returns { data } or { error }; this turns the error into an ApiError. */
 function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
@@ -140,6 +142,17 @@ export async function getPro(): Promise<Pro> {
 /** "Get Pro" tapped before buying opens: counted on the server, nothing else (ADR 0041). */
 export async function sayProInterest(plan: ProPlan, placement: ProPlacement): Promise<void> {
   unwrapEmpty(await api.POST('/api/v1/me/pro/interest', { body: { plan, placement } }));
+}
+
+/** The focus picker (ADR 0046): free to look at, with what each focus adds to their plan. */
+export async function getFocus(): Promise<FocusPicker> {
+  return unwrap(await api.GET('/api/v1/me/focus'));
+}
+
+/** Save the focus for the next blocks (Pro). 403 pro_required when free; 409
+ * focus_doesnt_fit when it has no room in their plan. null: balanced. */
+export async function pickFocus(focus: Focus | null): Promise<FocusPicker> {
+  return unwrap(await api.PUT('/api/v1/me/focus', { body: { focus } }));
 }
 
 /** Every exercise trained so far, first top set → best (free, ADR 0041). */
