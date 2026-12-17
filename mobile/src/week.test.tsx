@@ -17,7 +17,7 @@ import { AccessibilityInfo } from 'react-native';
 import type { Buddy, Me, Plan, Profile, Session, SessionResult, Week } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
 import { deviceTimeZone } from '@/state/reminders';
-import { detail, row, workout } from '@/test/fixtures';
+import { detail, row, workout, wardrobe } from '@/test/fixtures';
 import { resetStorage } from '@/test/kv-store';
 import { notificationAsync } from '@/test/haptics';
 import { setConnected } from '@/test/network';
@@ -156,6 +156,8 @@ const BUDDY: Buddy = {
   kept_weeks: 1,
   next_stage_at: 4,
   win_back_left: 0,
+  look: { band: 'gold', tee: 'orange' },
+  wardrobe: wardrobe(5),
 };
 
 /** The finish result's buddy moment (ADR 0039). */

@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from lock_in_mode_api.models import Event, Profile, User, WorkoutSession
 from lock_in_mode_api.models.enums import (
     Buddy,
+    BuddyBand,
+    BuddyTee,
     EventName,
     Feedback,
     FitnessLevel,
@@ -212,6 +214,13 @@ async def buddy_picked(
     await _record(
         session, user_id, EventName.BUDDY_PICKED, {"buddy": buddy.value, "changed": changed}
     )
+
+
+async def buddy_dressed(
+    session: AsyncSession, user_id: uuid.UUID, band: BuddyBand, tee: BuddyTee
+) -> None:
+    """A new look was saved in the wardrobe (ADR 0045): which colours people wear."""
+    await _record(session, user_id, EventName.BUDDY_DRESSED, {"band": band.value, "tee": tee.value})
 
 
 async def pro_offered(session: AsyncSession, user_id: uuid.UUID) -> None:

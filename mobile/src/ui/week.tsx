@@ -56,6 +56,7 @@ import {
   Title,
 } from '@/ui/kit';
 import { chunky, font, makeStyles, type Palette, usePalette } from '@/ui/theme';
+import { WardrobeSheet } from '@/ui/wardrobe';
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -148,15 +149,19 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
   const b = buddy.data?.enabled ? buddy.data : null;
   const picking = !!b && !b.buddy;
   const mood = shown ? moodFor(shown) : 'ready';
+  // Tap the buddy: the wardrobe (ADR 0045).
+  const [dressing, setDressing] = useState(false);
   let figure: ReactNode = null;
   if (b?.buddy) {
     figure = (
-      <BuddyFigure
-        art={artKey(b.buddy, b, mood)}
-        width={FIGURE}
-        label={figureLabel(b.buddy, mood)}
-        sticker={palette.dark}
-      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={figureLabel(b.buddy, mood)}
+        accessibilityHint="Change the look"
+        onPress={() => setDressing(true)}
+      >
+        <BuddyFigure art={artKey(b.buddy, b, mood)} width={FIGURE} sticker={palette.dark} look={b.look} />
+      </Pressable>
     );
   } else if (!b && !buddy.isPending) {
     figure = (
@@ -179,6 +184,7 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
       {/* Above the strip, which has a second line on some weeks. */}
       {figure ? <View style={[styles.figure, extra ? styles.figureHigh : null]}>{figure}</View> : null}
       {picking && b ? <BuddyPick buddy={b} width={PICK} /> : null}
+      {dressing && b?.buddy ? <WardrobeSheet buddy={b} who={b.buddy} onClose={() => setDressing(false)} /> : null}
       {bubble ? (
         <View style={styles.bubble}>
           <Text style={styles.bubbleText}>{bubble}</Text>

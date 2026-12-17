@@ -4,7 +4,41 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from lock_in_mode_api.models.enums import Buddy
+from lock_in_mode_api.models.enums import Buddy, BuddyBand, BuddyTee
+
+
+class BuddyLook(BaseModel):
+    """What the buddy wears (ADR 0045). The app holds the paint for each colour."""
+
+    band: BuddyBand = Field(
+        description="His headband or her scrunchie (with the wristband, sneaker stripe and her "
+        'earrings). "gold" is the usual look.'
+    )
+    tee: BuddyTee = Field(description='The tee. "orange" (the brand colour) is the usual look.')
+
+
+class WardrobeBand(BaseModel):
+    id: BuddyBand
+    how: Literal["usual", "earned", "pro"] = Field(
+        description="usual: everyone. earned: free once `earned_at` kept weeks are reached, kept "
+        "for good. pro: Lock In Pro."
+    )
+    earned_at: int | None = Field(description="Kept weeks that earn it (earned only).")
+    unlocked: bool = Field(description="False: the app lets them try it on, not save it.")
+
+
+class WardrobeTee(BaseModel):
+    id: BuddyTee
+    how: Literal["usual", "earned", "pro"]
+    earned_at: int | None
+    unlocked: bool
+
+
+class Wardrobe(BaseModel):
+    """Every colour in the app's order: the usual one, the earned ones, then Pro's."""
+
+    bands: list[WardrobeBand]
+    tees: list[WardrobeTee]
 
 
 class BuddyRead(BaseModel):
@@ -28,6 +62,11 @@ class BuddyRead(BaseModel):
         description="After a long break: workouts left to win the dropped stage back (0: none). "
         "Never shown as a loss; the app stays quiet about it."
     )
+    look: BuddyLook = Field(
+        description="What to draw now. A saved colour that's locked again (Pro ended) comes back "
+        "as the usual look, quietly; the saved choice returns with Pro."
+    )
+    wardrobe: Wardrobe
 
 
 class BuddyMoment(BaseModel):
@@ -52,3 +91,10 @@ class BuddyMoment(BaseModel):
 
 class BuddyWrite(BaseModel):
     buddy: Buddy
+
+
+class BuddyLookWrite(BaseModel):
+    """PUT /me/buddy/look: wear these. Both are sent; the usual colours are always allowed."""
+
+    band: BuddyBand
+    tee: BuddyTee

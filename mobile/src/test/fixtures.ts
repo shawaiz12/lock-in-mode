@@ -1,6 +1,6 @@
 /** Small, readable workouts for tests, shaped like the real ones the API builds
  * (checked against generated plans: straight sets, supersets, circuits, HIIT, cardio). */
-import type { ExerciseDetail, PlannedExercise, WorkoutDetail } from '@/api/endpoints';
+import type { Buddy, ExerciseDetail, PlannedExercise, WorkoutDetail } from '@/api/endpoints';
 
 /** One planned exercise. Defaults: 3 × 8–12, rest 90 s, strength. */
 export function row(id: string, name: string, overrides: Partial<PlannedExercise> = {}): PlannedExercise {
@@ -90,3 +90,26 @@ export function detail(id: string, overrides: Partial<ExerciseDetail> = {}): Exe
 }
 
 export const notTimed = () => false;
+
+/** GET /me/buddy's wardrobe (ADR 0045) as the server sends it: free at `kept` kept weeks,
+ * or everything with Pro. */
+export function wardrobe(kept = 0, pro = false): Buddy['wardrobe'] {
+  const item = <T extends string>(id: T, how: 'usual' | 'earned' | 'pro', earnedAt: number | null) => ({
+    id,
+    how,
+    earned_at: earnedAt,
+    unlocked: how === 'usual' || pro || (how === 'earned' && kept >= (earnedAt ?? 0)),
+  });
+  return {
+    bands: [
+      item('gold' as const, 'usual', null),
+      item('mint' as const, 'earned', 4),
+      ...(['sky', 'pink', 'violet', 'white'] as const).map((id) => item(id, 'pro', null)),
+    ],
+    tees: [
+      item('orange' as const, 'usual', null),
+      item('charcoal' as const, 'earned', 12),
+      ...(['navy', 'forest', 'plum', 'teal'] as const).map((id) => item(id, 'pro', null)),
+    ],
+  };
+}

@@ -31,6 +31,7 @@ import Svg, { Circle, Ellipse, G, type GProps, Mask, Path, Rect } from 'react-na
 import { type Buddy, type BuddyChoice, getBuddy, pickBuddy, type SessionResult } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { ART } from '@/features/buddy/art';
+import { EFFECT_LAYER, type Look, swapFor } from '@/features/buddy/look';
 import { matrix, sample } from '@/features/buddy/motion';
 import type { ArtNode, ArtProps, BuddyArt, Pose, Track } from '@/features/buddy/types';
 import {
@@ -79,8 +80,17 @@ const AnimatedG = Animated.createAnimatedComponent(G);
 const ON_WEB = Platform.OS === 'web';
 
 /** `paint`: draw this copy in one colour (the sticker border on dark, bible Sheet 7).
- * `once`: a one-shot, so each layer stops on its last frame instead of looping. */
-type Ctx = { art: BuddyArt; clock: SharedValue<number>; still: boolean; once: boolean; paint?: string };
+ * `once`: a one-shot, so each layer stops on its last frame instead of looping.
+ * `swap`: the wardrobe's colours (ADR 0045), applied outside effect layers (`effect`). */
+type Ctx = {
+  art: BuddyArt;
+  clock: SharedValue<number>;
+  still: boolean;
+  once: boolean;
+  paint?: string;
+  swap?: Record<string, string> | null;
+  effect?: boolean;
+};
 
 /** The cream sticker border on dark screens: the ink outline vanishes on black (Sheet 7). */
 const STICKER = '#FFF1D6';
@@ -124,9 +134,19 @@ function Layer({
 
 const ELEMENTS = { g: G, path: Path, circle: Circle, ellipse: Ellipse, rect: Rect, mask: Mask } as const;
 
-const Node = memo(function Node({ node, ctx }: { node: ArtNode; ctx: Ctx }) {
+const Node = memo(function Node({ node, ctx: given }: { node: ArtNode; ctx: Ctx }) {
+  let ctx = given;
   const [tag, props, children] = node;
   const { layer, ox, oy, ...svgProps } = props as ArtProps & { layer?: string; ox?: number; oy?: number };
+  // An effect layer (sparkle, confetti, the mug …) keeps its colours under any look.
+  if (layer && !ctx.effect && EFFECT_LAYER.test(layer)) ctx = { ...ctx, effect: true };
+  if (ctx.swap && !ctx.effect && !ctx.paint) {
+    for (const key of ['fill', 'stroke'] as const) {
+      const colour = svgProps[key];
+      const swapped = typeof colour === 'string' ? ctx.swap[colour.toUpperCase()] : undefined;
+      if (swapped) svgProps[key] = swapped;
+    }
+  }
   if (ctx.paint) {
     if (tag === 'mask') return null;
     for (const key of ['fill', 'stroke'] as const) {
@@ -165,14 +185,18 @@ export function BuddyFigure({
   label,
   sticker,
   skippable,
+  look,
 }: {
   art: string;
   width: number;
   label?: string;
   sticker?: boolean;
   skippable?: boolean;
+  /** The wardrobe's colours (ADR 0045); missing = the usual look. */
+  look?: Look;
 }) {
   const art = useMemo(() => ART[name]?.(), [name]);
+  const swap = useMemo(() => swapFor(look), [look]);
   const reduce = useReducedMotion();
   const clock = useSharedValue(0);
   const skipped = useSharedValue(0);
@@ -188,7 +212,7 @@ export function BuddyFigure({
     return () => clearTimeout(timer);
   }, [once, reduce, length, ticking]);
   if (!art) return null;
-  const ctx: Ctx = { art, clock, still: reduce, once };
+  const ctx: Ctx = { art, clock, still: reduce, once, swap };
   const drawing = (
     <Svg width={width} height={width * ratioOf(art.viewBox)} viewBox={art.viewBox}>
       {sticker
@@ -241,6 +265,7 @@ export function FinishBuddy({ result }: { result: SessionResult }) {
   const palette = usePalette();
   const moment = result.buddy;
   const who = moment?.buddy ?? null;
+  const look = useBuddy().data?.look;
   const xp = result.xp ?? null;
   const kind = moment ? celebration(moment, !!xp && xp.after.level > xp.before.level, result.new_bests?.length ?? 0) : null;
   // The firm buzz for a new stage and the comeback (level-up already buzzes in its card).
@@ -255,6 +280,7 @@ export function FinishBuddy({ result }: { result: SessionResult }) {
         width={HERO_WIDTH[kind]}
         label={celebrationLabel(who, kind)}
         sticker={palette.dark}
+        look={look}
         skippable
       />
       {celebrationLines(moment, kind).map((line, i) => (
@@ -276,6 +302,7 @@ export function NodBuddy({ buddy }: { buddy: Buddy }) {
       width={40}
       label={`${buddyName(buddy.buddy)} nods`}
       sticker={palette.dark}
+      look={buddy.look}
     />
   );
 }

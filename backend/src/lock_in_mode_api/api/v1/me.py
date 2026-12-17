@@ -19,6 +19,7 @@ from lock_in_mode_api.api.errors import (
     LevelIsAutomatic,
     MoveUnavailable,
     ProfileNotFound,
+    ProRequired,
     ProviderAccountInUse,
     ProviderAlreadyLinked,
 )
@@ -26,7 +27,7 @@ from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit
 from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason
-from lock_in_mode_api.schemas.buddy import BuddyRead, BuddyWrite
+from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
@@ -245,6 +246,19 @@ async def pick_buddy(user: CurrentUser, body: BuddyWrite, session: DbSession) ->
     """Pick or switch Mr. / Ms. Locked-In. Switching keeps the stage: the progress is theirs."""
     try:
         return await buddy_service.pick(session, user.id, body.buddy)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/buddy/look")
+async def dress_buddy(user: CurrentUser, body: BuddyLookWrite, session: DbSession) -> BuddyRead:
+    """Save the buddy's band and tee colours (ADR 0045). Free: the usual look and the colours
+    earned with each stage; Lock In Pro: every colour. 403 `pro_required` for a colour they
+    can't wear yet (nothing is saved). The route itself is free: earned colours need no Pro."""
+    try:
+        return await buddy_service.dress(session, user.id, body.band, body.tee)
+    except buddy_service.LockedLookError as exc:
+        raise ProRequired("Wearing this colour needs Lock In Pro") from exc
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
 

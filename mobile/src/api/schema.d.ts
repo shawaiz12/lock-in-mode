@@ -360,6 +360,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/buddy/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dress Buddy
+         * @description Save the buddy's band and tee colours (ADR 0045). Free: the usual look and the colours
+         *     earned with each stage; Lock In Pro: every colour. 403 `pro_required` for a colour they
+         *     can't wear yet (nothing is saved). The route itself is free: earned colours need no Pro.
+         */
+        put: operations["dress_buddy_api_v1_me_buddy_look_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/move-code": {
         parameters: {
             query?: never;
@@ -1136,6 +1158,31 @@ export interface components {
          */
         Buddy: "him" | "her";
         /**
+         * BuddyBand
+         * @description The buddy's accent colour (ADR 0045): his headband or her scrunchie, plus the wristband,
+         *     the sneaker stripe and her earrings. The app holds the paint; the server the rules.
+         * @enum {string}
+         */
+        BuddyBand: "gold" | "mint" | "sky" | "pink" | "violet" | "white";
+        /**
+         * BuddyLook
+         * @description What the buddy wears (ADR 0045). The app holds the paint for each colour.
+         */
+        BuddyLook: {
+            /** @description His headband or her scrunchie (with the wristband, sneaker stripe and her earrings). "gold" is the usual look. */
+            band: components["schemas"]["BuddyBand"];
+            /** @description The tee. "orange" (the brand colour) is the usual look. */
+            tee: components["schemas"]["BuddyTee"];
+        };
+        /**
+         * BuddyLookWrite
+         * @description PUT /me/buddy/look: wear these. Both are sent; the usual colours are always allowed.
+         */
+        BuddyLookWrite: {
+            band: components["schemas"]["BuddyBand"];
+            tee: components["schemas"]["BuddyTee"];
+        };
+        /**
          * BuddyMoment
          * @description What the buddy celebrates on the finish screen (ADR 0039). The app plays the biggest
          *     one: comeback > new stage > level-up > new best > a calm, proud stand.
@@ -1207,7 +1254,17 @@ export interface components {
              * @description After a long break: workouts left to win the dropped stage back (0: none). Never shown as a loss; the app stays quiet about it.
              */
             win_back_left: number;
+            /** @description What to draw now. A saved colour that's locked again (Pro ended) comes back as the usual look, quietly; the saved choice returns with Pro. */
+            look: components["schemas"]["BuddyLook"];
+            wardrobe: components["schemas"]["Wardrobe"];
         };
+        /**
+         * BuddyTee
+         * @description The buddy's tee colour (ADR 0045). Brand orange stays the usual look (the bible: he is
+         *     the brand); every colour keeps the cream logo readable.
+         * @enum {string}
+         */
+        BuddyTee: "orange" | "charcoal" | "navy" | "forest" | "plum" | "teal";
         /** BuddyWrite */
         BuddyWrite: {
             buddy: components["schemas"]["Buddy"];
@@ -2618,6 +2675,49 @@ export interface components {
             in_top: boolean;
         };
         /**
+         * Wardrobe
+         * @description Every colour in the app's order: the usual one, the earned ones, then Pro's.
+         */
+        Wardrobe: {
+            /** Bands */
+            bands: components["schemas"]["WardrobeBand"][];
+            /** Tees */
+            tees: components["schemas"]["WardrobeTee"][];
+        };
+        /** WardrobeBand */
+        WardrobeBand: {
+            id: components["schemas"]["BuddyBand"];
+            /**
+             * How
+             * @description usual: everyone. earned: free once `earned_at` kept weeks are reached, kept for good. pro: Lock In Pro.
+             * @enum {string}
+             */
+            how: "usual" | "earned" | "pro";
+            /**
+             * Earned At
+             * @description Kept weeks that earn it (earned only).
+             */
+            earned_at: number | null;
+            /**
+             * Unlocked
+             * @description False: the app lets them try it on, not save it.
+             */
+            unlocked: boolean;
+        };
+        /** WardrobeTee */
+        WardrobeTee: {
+            id: components["schemas"]["BuddyTee"];
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "usual" | "earned" | "pro";
+            /** Earned At */
+            earned_at: number | null;
+            /** Unlocked */
+            unlocked: boolean;
+        };
+        /**
          * WeekRead
          * @description 'This week: 2 of 3' and '5-week streak'. Weeks run Monday to Sunday in the phone's
          *     time zone (`PATCH /me` `time_zone`); a trained workout = finished with a ticked set.
@@ -3675,6 +3775,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BuddyWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuddyRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    dress_buddy_api_v1_me_buddy_look_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuddyLookWrite"];
             };
         };
         responses: {

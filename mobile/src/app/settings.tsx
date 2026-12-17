@@ -22,6 +22,7 @@ import Svg, { Path } from 'react-native-svg';
 import { getPro, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
 import { summary } from '@/features/answers/edit';
+import { lookLine } from '@/features/buddy/look';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
@@ -48,6 +49,7 @@ import {
 } from '@/ui/kit';
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
 import { BuddySheet, useBuddy } from '@/ui/buddy';
+import { WardrobeSheet } from '@/ui/wardrobe';
 import { ReminderRows } from '@/ui/week';
 
 export default function Settings() {
@@ -59,6 +61,7 @@ export default function Settings() {
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [dressing, setDressing] = useState(false);
   const buddy = useBuddy();
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
@@ -103,6 +106,14 @@ export default function Settings() {
             title="Training with"
             value={shownBuddy.buddy ? buddyName(shownBuddy.buddy) : 'Not picked yet'}
             onPress={() => setChoosing(true)}
+            last={!shownBuddy.buddy}
+          />
+        ) : null}
+        {shownBuddy?.buddy ? (
+          <Row
+            title="Buddy’s look"
+            value={lookLine(shownBuddy.buddy, shownBuddy.look)}
+            onPress={() => setDressing(true)}
             last
           />
         ) : null}
@@ -197,6 +208,9 @@ export default function Settings() {
 
       {naming ? <NameSheet current={name} onClose={() => setNaming(false)} /> : null}
       {choosing && shownBuddy ? <BuddySheet buddy={shownBuddy} onClose={() => setChoosing(false)} /> : null}
+      {dressing && shownBuddy?.buddy ? (
+        <WardrobeSheet buddy={shownBuddy} who={shownBuddy.buddy} onClose={() => setDressing(false)} />
+      ) : null}
       {deleting ? (
         <DeleteSheet
           onClose={() => setDeleting(false)}

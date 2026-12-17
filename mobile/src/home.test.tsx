@@ -16,6 +16,7 @@ import * as endpoints from '@/api/endpoints';
 import { ApiError } from '@/api/problem';
 import { FEEL_KEY, forgetFeel, getFeel } from '@/state/feel';
 import { deviceTimeZone } from '@/state/reminders';
+import { wardrobe } from '@/test/fixtures';
 import { resetFiles, shared, written } from '@/test/files';
 import { resetStorage, storedItem } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
@@ -40,6 +41,9 @@ jest.mock('@/api/endpoints', () => ({
   getWeek: jest.fn(),
   getBuddy: jest.fn(),
   pickBuddy: jest.fn(),
+  dressBuddy: jest.fn(),
+  getPro: jest.fn(),
+  getHistory: jest.fn(),
   getXp: jest.fn(),
   getMuscles: jest.fn(),
   getBestsTotal: jest.fn(),
@@ -163,6 +167,8 @@ const BUDDY: Buddy = {
   kept_weeks: 5,
   next_stage_at: 12,
   win_back_left: 0,
+  look: { band: 'gold', tee: 'orange' },
+  wardrobe: wardrobe(5),
 };
 
 function me(overrides: Partial<Me> = {}): Me {
@@ -196,6 +202,7 @@ beforeEach(() => {
   api.getWeek.mockResolvedValue(WEEK);
   api.getBuddy.mockResolvedValue(BUDDY);
   api.pickBuddy.mockImplementation(async (who) => ({ ...BUDDY, buddy: who }));
+  api.dressBuddy.mockImplementation(async (look) => ({ ...BUDDY, look }));
   api.getXp.mockResolvedValue({ total: 380, level: 4, xp_into: 80, xp_needed: 400 });
   api.getMuscles.mockResolvedValue(MUSCLES);
   api.getBestsTotal.mockResolvedValue(9);
@@ -338,6 +345,61 @@ it('Home: before the first workout of the week, nothing is trained yet', async (
   expect(await findLabel('1 new best')).toBeOnTheScreen();
 });
 
+/** How many drawn shapes are painted in `colour` (react-native-svg hands the native side
+ * colours as ARGB numbers: `{"type":0,"payload":…}`). */
+function painted(colour: string): number {
+  const argb = (0xff000000 | parseInt(colour.slice(1), 16)) >>> 0;
+  const json = JSON.stringify(screen.toJSON());
+  return json.split(`"payload":${argb}}`).length - 1 + json.split(`"payload":${argb | 0}}`).length - 1;
+}
+
+it('Home: tap the buddy for the wardrobe; a Pro colour can be tried on, not saved (ADR 0045)', async () => {
+  await renderRouter('./src/app');
+  await fireEvent.press(await findLabel('Mr. Locked-In, ready to train'));
+  expect(await find('Mr. Locked-In’s look')).toBeOnTheScreen();
+  expect(painted('#9B7BEA')).toBe(0);
+
+  await fireEvent.press(screen.getByLabelText('Violet headband, Pro'));
+  expect(painted('#9B7BEA')).toBeGreaterThan(0); // the preview wears it at once
+  expect(screen.getByText('This look comes with Lock In Pro.')).toBeOnTheScreen();
+  expect(screen.queryByText('Wear this')).toBeNull();
+  expect(screen.getByText('See Lock In Pro ›')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText('Back to the usual look'));
+  expect(painted('#9B7BEA')).toBe(0);
+  expect(screen.getByRole('button', { name: 'Wear this' })).toBeDisabled(); // nothing changed
+  expect(api.dressBuddy).not.toHaveBeenCalled();
+});
+
+it('Home: an earned colour is worn for free and the buddy wears it at once', async () => {
+  await renderRouter('./src/app'); // 5 kept weeks: Athletic's mint is earned
+  await fireEvent.press(await findLabel('Mr. Locked-In, ready to train'));
+  await fireEvent.press(await findLabel('Mint headband, Earned'));
+  await fireEvent.press(screen.getByText('Wear this'));
+  expect(api.dressBuddy.mock.calls[0]?.[0]).toEqual({ band: 'mint', tee: 'orange' });
+  await wait(100);
+  expect(screen.queryByText('Mr. Locked-In’s look')).toBeNull();
+  expect(painted('#2FBF98')).toBeGreaterThan(0); // the world card's buddy
+});
+
+it('Home: a colour earned later says when; trying it on offers both ways, plainly', async () => {
+  await renderRouter('./src/app');
+  await fireEvent.press(await findLabel('Mr. Locked-In, ready to train'));
+  await fireEvent.press(await findLabel('Charcoal tee, 12 kept weeks'));
+  expect(screen.getByText('Free at 12 kept weeks, or with Lock In Pro.')).toBeOnTheScreen();
+  api.getPro.mockResolvedValue({
+    pro: false,
+    source: null,
+    ends_at: null,
+    plans: [{ plan: 'yearly', price_usd: 29.99, trial_days: 14 }],
+    founding_discount_percent: 50,
+  } as Awaited<ReturnType<typeof api.getPro>>);
+  api.getHistory.mockResolvedValue({ exercises: [] } as unknown as Awaited<ReturnType<typeof api.getHistory>>);
+  await fireEvent.press(screen.getByText('See Lock In Pro ›'));
+  expect(await find('See how far you’ve come.', 3000)).toBeOnTheScreen();
+  expect(api.getPro).toHaveBeenCalled();
+});
+
 // --- Settings ------------------------------------------------------------------------------
 
 it('Settings: switch buddy; the stage stays, it comes from kept weeks', async () => {
@@ -348,6 +410,15 @@ it('Settings: switch buddy; the stage stays, it comes from kept weeks', async ()
   expect(api.pickBuddy.mock.calls[0]?.[0]).toBe('her');
   await fireEvent.press(screen.getByText('Done'));
   expect(await find('Ms. Locked-In')).toBeOnTheScreen();
+});
+
+it('Settings: the buddy’s look row opens the same wardrobe', async () => {
+  api.getBuddy.mockResolvedValue({ ...BUDDY, buddy: 'her', look: { band: 'mint', tee: 'orange' } });
+  await openSettings();
+  expect(screen.getByText('Mint scrunchie · Orange tee')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Buddy’s look'));
+  expect(await find('Ms. Locked-In’s look')).toBeOnTheScreen();
+  expect(screen.getByText('Scrunchie')).toBeOnTheScreen();
 });
 
 it('Settings: no buddy row while the buddy is switched off', async () => {

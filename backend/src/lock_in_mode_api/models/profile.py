@@ -8,7 +8,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from lock_in_mode_api.models.base import Base, enum_column
 from lock_in_mode_api.models.enums import (
     Buddy,
+    BuddyBand,
     BuddyPath,
+    BuddyTee,
     FitnessLevel,
     Goal,
     Location,
@@ -67,6 +69,11 @@ class Profile(Base):
     # did. Set once, when the goal changes to one with the other body after the first
     # trained workout, so the buddy they started with never changes shape.
     buddy_path: Mapped[BuddyPath | None] = mapped_column(enum_column(BuddyPath))
+    # The buddy's look, saved in the wardrobe (ADR 0045). None: the usual look (gold band,
+    # orange tee). Kept when Pro ends: the app quietly draws the usual look for an item that's
+    # locked again, and the saved one comes back with Pro.
+    buddy_band: Mapped[BuddyBand | None] = mapped_column(enum_column(BuddyBand))
+    buddy_tee: Mapped[BuddyTee | None] = mapped_column(enum_column(BuddyTee))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
