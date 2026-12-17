@@ -1,6 +1,5 @@
 """Front-view batch: side lunge, archer push-up, plank shoulder taps (3D engine, camera in front /
 at the head end) + bicycle crunch (2D side view). Same shared checks as batch 1."""
-from paths import OUT_ROOT
 import os, sys, json, math, time, traceback
 import numpy as np
 from PIL import Image
@@ -10,7 +9,7 @@ from model3d import lift, solve3, y3, at3, keep3, unit, ang, Pose3, structure
 from draw3d import Canvas3, FRONT_CAM, HIGH_FRONT, HIGH_34, fit_frame, coverage3, penetration3
 from draw import render_png, W, HH
 
-OUT = os.path.join(OUT_ROOT, "batch1")
+OUT = "/home/claude/demo/out/batch1"
 
 def chk(cid, still, text, fn, lo, hi, unit_="°"):
     return dict(id=cid, still=still, text=text, fn=fn, lo=lo, hi=hi, unit=unit_)

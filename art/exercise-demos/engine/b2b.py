@@ -1,5 +1,4 @@
 """Batch 2b: lying, inclined and rowing dumbbell work on the IK rig (benches as solid props)."""
-from paths import OUT_ROOT
 import os, sys, json, math, time, traceback
 import numpy as np
 from rig import fk, q_from, PI, dumbbell, bell_spheres, box_pen, self_collision, LO, HI, mirror_q
@@ -13,7 +12,7 @@ from b2a import (X, Y, Z, chk, deg_, lean, side_tilt, from_down, palm, hax, aim,
                  stand_base, balance, com_b, midfoot, solve, STAND_Q, elbow_plane_deg)
 from rigx import tuck
 
-OUT = os.path.join(OUT_ROOT, "batch2b")
+OUT = "/home/claude/demo/out/batch2b"
 PAD, FRAME = "#3E4A5C", "#8E8578"
 
 # ---------------- props ----------------

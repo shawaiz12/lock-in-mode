@@ -272,6 +272,9 @@ class ZCanvas:
         rods = self.ex.get("rods")                       # bars, bands, towels: round rods (p0, p1, radius, colour)
         for i, (a, b, r, col) in enumerate(rods(P) if callable(rods) else (rods or [])):
             self.chain(np.asarray(a, float), np.asarray(b, float), [(0, r), (1, r)], col, 40 + i, step=max(0.002, r * 0.5))
+        ells = self.ex.get("ellipsoids")                 # barbell plates and other flat discs: (centre, 3x3 axis columns, colour)
+        for i, (c, M, col) in enumerate(ells(P) if callable(ells) else (ells or [])):
+            self.ellipsoid(np.asarray(c, float), np.asarray(M, float), col, 80 + i)
 
     def shoe(self, s, g, far):
         P = self.P

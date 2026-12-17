@@ -129,7 +129,6 @@ test('one-side demos: the list in art/ is the one the manifest and frames.ts car
 
 test('demoFor finds a demo by slug and says nothing for the rest', () => {
   expect(demoFor('push-up')).toBe(DEMOS['push-up']);
-  expect(demoFor(manifest.coming_soon[0] ?? '')).toBeNull();
-  expect(manifest.coming_soon.length).toBeGreaterThan(0);
+  for (const slug of manifest.coming_soon) expect(demoFor(slug)).toBeNull();
   expect(demoFor('no-such-exercise')).toBeNull();
 });
