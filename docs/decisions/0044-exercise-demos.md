@@ -114,3 +114,25 @@ Chosen without a question (said in the decision round):
   caught: list changed without re-exporting, `oneSide` hand-removed from frames.ts, the app
   ignoring the flag, the manifest losing a `one_side`, a two-sided demo marked one side; the
   export stops on a slug that isn't in the seed.
+
+## Update: the full library and smaller frames (2026-12-17)
+- Batches 5a to 9b (no-equipment conditioning, bands, barbells, cables, machines, dip bars,
+  cardio machines, battle ropes, sled, kettlebell) were merged as PR #2 (main `030a9eb`).
+  **All 257 exercises have a demo, 0 show "Demonstration coming soon"**, 12,255 checks, all
+  pass; 36 demos are one side (14 new ones in `one_side.json`). The "coming soon" card stays
+  for exercises added later; three tests that used the barbell bench press as the "no demo
+  yet" example now use a made-up slug.
+- **Frame size (his pick, recommended):** the 725 frames were 8.3 MB at WebP quality 88
+  (`du` showed 11 MB because each small file takes a whole 4 KB disk block; the app download
+  carries the 8.3 MB). Measured on all 725 frames: quality 75 = 5.4 MB, quality 65 = 4.9 MB
+  (faint smudges on the black outlines), 480 px at quality 75 = 4.1 MB (softer: the card is
+  shown about twice 600 px wide on a modern phone), lossless = 24 MB. **Picked 600 px at
+  quality 75** (`QUALITY` in `export_app.py`): no visible change on a side-by-side check,
+  35% smaller, and the demos stay bundled, so they work with no signal. Moving the frames to
+  downloads (`demo_url`) was not picked: it needs hosting, a cache and a "not downloaded
+  yet" state mid-workout, for an app-size saving of only 5.4 MB.
+- Re-running the export gives the same bytes; manifest.json and frames.ts did not change
+  (only the pictures did).
+- Guard: `demos.test.ts` "the bundled frames stay inside their size budget" fails over
+  6,000,000 bytes (headroom for about 30 more demos). Mutation check: the old quality-88
+  frames fail it (8,263,262 bytes).

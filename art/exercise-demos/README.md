@@ -32,7 +32,8 @@ art/exercise-demos/
     b4d.py                                     warm-up and cool-down, batch 4d
     paths.py                                   output folder (out/ by default, or DEMO_OUT)
     tile.py, tile2.py, handzoom.py, diag.py    review helpers (contact strips, hand close-ups, part overlap finder)
-  export_app.py  copies finished demos into the app (WebP frames + manifest + generated frames.ts)
+  export_app.py  copies finished demos into the app (600 px WebP frames at QUALITY 75 + manifest + generated frames.ts);
+                 all 257 = 5.4 MB, and demos.test.ts fails the build over 6 MB
   one_side.json  demos drawn on one side only on purpose; the app says "One side shown · switch sides"
   out/           rendered demos: result.json (every check) + the 800 px GIF the export reads.
                  Committed (~7 MB) so either PC can export without re-rendering.

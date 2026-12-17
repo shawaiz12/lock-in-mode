@@ -23,6 +23,9 @@ ASSETS = os.path.join(ROOT, "mobile", "assets", "exercise-demos")
 TS = os.path.join(ROOT, "mobile", "src", "features", "demos", "frames.ts")
 ONE_SIDE = os.path.join(ROOT, "art", "exercise-demos", "one_side.json")
 WIDTH = 600
+# WebP quality. 75 looks the same as 88 on the phone (flat colours + outlines) and is 35% smaller:
+# 8.3 MB -> 5.4 MB for all 257 demos (2026-12-17). Below ~65 the black outlines start to smudge.
+QUALITY = 75
 BACKGROUND = "#FFE9BD"
 
 
@@ -66,7 +69,7 @@ def main():
         for i, a in enumerate(uniq):
             img = Image.fromarray(a)
             h = round(img.height * WIDTH / img.width)
-            img.resize((WIDTH, h), Image.LANCZOS).save(os.path.join(ASSETS, slug, f"{i}.webp"), "WEBP", quality=88, method=6)
+            img.resize((WIDTH, h), Image.LANCZOS).save(os.path.join(ASSETS, slug, f"{i}.webp"), "WEBP", quality=QUALITY, method=6)
             files.append(f"{slug}/{i}.webp")
             man["frame_size"] = [WIDTH, h]
         man["exercises"][slug] = {"name": r["name"], "frames": files, "loop": seq,

@@ -8,6 +8,7 @@ import { DEMO_ASPECT, DEMO_BACKGROUND, DEMOS, demoFor } from './frames';
 // The app's TypeScript has no Node types (tsconfig "types": ["jest"]), so the two Node
 // modules this test reads files with are loaded through Jest, with just what it uses.
 type Bytes = {
+  length: number;
   toString(encoding: 'ascii', start: number, end: number): string;
   readUIntLE(offset: number, length: number): number;
   readUInt16LE(offset: number): number;
@@ -95,6 +96,20 @@ test('every frame file exists at the size the card expects', () => {
       expect({ file, size: webpSize(path) }).toEqual({ file, size: [w, h] });
     }
   }
+});
+
+/**
+ * Every frame ships inside the app (and the web app's offline precache), so the library has a size
+ * budget. All 257 demos at WebP quality 75 = 5.4 MB (2026-12-17; quality 88 was 8.3 MB). Over the
+ * budget: lower QUALITY in art/exercise-demos/export_app.py (not below ~65: outlines smudge) or
+ * move the frames to downloads (`demo_url`), then raise this on purpose.
+ */
+const FRAME_BUDGET_BYTES = 6_000_000;
+
+test('the bundled frames stay inside their size budget', () => {
+  const files = Object.values(manifest.exercises).flatMap((entry) => entry.frames);
+  const bytes = files.reduce((sum, file) => sum + readFileSync(join(ASSETS, file)).length, 0);
+  expect(bytes).toBeLessThanOrEqual(FRAME_BUDGET_BYTES);
 });
 
 test('every loop step shows a frame that exists, for a sensible time; every frame is used', () => {
