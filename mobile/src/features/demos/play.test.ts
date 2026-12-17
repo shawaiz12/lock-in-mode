@@ -19,7 +19,8 @@ test('a demo loops, holds (one pose) or is coming soon', () => {
   expect(demoView('push-up')).toEqual({ kind: 'loop', demo: DEMOS['push-up'] });
   expect(demoView('plank')).toEqual({ kind: 'hold', demo: DEMOS.plank });
   expect(demoView('knee-plank').kind).toBe('hold');
-  expect(demoView('barbell-bench-press')).toEqual({ kind: 'coming_soon' });
+  // every seed exercise has a demo now; an exercise added later without one still gets the coming-soon card
+  expect(demoView('a-new-exercise-without-a-demo')).toEqual({ kind: 'coming_soon' });
 });
 
 test('a hold is one frame, or a loop that never leaves one frame', () => {

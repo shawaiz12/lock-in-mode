@@ -101,7 +101,8 @@ test('Reduce Motion: the first pose, still', async () => {
 
 test('no demo yet: a "coming soon" card that opens the steps', async () => {
   const onSteps = jest.fn();
-  await render(<DemoCard slug="barbell-bench-press" name="Barbell bench press" onSteps={onSteps} />);
+  // every seed exercise has a demo now; this is the card an exercise added later without one would get
+  await render(<DemoCard slug="a-new-exercise-without-a-demo" name="New exercise" onSteps={onSteps} />);
   expect(screen.getByText(COMING_SOON)).toBeTruthy();
   expect(screen.getByText('Tap for the steps')).toBeTruthy();
   expect(screen.queryAllByTestId(/^demo-frame-/, { includeHiddenElements: true })).toHaveLength(0);
