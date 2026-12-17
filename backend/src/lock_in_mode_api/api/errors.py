@@ -217,6 +217,14 @@ class LevelIsAutomatic(ApiError):
     title = "The level changes by itself"
 
 
+class FocusDoesntFit(ApiError):
+    """PUT /me/focus with a focus that adds fewer than 2 sets a week to their plan (ADR 0046)."""
+
+    status_code = 409
+    code = "focus_doesnt_fit"
+    title = "No room for this focus"
+
+
 class NotNextWorkout(ApiError):
     """Only the next workout in the queue can be skipped (ADR 0017)."""
 

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from lock_in_mode_api.models.base import Base, enum_column
 from lock_in_mode_api.models.enums import (
+    Focus,
     PlanEndReason,
     RoutineKind,
     SessionKind,
@@ -74,6 +75,9 @@ class Plan(Base):
     weeks: Mapped[int] = mapped_column(SmallInteger)  # build-up weeks + the recovery week
     # The answers this plan was built from (training.plan_types.PlanAnswers).
     generated_from: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # This block's focus (ADR 0046): extra weekly sets for one area. None: balanced. Fixed
+    # when the block is built (the profile's focus, if Pro then), so rebuilds keep it.
+    focus: Mapped[Focus | None] = mapped_column(enum_column(Focus))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # NULL = the current plan.
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

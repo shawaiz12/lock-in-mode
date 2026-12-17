@@ -16,6 +16,7 @@ from lock_in_mode_api.api.deps import (
 )
 from lock_in_mode_api.api.errors import (
     ExerciseNotTrained,
+    FocusDoesntFit,
     LevelIsAutomatic,
     MoveUnavailable,
     ProfileNotFound,
@@ -28,6 +29,7 @@ from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason
 from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
+from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
@@ -40,6 +42,7 @@ from lock_in_mode_api.services import account as account_service
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
+from lock_in_mode_api.services import focus as focus_service
 from lock_in_mode_api.services import history as history_service
 from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services import muscles as muscle_service
@@ -279,7 +282,7 @@ async def make_move_code(
     return MoveCodeRead(code=code, expires_at=expires_at)
 
 
-# --- Lock In Pro and deeper progress (ADR 0041) -------------------------------------------
+# --- Lock In Pro: deeper progress (ADR 0041), focus blocks (ADR 0046) ---------------------
 
 
 @router.get("/pro")
@@ -293,6 +296,29 @@ async def read_pro(user: CurrentUser, session: DbSession) -> ProRead:
 async def say_pro_interest(user: CurrentUser, body: ProInterest, session: DbSession) -> None:
     """ "Get Pro" tapped before buying is open: counted (a usage event), nothing else."""
     await pro_service.say_interest(session, user.id, body.plan, body.placement)
+
+
+@router.get("/focus")
+async def read_focus(user: CurrentUser, session: DbSession) -> FocusRead:
+    """Focus blocks (ADR 0046): the focus saved for the next blocks, this block's focus, and
+    what each choice would add to their own next block. Free to look at; saving is Pro."""
+    try:
+        return await focus_service.read_focus(session, user.id)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/focus")
+async def pick_focus(user: ProUser, body: FocusWrite, session: DbSession) -> FocusRead:
+    """Save the focus for the next blocks (Pro). The block in progress keeps its sets: the
+    next block (POST /plans) is built with it. 403 `pro_required` when free; 409
+    `focus_doesnt_fit` when it would add fewer than 2 sets a week to their plan."""
+    try:
+        return await focus_service.pick(session, user.id, body.focus)
+    except focus_service.FocusDoesntFitError as exc:
+        raise FocusDoesntFit("This focus has no room in your plan right now") from exc
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
 
 
 @router.get("/history")

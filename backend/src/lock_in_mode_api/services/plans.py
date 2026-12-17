@@ -35,6 +35,7 @@ from lock_in_mode_api.models import (
 )
 from lock_in_mode_api.models.enums import (
     FitnessLevel,
+    Focus,
     MovementSlot,
     PlanEndReason,
     WorkoutFormat,
@@ -54,6 +55,7 @@ from lock_in_mode_api.schemas.plan import (
 from lock_in_mode_api.services import comeback as comeback_service
 from lock_in_mode_api.services import events
 from lock_in_mode_api.services import level_up as level_up_service
+from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.training import comeback as comeback_rules
 from lock_in_mode_api.training import intervals as interval_rules
 from lock_in_mode_api.training import level_up as level_up_rules
@@ -244,8 +246,9 @@ async def level_up_offer(
     library = await exercise_library(session)
     rungs = await rungs_of(session, user_id)
     excluded = await excluded_of(session, user_id)
-    number = await _next_block_number(session, user_id)
-    first_block = await _test_still_needed(session, user_id)
+    number = await next_block_number(session, user_id)
+    first_block = await test_still_needed(session, user_id)
+    focus = await focus_for_new_block(session, user_id)
 
     def shape(level: FitnessLevel) -> level_up_rules.WeekShape:
         # Built exactly as POST /plans would build the next block (see _add_plan).
@@ -259,6 +262,7 @@ async def level_up_offer(
             block_number=number,
             rungs=rungs,
             excluded=excluded,
+            focus=focus,
         )
         return level_up_rules.week_shape(block[0])
 
@@ -292,6 +296,7 @@ def _plan_read(plan: Plan, queue: Queue, offer: level_up_service.Offer | None = 
     return PlanRead(
         id=plan.id,
         block_number=plan.block_number,
+        focus=plan.focus,
         routine_kind=plan.routine_kind,
         reasons=plan.reasons,
         weekdays=plan.weekdays,
@@ -612,7 +617,7 @@ async def exercise_library(session: AsyncSession) -> list[Exercise]:
     return list(await session.scalars(select(Exercise).order_by(Exercise.slug)))
 
 
-async def _test_still_needed(session: AsyncSession, user_id: uuid.UUID) -> bool:
+async def test_still_needed(session: AsyncSession, user_id: uuid.UUID) -> bool:
     """The strength test stays in every new block until a test workout is finished."""
     finished_a_test = await session.scalar(
         select(
@@ -643,7 +648,7 @@ async def excluded_of(session: AsyncSession, user_id: uuid.UUID) -> frozenset[st
     return frozenset(rows)
 
 
-async def _next_block_number(session: AsyncSession, user_id: uuid.UUID) -> int:
+async def next_block_number(session: AsyncSession, user_id: uuid.UUID) -> int:
     last = await session.scalar(select(func.max(Plan.block_number)).where(Plan.user_id == user_id))
     return (last or 0) + 1
 
@@ -676,21 +681,32 @@ def _exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedW
     ]
 
 
+async def focus_for_new_block(session: AsyncSession, user_id: uuid.UUID) -> Focus | None:
+    """A new block's focus (ADR 0046): the one they picked, while Pro. Without Pro the block
+    is built balanced and the pick stays saved for later."""
+    focus = await session.scalar(select(Profile.focus).where(Profile.user_id == user_id))
+    if focus is None or not await pro_service.is_pro(session, user_id):
+        return None
+    return focus
+
+
 async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnswers) -> Plan:
     """Generate the next block from these answers and add it (the caller commits)."""
     library = await exercise_library(session)
-    block_number = await _next_block_number(session, user_id)
+    block_number = await next_block_number(session, user_id)
     routine = choose_routine(answers)
+    focus = await focus_for_new_block(session, user_id)
     block = build_block(
         answers,
         routine,
         library,
         BUILD_WEEKS,
-        first_block=await _test_still_needed(session, user_id),
+        first_block=await test_still_needed(session, user_id),
         block_number=block_number,
         recovery_week=True,
         rungs=await rungs_of(session, user_id),
         excluded=await excluded_of(session, user_id),
+        focus=focus,
     )
     ids = {exercise.slug: exercise.id for exercise in library}
     workouts = [
@@ -719,6 +735,7 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
         uses_push_pull_legs=routine.uses_push_pull_legs,
         weeks=len(block),
         generated_from=answers.to_json(),
+        focus=focus,
         workouts=workouts,
     )
     session.add(plan)
@@ -1001,6 +1018,7 @@ async def rebuild_pending(
         recovery_week=True,
         rungs=rungs,
         excluded=excluded,
+        focus=plan.focus,  # fixed when the block was built (ADR 0046)
     )
     rebuilt = [workout for week in block for workout in week]
     ids = {exercise.slug: exercise.id for exercise in library}

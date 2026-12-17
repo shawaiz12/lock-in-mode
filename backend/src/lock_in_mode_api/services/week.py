@@ -6,13 +6,14 @@ good weeks, ADR 0022). Its time is the phone's finish time when it was done offl
 """
 
 import uuid
-from datetime import datetime
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.models import Profile, SetLog, User, WorkoutSession
+from lock_in_mode_api.models import Profile, ProPass, SetLog, User, WorkoutSession
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.training import week as rules
 
@@ -43,6 +44,26 @@ async def has_trained(session: AsyncSession, user_id: uuid.UUID) -> bool:
     return bool(found)
 
 
+async def pro_in_week(
+    session: AsyncSession, user_id: uuid.UUID, zone: ZoneInfo, now: datetime
+) -> Callable[[date], bool]:
+    """Pro at the END of a week (its Sunday midnight, on the user's calendar), or now for the
+    week in progress: the freeze cap a week earned under (ADR 0046). Every pass counts, ended
+    ones too: a freeze earned under Pro stays earned."""
+    passes = list(
+        await session.execute(
+            select(ProPass.starts_at, ProPass.ends_at).where(ProPass.user_id == user_id)
+        )
+    )
+
+    def pro(monday: date) -> bool:
+        end = datetime.combine(monday + timedelta(weeks=1), time(), zone)
+        at = min(end, now)
+        return any(start <= at and (stop is None or at < stop) for start, stop in passes)
+
+    return pro
+
+
 async def read_week(session: AsyncSession, user_id: uuid.UUID) -> WeekRead:
     zone_name = await session.scalar(select(User.time_zone).where(User.id == user_id))
     zone = ZoneInfo(zone_name or "UTC")
@@ -52,6 +73,7 @@ async def read_week(session: AsyncSession, user_id: uuid.UUID) -> WeekRead:
     week = rules.summarize(
         (rules.local_monday(t, zone) for t in await trained_at(session, user_id)),
         rules.local_monday(now, zone),
+        await pro_in_week(session, user_id, zone, now),
     )
     return WeekRead(
         week_start=week.start,
@@ -62,5 +84,6 @@ async def read_week(session: AsyncSession, user_id: uuid.UUID) -> WeekRead:
         streak=week.streak,
         best_streak=week.best,
         freezes=week.freezes,
+        freeze_cap=week.freeze_cap,
         last_week=week.last_week,
     )

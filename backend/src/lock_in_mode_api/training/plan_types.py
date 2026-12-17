@@ -101,6 +101,8 @@ class ExerciseInfo(ExerciseFacts, Protocol):
     def is_timed(self) -> bool: ...
     @property
     def primary_muscle(self) -> MuscleGroup | None: ...
+    @property
+    def secondary_muscles(self) -> Sequence[str]: ...  # MuscleGroup values
 
 
 class BuildInputs(PlanInputs, UserSetup, Protocol):

@@ -170,6 +170,7 @@ class EventName(StrEnum):
     PRO_INTEREST = "pro_interest"  # ADR 0041: "Get Pro" tapped before buying is open
     ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
     BUDDY_DRESSED = "buddy_dressed"  # ADR 0045: a new look saved in the wardrobe
+    FOCUS_PICKED = "focus_picked"  # ADR 0046: a focus saved for the next blocks
 
 
 class Buddy(StrEnum):
@@ -209,6 +210,18 @@ class BuddyTee(StrEnum):
     FOREST = "forest"
     PLUM = "plum"
     TEAL = "teal"
+
+
+class Focus(StrEnum):
+    """A focus block (ADR 0046, Pro): the same routine plus extra weekly sets for one area.
+    None on a plan = balanced, as every plan was before."""
+
+    ARMS = "arms"  # biceps + triceps
+    SHOULDERS = "shoulders"
+    CHEST = "chest"
+    BACK = "back"
+    GLUTES = "glutes"
+    LEGS = "legs"  # quads + hamstrings
 
 
 class ProSource(StrEnum):

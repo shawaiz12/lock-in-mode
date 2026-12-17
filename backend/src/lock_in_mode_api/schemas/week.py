@@ -18,7 +18,12 @@ class WeekRead(BaseModel):
     streak: int = Field(description="Kept weeks in a row; this week joins once kept.")
     best_streak: int
     freezes: int = Field(
-        description="Freezes held (0-2): one earned per 4 kept weeks; a missed week uses one."
+        description="Freezes held (0-4): one earned per 4 kept weeks; a missed week uses one. "
+        "Up to 2 free, up to 4 with Lock In Pro (ADR 0046); never bought, never taken away."
+    )
+    freeze_cap: int = Field(
+        description="The most that can be earned and held now: 2, or 4 with Pro. `freezes` "
+        "can be above it after Pro ends (kept until used)."
     )
     last_week: Literal["kept", "frozen", "missed"] | None = Field(
         description='How last week ended ("frozen": a freeze saved it). null: no weeks yet.'
