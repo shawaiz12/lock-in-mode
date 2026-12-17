@@ -187,6 +187,7 @@ function Navigator() {
         <Stack.Screen name="lock-in-pro" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="move-to-another-phone" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="change-my-answers" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="focus-block" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen
