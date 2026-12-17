@@ -38,6 +38,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`safety_screen_required`](#safety_screen_required) | 409 | No plan before the safety screen | Show the safety screen |
 | [`plan_in_progress`](#plan_in_progress) | 409 | The current block still has workouts to do | Show the next workout instead |
 | [`level_up_not_offered`](#level_up_not_offered) | 409 | "Ready for more?" was answered, but no move up is on offer now | Refresh the plan |
+| [`focus_doesnt_fit`](#focus_doesnt_fit) | 409 | A focus that adds fewer than 2 sets a week to their plan | Refresh the focus picker |
 | [`level_is_automatic`](#level_is_automatic) | 409 | Changed answers tried to set the level | Reload the answers and save again |
 | [`not_next_workout`](#not_next_workout) | 409 | Only the next workout in the queue can be skipped or started | Refresh the plan |
 | [`session_finished`](#session_finished) | 409 | The workout is finished: sets are locked | Refresh the session |
@@ -79,7 +80,7 @@ The Google or Apple ID token failed verification: bad signature, wrong app (audi
 expired, or, for Apple, a nonce that doesn't match. Sent with `WWW-Authenticate: Bearer`.
 
 ## pro_required
-Something only Lock In Pro has (a lift's history, the block trends), asked for by someone
+Something only Lock In Pro has (a lift's history, the block trends, saving a focus), asked for by someone
 on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
 Pro screen. Nothing that is free ever answers this: free stays free.
 
@@ -146,6 +147,13 @@ A double tap on "start next block" can also get this: the first tap already star
 not a beginner any more, not earned yet, a comeback after a break is on, or there's no
 block yet (a block that isn't complete answers `plan_in_progress`) ([ADR 0022](decisions/0022-moving-up-a-level.md)).
 Usually the offer changed on another phone. Refresh the plan and show what it says now.
+
+## focus_doesnt_fit
+`PUT /api/v1/me/focus` with a focus that would add fewer than 2 hard sets a week to the
+user's next block ([ADR 0046](decisions/0046-focus-blocks-and-the-pro-freeze-bank.md)): their
+plan already trains it near the weekly maximum for their level, or has no room for it (short
+sessions, circuits). `GET /api/v1/me/focus` marks these `fits: false`, so this means the
+picker was out of date. Nothing is saved.
 
 ## level_is_automatic
 `PUT /api/v1/me/profile` on an existing profile with a different `level`. The level comes
