@@ -11,14 +11,16 @@ import { routineLabel } from '@/features/plan/format';
 
 type SessionKind = components['schemas']['SessionKind'];
 
-export const AREAS: readonly SplitArea[] = ['legs', 'chest', 'back', 'shoulders', 'arms'];
+/** Session order: big muscles first, arms last (ADR 0049: triceps and biceps apart). */
+export const AREAS: readonly SplitArea[] = ['legs', 'chest', 'back', 'shoulders', 'triceps', 'biceps'];
 
 export const AREA_NAMES: Record<SplitArea, string> = {
   legs: 'Legs',
   chest: 'Chest',
   back: 'Back',
   shoulders: 'Shoulders',
-  arms: 'Arms',
+  triceps: 'Triceps',
+  biceps: 'Biceps',
 };
 
 const SESSION_NAMES: Record<SessionKind, string> = {
@@ -55,17 +57,48 @@ export function weekLine(sessions: readonly SessionKind[]): string {
   return sessions.map((s) => SESSION_NAMES[s]).join(' · ');
 }
 
-/** "Chest, shoulders and arms", or "Easy day". Same words as the server's day titles. */
+/** "Chest and triceps", or "Easy day". Same words as the server's day titles. */
 export function dayLine(areas: readonly SplitArea[]): string {
   const names = AREAS.filter((a) => areas.includes(a)).map((a, i) => (i === 0 ? AREA_NAMES[a] : AREA_NAMES[a].toLowerCase()));
   if (names.length === 0) return 'Easy day';
+  // Five or six areas, as on the server: fits the 40-character title.
+  const missing = AREAS.filter((a) => !areas.includes(a));
+  if (missing.length === 0) return 'Whole body';
+  if (missing.length === 1) return missing[0] === 'legs' ? 'Upper body' : `Whole body, no ${AREA_NAMES[missing[0]!].toLowerCase()}`;
   if (names.length === 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
 }
 
-/** "Mon · Chest, shoulders and arms". */
-export function weekdayLine(weekday: number, title: string): string {
-  return `${DAY_SHORT[weekday] ?? ''} · ${title}`;
+/** "Mon · Chest and triceps", plus "· about 55 min" when the day's length is known. */
+export function weekdayLine(weekday: number, title: string, minutes: number | null = null): string {
+  const length = minutes === null ? '' : ` · about ${minutes} min`;
+  return `${DAY_SHORT[weekday] ?? ''} · ${title}${length}`;
+}
+
+/** "60-minute workouts", or "no time limit" (ADR 0049). */
+export function timeLabel(minutes: number | null): string {
+  return minutes === null ? 'no time limit' : `${minutes}-minute workouts`;
+}
+
+/** Their time cuts some days: what happens, and what keeps every day whole. */
+export function cutLine(theirs: number | null, fitsIn: number | null): string {
+  const whole = fitsIn === null ? 'With no time limit' : `With ${fitsIn}-minute workouts`;
+  return `Some days need more than your ${theirs ?? ''} minutes, so their last moves get cut. ${whole}, every day stays whole.`;
+}
+
+/** The sheet's buttons when their time cuts days: raise it (first), or keep it. */
+export function timeButtons(verb: 'Save' | 'Switch', theirs: number | null, fitsIn: number | null): [string, string] {
+  return [`${verb} with ${timeLabel(fitsIn)}`, `${verb} and keep ${theirs ?? ''} minutes`];
+}
+
+/** A ready-made option's hint: its week, and its longest day when that's longer than theirs. */
+export function optionHint(
+  option: { sessions: readonly SessionKind[]; longest_minutes: number | null; cut: boolean },
+  theirs: number | null,
+): string {
+  const week = weekLine(option.sessions);
+  if (!option.cut || option.longest_minutes === null) return week;
+  return `${week} · days up to about ${option.longest_minutes} min (you picked ${theirs ?? ''})`;
 }
 
 /** Tap an area on a day: on, or off again. Easy day clears the day. Pure. */

@@ -6,6 +6,9 @@
  * everything else is a tip. The week the app would lay out is shown, so a moved day is
  * no surprise.
  *
+ * Each day shows about how long it takes in full (ADR 0049). When their time per workout
+ * cuts a day, the sheet offers the time that keeps every day whole first, or keeping theirs.
+ *
  * Pro: "Save and start a new block", after one sheet. Free: the same screen, and the button
  * opens the Pro screen. Not while a workout is waiting to send, and not offline.
  * .NET: a form bound to a draft, with server-side validation on every change.
@@ -15,16 +18,18 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { checkOwnSplit, getSplit, saveOwnSplit, type SplitArea } from '@/api/endpoints';
+import { checkOwnSplit, getSplit, type NewTime, saveOwnSplit, type SplitArea } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import {
   AREA_NAMES,
   AREAS,
   BUILD_INTRO,
+  cutLine,
   dayLine,
   LOCKED_LINE,
   sameDays,
   SWITCH_LINE,
+  timeButtons,
   toggleArea,
   weekdayLine,
 } from '@/features/split/words';
@@ -50,7 +55,7 @@ export default function BuildMySplit() {
     placeholderData: keepPreviousData,
   });
   const save = useMutation({
-    mutationFn: (final: SplitArea[][]) => saveOwnSplit(final),
+    mutationFn: ({ final, newTime }: { final: SplitArea[][]; newTime?: NewTime }) => saveOwnSplit(final, newTime),
     onSuccess: async (updated) => {
       queryClient.setQueryData(keys.split, updated);
       await Promise.all([
@@ -73,6 +78,8 @@ export default function BuildMySplit() {
   const result = check.data;
   const ok = result?.ok === true && !check.isPlaceholderData;
   const unchanged = data.split === 'custom' && data.custom_fits && sameDays(days, data.custom);
+  const cut = ok && result?.cut === true;
+  const [raise, keep] = timeButtons('Save', result?.minutes_per_session ?? null, result?.fits_in ?? null);
 
   let footer;
   if (!data.pro) {
@@ -129,11 +136,12 @@ export default function BuildMySplit() {
               <Label>Your week</Label>
               {result.week.map((d) => (
                 <Body key={d.weekday} muted>
-                  {weekdayLine(d.weekday, d.title)}
+                  {weekdayLine(d.weekday, d.title, d.minutes)}
                 </Body>
               ))}
             </>
           ) : null}
+          {result.cut ? <Body>{cutLine(result.minutes_per_session, result.fits_in)}</Body> : null}
           {result.tips.map((tip) => (
             <Body key={tip} muted>{`Tip: ${tip}`}</Body>
           ))}
@@ -147,7 +155,19 @@ export default function BuildMySplit() {
           <Title>Start your own split?</Title>
           <Body>{SWITCH_LINE}</Body>
           {save.isError ? <Body>{describeError(save.error)}</Body> : null}
-          <LockInButton title="Save and start a new block" busy={save.isPending} onPress={() => save.mutate(days)} />
+          {cut && result ? (
+            <>
+              <Body>{cutLine(result.minutes_per_session, result.fits_in)}</Body>
+              <LockInButton
+                title={raise}
+                busy={save.isPending}
+                onPress={() => save.mutate({ final: days, newTime: { minutes: result.fits_in } })}
+              />
+              <TextButton title={keep} onPress={() => save.mutate({ final: days })} />
+            </>
+          ) : (
+            <LockInButton title="Save and start a new block" busy={save.isPending} onPress={() => save.mutate({ final: days })} />
+          )}
           <TextButton title="Not now" onPress={() => setConfirming(false)} />
         </Sheet>
       ) : null}

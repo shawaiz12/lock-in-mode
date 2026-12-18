@@ -1462,6 +1462,8 @@ export interface components {
              * @description One entry per training day (as many as days_per_week). Empty list: an easy day.
              */
             days: components["schemas"]["SplitArea"][][];
+            /** @description Also change their time per workout (ADR 0049), e.g. to `fits_in`. Leave it out to keep it; null = no limit. */
+            minutes_per_session?: components["schemas"]["SessionMinutes"] | null;
         };
         /**
          * Equipment
@@ -2672,10 +2674,11 @@ export interface components {
         /**
          * SplitArea
          * @description What a day of their own split trains (ADR 0047). Done in this order in a session:
-         *     big muscles first, arms last (triceps after chest, biceps after back).
+         *     big muscles first, then triceps and biceps (ADR 0049: separate, so triceps can go with
+         *     chest and biceps with back). Saved splits from before that say "arms" mean both.
          * @enum {string}
          */
-        SplitArea: "legs" | "chest" | "back" | "shoulders" | "arms";
+        SplitArea: "legs" | "chest" | "back" | "shoulders" | "triceps" | "biceps";
         /**
          * SplitCheckRead
          * @description The plan check for their own split. Only `problems` block saving.
@@ -2692,6 +2695,21 @@ export interface components {
              * @description How the app would lay it out (it may move days so no muscle works two days in a row). Empty when it can't.
              */
             week: components["schemas"]["SplitWeekDay"][];
+            /**
+             * Minutes Per Session
+             * @description Their time per workout. null: no limit.
+             */
+            minutes_per_session: number | null;
+            /**
+             * Cut
+             * @description Their time per workout leaves moves out of some days.
+             */
+            cut: boolean;
+            /**
+             * Fits In
+             * @description The shortest time per workout that keeps every day whole. null: no limit (or no time set).
+             */
+            fits_in: number | null;
         };
         /** SplitOption */
         SplitOption: {
@@ -2701,6 +2719,21 @@ export interface components {
              * @description One week, in the order they come.
              */
             sessions: components["schemas"]["SessionKind"][];
+            /**
+             * Longest Minutes
+             * @description Its longest day in full, warm-up to cool-down. null: no strength day.
+             */
+            longest_minutes: number | null;
+            /**
+             * Cut
+             * @description Their time per workout leaves moves out of some days.
+             */
+            cut: boolean;
+            /**
+             * Fits In
+             * @description The shortest time per workout that keeps every day whole. null: no limit (or no time set).
+             */
+            fits_in: number | null;
         };
         /** SplitProblem */
         SplitProblem: {
@@ -2745,6 +2778,11 @@ export interface components {
             custom_fits: boolean;
             /** Days Per Week */
             days_per_week: number;
+            /**
+             * Minutes Per Session
+             * @description Their time per workout. null: no limit.
+             */
+            minutes_per_session: number | null;
             /** Pro */
             pro: boolean;
         };
@@ -2762,11 +2800,23 @@ export interface components {
              * @description Empty: an easy day (a walk).
              */
             areas: components["schemas"]["SplitArea"][];
+            /**
+             * Minutes
+             * @description About how long the day takes in full. null: an easy day.
+             */
+            minutes: number | null;
+            /**
+             * Cut
+             * @description Their time per workout leaves moves out of this day.
+             */
+            cut: boolean;
         };
         /** SplitWrite */
         SplitWrite: {
             /** @description One of `options`, or null to let the app choose. Their own split: PUT /me/split/custom. */
             split: components["schemas"]["RoutineKind"] | null;
+            /** @description Also change their time per workout (ADR 0049), e.g. to `fits_in`. Leave it out to keep it; null = no limit. */
+            minutes_per_session?: components["schemas"]["SessionMinutes"] | null;
         };
         /**
          * StartPlan
