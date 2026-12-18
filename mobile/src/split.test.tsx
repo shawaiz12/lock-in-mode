@@ -176,31 +176,38 @@ const SPLIT: SplitRead = {
   current: 'upper_lower_ppl',
   split: null,
   options: [
-    { split: 'full_body', sessions: ['full_body', 'full_body', 'easy_cardio', 'full_body', 'easy_cardio'] },
-    { split: 'upper_lower', sessions: ['upper', 'lower', 'full_body', 'upper', 'lower'] },
-    { split: 'upper_lower_ppl', sessions: ['upper', 'lower', 'push', 'pull', 'legs'] },
+    { split: 'full_body', sessions: ['full_body', 'full_body', 'easy_cardio', 'full_body', 'easy_cardio'], longest_minutes: 58, cut: false, fits_in: 60 },
+    { split: 'upper_lower', sessions: ['upper', 'lower', 'full_body', 'upper', 'lower'], longest_minutes: 59, cut: false, fits_in: 60 },
+    { split: 'upper_lower_ppl', sessions: ['upper', 'lower', 'push', 'pull', 'legs'], longest_minutes: 88, cut: true, fits_in: 90 },
   ],
   can_build: true,
   custom: null,
-  start_from: [['chest', 'back', 'shoulders'], ['legs'], ['chest', 'shoulders'], ['back'], ['legs']],
+  start_from: [['chest', 'shoulders', 'triceps'], ['legs'], ['chest', 'shoulders', 'triceps'], ['back'], ['legs']],
   custom_fits: false,
   days_per_week: 5,
+  minutes_per_session: 60,
   pro: false,
 };
 const MISSING: SplitCheck = {
   ok: false,
-  problems: [{ code: 'missing_area', text: 'Add arms to a day, so every muscle is trained.' }],
+  problems: [{ code: 'missing_area', text: 'Add biceps to a day, so every muscle is trained.' }],
   tips: [],
   week: [],
+  minutes_per_session: 60,
+  cut: false,
+  fits_in: 60,
 };
 const GOOD: SplitCheck = {
   ok: true,
   problems: [],
   tips: ['Chest and back once a week: twice usually grows faster.'],
   week: [
-    { weekday: 0, title: 'Chest, back, shoulders and arms', areas: ['chest', 'back', 'shoulders', 'arms'] },
-    { weekday: 1, title: 'Legs', areas: ['legs'] },
+    { weekday: 0, title: 'Back and biceps', areas: ['back', 'biceps'], minutes: 52, cut: false },
+    { weekday: 1, title: 'Legs', areas: ['legs'], minutes: 48, cut: false },
   ],
+  minutes_per_session: 60,
+  cut: false,
+  fits_in: 60,
 };
 
 const PRO: Pro = { ...FREE, pro: true, source: 'promo', ends_at: '2027-01-03T12:00:00Z' };
@@ -308,7 +315,7 @@ beforeEach(() => {
   api.pickFocus.mockImplementation(async (focus) => ({ ...PICKER_PRO, focus }));
   api.getSplit.mockResolvedValue(SPLIT);
   api.pickSplit.mockImplementation(async (split) => ({ ...SPLIT, split, current: split ?? 'upper_lower_ppl' }));
-  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('arms')) ? GOOD : MISSING));
+  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('biceps')) ? GOOD : MISSING));
   api.saveOwnSplit.mockImplementation(async (days) => ({ ...SPLIT, pro: true, split: 'custom', current: 'custom', custom: days, custom_fits: true }));
 });
 
@@ -355,7 +362,7 @@ it('Home → a ready-made split, one sheet, a new block', async () => {
   expect(await find('Switch to Upper / lower?')).toBeOnTheScreen();
   await tap('Switch and start a new block');
   await wait(100);
-  expect(api.pickSplit).toHaveBeenCalledWith('upper_lower');
+  expect(api.pickSplit).toHaveBeenCalledWith('upper_lower', undefined);
   expect(await find('Lock In: workout 1')).toBeOnTheScreen(); // back on Home
 });
 
@@ -375,13 +382,13 @@ it('build your own, free: try it, the check says why, and the button opens Pro',
   await renderRouter('./src/app');
   await tap(await find('Change my split ›'));
   await tap(await find('Build your own'));
-  expect(await find('Day 1 · Chest, back and shoulders')).toBeOnTheScreen();
+  expect(await find('Day 1 · Chest, shoulders and triceps')).toBeOnTheScreen();
   expect(screen.getByText(/^Building your own split is part of Lock In Pro\./)).toBeOnTheScreen();
-  expect(await find('✋ Add arms to a day, so every muscle is trained.')).toBeOnTheScreen();
+  expect(await find('✋ Add biceps to a day, so every muscle is trained.')).toBeOnTheScreen();
 
-  await tap(screen.getAllByLabelText('Arms')[0]!);
-  expect(await find('Day 1 · Chest, back, shoulders and arms')).toBeOnTheScreen();
-  expect(await find('Mon · Chest, back, shoulders and arms')).toBeOnTheScreen();
+  await tap(screen.getAllByLabelText('Biceps')[3]!);
+  expect(await find('Day 4 · Back and biceps')).toBeOnTheScreen();
+  expect(await find('Mon · Back and biceps · about 52 min')).toBeOnTheScreen();
   expect(screen.getByText('Tip: Chest and back once a week: twice usually grows faster.')).toBeOnTheScreen();
   expect(screen.queryByText(/^✋/)).toBeNull();
   await tap('See Lock In Pro ›');
@@ -395,16 +402,73 @@ it('build your own, Pro: saved after one sheet, only when the check passes', asy
   await renderRouter('./src/app');
   await tap(await find('Change my split ›'));
   await tap(await find('Build your own'));
-  await find('✋ Add arms to a day, so every muscle is trained.');
+  await find('✋ Add biceps to a day, so every muscle is trained.');
   expect(screen.getByText('Save my split')).toBeDisabled();
 
-  await tap(screen.getAllByLabelText('Arms')[3]!);
-  await find('Mon · Chest, back, shoulders and arms');
+  await tap(screen.getAllByLabelText('Biceps')[3]!);
+  await find('Mon · Back and biceps · about 52 min');
   await tap('Save my split');
   await tap(await find('Save and start a new block'));
   await wait(100);
-  expect(api.saveOwnSplit).toHaveBeenCalledWith([['chest', 'back', 'shoulders'], ['legs'], ['chest', 'shoulders'], ['back', 'arms'], ['legs']]);
+  expect(api.saveOwnSplit).toHaveBeenCalledWith([['chest', 'shoulders', 'triceps'], ['legs'], ['chest', 'shoulders', 'triceps'], ['back', 'biceps'], ['legs']], undefined);
   expect(await find('Lock In: workout 1')).toBeOnTheScreen();
+});
+
+it('a day longer than their time: the sheet raises it first, or keeps it (ADR 0049)', async () => {
+  const LONG: SplitCheck = {
+    ...GOOD,
+    week: [{ weekday: 0, title: 'Shoulders, triceps and biceps', areas: ['shoulders', 'triceps', 'biceps'], minutes: 72, cut: true }],
+    minutes_per_session: 45,
+    cut: true,
+    fits_in: 75,
+  };
+  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('biceps')) ? LONG : MISSING));
+  api.getPro.mockResolvedValue(PRO);
+  api.getSplit.mockResolvedValue({ ...SPLIT, pro: true, minutes_per_session: 45 });
+  await renderRouter('./src/app');
+  await tap(await find('Change my split ›'));
+  await tap(await find('Build your own'));
+  await find('Day 1 · Chest, shoulders and triceps');
+  await tap(screen.getAllByLabelText('Biceps')[3]!);
+  expect(await find('Mon · Shoulders, triceps and biceps · about 72 min')).toBeOnTheScreen();
+  const line =
+    'Some days need more than your 45 minutes, so their last moves get cut. With 75-minute workouts, every day stays whole.';
+  expect(screen.getByText(line)).toBeOnTheScreen();
+
+  await tap('Save my split');
+  await tap(await find('Save with 75-minute workouts'));
+  await wait(100);
+  expect(api.saveOwnSplit).toHaveBeenLastCalledWith(expect.any(Array), { minutes: 75 });
+});
+
+it('keeping their time saves the split as it is', async () => {
+  const LONG: SplitCheck = { ...GOOD, minutes_per_session: 45, cut: true, fits_in: null };
+  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('biceps')) ? LONG : MISSING));
+  api.getPro.mockResolvedValue(PRO);
+  api.getSplit.mockResolvedValue({ ...SPLIT, pro: true, minutes_per_session: 45 });
+  await renderRouter('./src/app');
+  await tap(await find('Change my split ›'));
+  await tap(await find('Build your own'));
+  await find('Day 1 · Chest, shoulders and triceps');
+  await tap(screen.getAllByLabelText('Biceps')[3]!);
+  await find(/With no time limit, every day stays whole\.$/);
+  await tap('Save my split');
+  expect(await find('Save with no time limit')).toBeOnTheScreen();
+  await tap('Save and keep 45 minutes');
+  await wait(100);
+  expect(api.saveOwnSplit).toHaveBeenLastCalledWith(expect.any(Array), undefined);
+});
+
+it('a ready-made split with longer days says so and can raise the time', async () => {
+  await renderRouter('./src/app');
+  await tap(await find('Change my split ›'));
+  const hint = 'Upper · Lower · Push · Pull · Legs · days up to about 88 min (you picked 60)';
+  expect(await find(hint)).toBeOnTheScreen();
+  await tap('Upper / lower + push pull legs');
+  await tap('Switch split');
+  await tap(await find('Switch with 90-minute workouts'));
+  await wait(100);
+  expect(api.pickSplit).toHaveBeenCalledWith('upper_lower_ppl', { minutes: 90 });
 });
 
 it('an easy day clears the day', async () => {
