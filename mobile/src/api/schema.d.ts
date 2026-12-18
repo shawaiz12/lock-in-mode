@@ -471,6 +471,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Split
+         * @description Picking a split (ADR 0047): this block's routine, what they picked, the ready-made
+         *     splits they may switch to (free) and their own split if saved (Pro to use).
+         */
+        get: operations["read_split_api_v1_me_split_get"];
+        /**
+         * Pick Split
+         * @description Switch to a ready-made split, or null to let the app choose (free). Like changing an
+         *     answer, a new block starts now. 409 `split_not_available` when it isn't in `options`.
+         */
+        put: operations["pick_split_api_v1_me_split_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/split/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Split
+         * @description The plan check for their own split, as they build it (free to try).
+         */
+        post: operations["check_split_api_v1_me_split_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/split/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Custom Split
+         * @description Save their own split and start a new block with it (Pro). 409 `split_check_failed`
+         *     when the plan check blocks it (the detail says why).
+         */
+        put: operations["save_custom_split_api_v1_me_split_custom_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/history": {
         parameters: {
             query?: never;
@@ -1340,6 +1407,14 @@ export interface components {
         CountVisit: {
             /** Source */
             source?: string | null;
+        };
+        /** CustomSplitWrite */
+        CustomSplitWrite: {
+            /**
+             * Days
+             * @description One entry per training day (as many as days_per_week). Empty list: an easy day.
+             */
+            days: components["schemas"]["SplitArea"][][];
         };
         /**
          * Equipment
@@ -2337,7 +2412,7 @@ export interface components {
          * @description The shape of a user's week (Knowledge Base section 4, ADR 0014).
          * @enum {string}
          */
-        RoutineKind: "full_body" | "upper_lower" | "push_pull_legs" | "upper_lower_ppl" | "bro_split" | "strength_and_cardio" | "circuits_and_cardio";
+        RoutineKind: "full_body" | "upper_lower" | "push_pull_legs" | "upper_lower_ppl" | "bro_split" | "strength_and_cardio" | "circuits_and_cardio" | "custom";
         /**
          * SafetyScreen
          * @description Four yes/no answers. Only the result is stored, never the answers (ADR 0012).
@@ -2367,7 +2442,7 @@ export interface components {
          * @description One session in the queue. Letters (full body A/B/C, upper A/B...) rotate in stage 2.
          * @enum {string}
          */
-        SessionKind: "full_body" | "upper" | "lower" | "push" | "pull" | "legs" | "bro_chest" | "bro_back" | "bro_legs" | "bro_shoulders" | "bro_arms" | "circuit" | "hiit" | "steady_cardio" | "long_cardio" | "easy_cardio" | "mobility";
+        SessionKind: "full_body" | "upper" | "lower" | "push" | "pull" | "legs" | "bro_chest" | "bro_back" | "bro_legs" | "bro_shoulders" | "bro_arms" | "circuit" | "hiit" | "steady_cardio" | "long_cardio" | "easy_cardio" | "mobility" | "custom";
         /** @enum {integer} */
         SessionMinutes: 10 | 20 | 30 | 45 | 60 | 75 | 90;
         /**
@@ -2533,6 +2608,105 @@ export interface components {
             /** @description Their 3rd or 10th finished workout, or their first finished block. */
             milestone: components["schemas"]["SignInMilestone"];
             summary: components["schemas"]["ProgressSummary"];
+        };
+        /**
+         * SplitArea
+         * @description What a day of their own split trains (ADR 0047). Done in this order in a session:
+         *     big muscles first, arms last (triceps after chest, biceps after back).
+         * @enum {string}
+         */
+        SplitArea: "legs" | "chest" | "back" | "shoulders" | "arms";
+        /**
+         * SplitCheckRead
+         * @description The plan check for their own split. Only `problems` block saving.
+         */
+        SplitCheckRead: {
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: components["schemas"]["SplitProblem"][];
+            /** Tips */
+            tips: string[];
+            /**
+             * Week
+             * @description How the app would lay it out (it may move days so no muscle works two days in a row). Empty when it can't.
+             */
+            week: components["schemas"]["SplitWeekDay"][];
+        };
+        /** SplitOption */
+        SplitOption: {
+            split: components["schemas"]["RoutineKind"];
+            /**
+             * Sessions
+             * @description One week, in the order they come.
+             */
+            sessions: components["schemas"]["SessionKind"][];
+        };
+        /** SplitProblem */
+        SplitProblem: {
+            /**
+             * Code
+             * @description missing_area · back_to_back · too_many_hard_days · wrong_days · goal_sets_the_week
+             */
+            code: string;
+            /** Text */
+            text: string;
+        };
+        /** SplitRead */
+        SplitRead: {
+            /** @description This block's routine. null: no plan yet. */
+            current: components["schemas"]["RoutineKind"] | null;
+            /** @description What they picked: a ready-made split, `custom` (their own), or null (ours). */
+            split: components["schemas"]["RoutineKind"] | null;
+            /**
+             * Options
+             * @description Ready-made splits they may switch to, free. Empty: their goal, days, time or level has one right shape.
+             */
+            options: components["schemas"]["SplitOption"][];
+            /**
+             * Can Build
+             * @description Their goal allows their own split (muscle, strength).
+             */
+            can_build: boolean;
+            /**
+             * Custom
+             * @description Their own split's days, if saved.
+             */
+            custom: components["schemas"]["SplitArea"][][] | null;
+            /**
+             * Start From
+             * @description Where the builder starts: their own split if it fits, else the week they have now as areas (empty: an easy day).
+             */
+            start_from: components["schemas"]["SplitArea"][][];
+            /**
+             * Custom Fits
+             * @description The saved own split is for the days they train now and passes the check.
+             */
+            custom_fits: boolean;
+            /** Days Per Week */
+            days_per_week: number;
+            /** Pro */
+            pro: boolean;
+        };
+        /** SplitWeekDay */
+        SplitWeekDay: {
+            /**
+             * Weekday
+             * @description 0 = Monday … 6 = Sunday: the day the app suggests.
+             */
+            weekday: number;
+            /** Title */
+            title: string;
+            /**
+             * Areas
+             * @description Empty: an easy day (a walk).
+             */
+            areas: components["schemas"]["SplitArea"][];
+        };
+        /** SplitWrite */
+        SplitWrite: {
+            /** @description One of `options`, or null to let the app choose. Their own split: PUT /me/split/custom. */
+            split: components["schemas"]["RoutineKind"] | null;
         };
         /**
          * StartPlan
@@ -4114,6 +4288,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_split_api_v1_me_split_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pick_split_api_v1_me_split_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_split_api_v1_me_split_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomSplitWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitCheckRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_custom_split_api_v1_me_split_custom_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomSplitWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

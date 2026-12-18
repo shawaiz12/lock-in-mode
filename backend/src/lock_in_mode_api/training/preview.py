@@ -7,7 +7,7 @@
 import argparse
 from dataclasses import dataclass
 
-from lock_in_mode_api.models.enums import FitnessLevel, Goal, Location, ShoulderDay
+from lock_in_mode_api.models.enums import FitnessLevel, Goal, Location, RoutineKind, ShoulderDay
 from lock_in_mode_api.seed.schema import load_library
 from lock_in_mode_api.training.plan_types import PlannedExercise, Workout
 from lock_in_mode_api.training.routine import choose_routine
@@ -29,6 +29,8 @@ class _Answers:
     shoulder_day: ShoulderDay
     limits: list[str]
     women_home_track: bool
+    split: RoutineKind | None = None  # ADR 0047: not in the preview's options
+    custom_split: list[list[str]] | None = None
 
 
 @dataclass(frozen=True)

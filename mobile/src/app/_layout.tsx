@@ -188,6 +188,8 @@ function Navigator() {
         <Stack.Screen name="move-to-another-phone" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="change-my-answers" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="focus-block" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="my-split" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="build-my-split" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen

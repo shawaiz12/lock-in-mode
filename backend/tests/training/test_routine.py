@@ -38,6 +38,8 @@ class Answers:
     needs_low_intensity: bool = False
     prefers_bro_split: bool = False
     shoulder_day: ShoulderDay = ShoulderDay.PUSH
+    split: RoutineKind | None = None  # ADR 0047
+    custom_split: tuple[tuple[str, ...], ...] | None = None
 
 
 def _kinds(routine: Routine) -> list[S]:

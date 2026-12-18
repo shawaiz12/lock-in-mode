@@ -39,6 +39,8 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`plan_in_progress`](#plan_in_progress) | 409 | The current block still has workouts to do | Show the next workout instead |
 | [`level_up_not_offered`](#level_up_not_offered) | 409 | "Ready for more?" was answered, but no move up is on offer now | Refresh the plan |
 | [`focus_doesnt_fit`](#focus_doesnt_fit) | 409 | A focus that adds fewer than 2 sets a week to their plan | Refresh the focus picker |
+| [`split_not_available`](#split_not_available) | 409 | A ready-made split that isn't one of their options | Refresh the split screen |
+| [`split_check_failed`](#split_check_failed) | 409 | Their own split fails the plan check | Show the detail; fix the days |
 | [`level_is_automatic`](#level_is_automatic) | 409 | Changed answers tried to set the level | Reload the answers and save again |
 | [`not_next_workout`](#not_next_workout) | 409 | Only the next workout in the queue can be skipped or started | Refresh the plan |
 | [`session_finished`](#session_finished) | 409 | The workout is finished: sets are locked | Refresh the session |
@@ -80,8 +82,8 @@ The Google or Apple ID token failed verification: bad signature, wrong app (audi
 expired, or, for Apple, a nonce that doesn't match. Sent with `WWW-Authenticate: Bearer`.
 
 ## pro_required
-Something only Lock In Pro has (a lift's history, the block trends, saving a focus), asked for by someone
-on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
+Something only Lock In Pro has (a lift's history, the block trends, saving a focus or their
+own split), asked for by someone on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
 Pro screen. Nothing that is free ever answers this: free stays free.
 
 ## not_found
@@ -154,6 +156,18 @@ user's next block ([ADR 0046](decisions/0046-focus-blocks-and-the-pro-freeze-ban
 plan already trains it near the weekly maximum for their level, or has no room for it (short
 sessions, circuits). `GET /api/v1/me/focus` marks these `fits: false`, so this means the
 picker was out of date. Nothing is saved.
+
+## split_check_failed
+`PUT /api/v1/me/split/custom` with days the plan check blocks
+([ADR 0047](decisions/0047-change-or-build-your-own-split.md)): an area missing from the week,
+the same muscle on back-to-back days in every order, more hard days than their cap, a day
+count that isn't theirs, or a goal that sets its own week. `detail` is the first problem in
+plain words; `POST /api/v1/me/split/check` lists them all. Nothing is saved.
+
+## split_not_available
+`PUT /api/v1/me/split` with a ready-made split that isn't in `GET /api/v1/me/split`'s
+`options` for their goal, days, time, kit and level
+([ADR 0047](decisions/0047-change-or-build-your-own-split.md)). Nothing is saved.
 
 ## level_is_automatic
 `PUT /api/v1/me/profile` on an existing profile with a different `level`. The level comes

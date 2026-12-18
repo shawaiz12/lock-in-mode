@@ -13,6 +13,7 @@ from lock_in_mode_api.models.enums import (
     Location,
     MovementSlot,
     MuscleGroup,
+    RoutineKind,
     SessionKind,
     ShoulderDay,
     WorkoutFormat,
@@ -77,6 +78,7 @@ TITLES = {
     S.LONG_CARDIO: "Long easy cardio",
     S.EASY_CARDIO: "Easy walk",
     S.MOBILITY: "Mobility",
+    S.CUSTOM: "Your split",  # each day is titled by its areas (split.title)
 }
 
 
@@ -129,6 +131,9 @@ class PlanAnswers:
     prefers_bro_split: bool
     shoulder_day: ShoulderDay
     needs_low_intensity: bool
+    # ADR 0047. Saved only when set, so plans built before stay equal to their answers.
+    split: RoutineKind | None = None
+    custom_split: tuple[tuple[str, ...], ...] | None = None
 
     @classmethod
     def of(cls, source: BuildInputs) -> Self:
@@ -144,23 +149,35 @@ class PlanAnswers:
             prefers_bro_split=source.prefers_bro_split,
             shoulder_day=source.shoulder_day,
             needs_low_intensity=source.needs_low_intensity,
+            split=source.split,
+            custom_split=None
+            if source.custom_split is None
+            else tuple(tuple(day) for day in source.custom_split),
         )
 
     def to_json(self) -> dict[str, Any]:
         """Plain JSON values (enum text, lists), as stored in plans.generated_from."""
-        return {
-            "goal": self.goal.value,
-            "level": self.level.value,
-            "location": self.location.value,
-            "equipment": list(self.equipment),
-            "limits": list(self.limits),
-            "days_per_week": self.days_per_week,
-            "minutes_per_session": self.minutes_per_session,
-            "women_home_track": self.women_home_track,
-            "prefers_bro_split": self.prefers_bro_split,
-            "shoulder_day": self.shoulder_day.value,
-            "needs_low_intensity": self.needs_low_intensity,
-        }
+        return (
+            {
+                "goal": self.goal.value,
+                "level": self.level.value,
+                "location": self.location.value,
+                "equipment": list(self.equipment),
+                "limits": list(self.limits),
+                "days_per_week": self.days_per_week,
+                "minutes_per_session": self.minutes_per_session,
+                "women_home_track": self.women_home_track,
+                "prefers_bro_split": self.prefers_bro_split,
+                "shoulder_day": self.shoulder_day.value,
+                "needs_low_intensity": self.needs_low_intensity,
+            }
+            | ({} if self.split is None else {"split": self.split.value})
+            | (
+                {}
+                if self.custom_split is None
+                else {"custom_split": [list(day) for day in self.custom_split]}
+            )
+        )
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> Self:
@@ -176,6 +193,10 @@ class PlanAnswers:
             prefers_bro_split=data["prefers_bro_split"],
             shoulder_day=ShoulderDay(data["shoulder_day"]),
             needs_low_intensity=data["needs_low_intensity"],
+            split=RoutineKind(data["split"]) if data.get("split") else None,
+            custom_split=None
+            if data.get("custom_split") is None
+            else tuple(tuple(day) for day in data["custom_split"]),
         )
 
 

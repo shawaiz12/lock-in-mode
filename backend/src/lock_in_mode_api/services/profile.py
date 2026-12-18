@@ -68,6 +68,8 @@ async def save_profile(
         if answers.level is not profile.level:
             raise LevelIsAutomaticError
         await _keep_buddy_body(session, profile, answers)
+        if answers.prefers_bro_split is not profile.prefers_bro_split:
+            profile.split = None  # Home's bro-split answer is the latest pick (ADR 0047)
         for name, value in fields.items():
             setattr(profile, name, value)
         await _refresh_plan(session, profile)

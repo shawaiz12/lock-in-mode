@@ -17,7 +17,8 @@ export const FEATURES: { title: string; line: string; ready: boolean }[] = [
   { title: 'Buddy wardrobe', line: 'Every band and tee colour for Mr. and Ms. Locked-In.', ready: true },
   { title: 'Focus blocks', line: 'Extra weekly sets for the area you want to grow, picked each block.', ready: true },
   { title: 'A bigger freeze bank', line: 'Hold up to 4 of the freezes you earn, not 2.', ready: true },
-  { title: 'More program styles', line: 'Skill tracks, like your first pull-up, and your own split.', ready: false },
+  { title: 'Your own split', line: 'Pick what each day trains. The app picks the exercises and progress.', ready: true },
+  { title: 'Skill tracks', line: 'Step by step to moves like your first pull-up.', ready: false },
 ];
 
 export const FREE_STAYS_FREE =

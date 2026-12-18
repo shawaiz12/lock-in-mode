@@ -23,6 +23,8 @@ from lock_in_mode_api.api.errors import (
     ProRequired,
     ProviderAccountInUse,
     ProviderAlreadyLinked,
+    SplitCheckFailed,
+    SplitNotAvailable,
 )
 from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit
 from lock_in_mode_api.core.redis import get_redis
@@ -35,6 +37,7 @@ from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
+from lock_in_mode_api.schemas.split import CustomSplitWrite, SplitCheckRead, SplitRead, SplitWrite
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.schemas.xp import XpLevel
@@ -49,6 +52,7 @@ from lock_in_mode_api.services import muscles as muscle_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
+from lock_in_mode_api.services import split as split_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
 from lock_in_mode_api.services.auth import Provider
@@ -317,6 +321,52 @@ async def pick_focus(user: ProUser, body: FocusWrite, session: DbSession) -> Foc
         return await focus_service.pick(session, user.id, body.focus)
     except focus_service.FocusDoesntFitError as exc:
         raise FocusDoesntFit("This focus has no room in your plan right now") from exc
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.get("/split")
+async def read_split(user: CurrentUser, session: DbSession) -> SplitRead:
+    """Picking a split (ADR 0047): this block's routine, what they picked, the ready-made
+    splits they may switch to (free) and their own split if saved (Pro to use)."""
+    try:
+        return await split_service.read_split(session, user.id)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/split")
+async def pick_split(user: CurrentUser, body: SplitWrite, session: DbSession) -> SplitRead:
+    """Switch to a ready-made split, or null to let the app choose (free). Like changing an
+    answer, a new block starts now. 409 `split_not_available` when it isn't in `options`."""
+    try:
+        return await split_service.pick(session, user.id, body.split)
+    except split_service.SplitNotAvailableError as exc:
+        raise SplitNotAvailable("That split doesn't fit your days, time, kit or level") from exc
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.post("/split/check")
+async def check_split(
+    user: CurrentUser, body: CustomSplitWrite, session: DbSession
+) -> SplitCheckRead:
+    """The plan check for their own split, as they build it (free to try)."""
+    try:
+        profile = await profile_service.get_profile(session, user.id)
+    except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+    return split_service.check(profile, body.days)
+
+
+@router.put("/split/custom")
+async def save_custom_split(user: ProUser, body: CustomSplitWrite, session: DbSession) -> SplitRead:
+    """Save their own split and start a new block with it (Pro). 409 `split_check_failed`
+    when the plan check blocks it (the detail says why)."""
+    try:
+        return await split_service.save_custom(session, user.id, body.days)
+    except split_service.SplitCheckFailedError as exc:
+        raise SplitCheckFailed(exc.text) from exc
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
 

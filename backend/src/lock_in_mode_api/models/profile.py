@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, false, func
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from lock_in_mode_api.models.base import Base, enum_column
@@ -15,6 +15,7 @@ from lock_in_mode_api.models.enums import (
     Focus,
     Goal,
     Location,
+    RoutineKind,
     ShoulderDay,
 )
 
@@ -79,6 +80,12 @@ class Profile(Base):
     # is BUILT, never mid-block; kept when Pro ends (blocks are then built balanced) and used
     # again with Pro. Not a plan answer: changing it never rebuilds the current block.
     focus: Mapped[Focus | None] = mapped_column(enum_column(Focus))
+    # ADR 0047: a split they picked (None: ours, chosen from their answers). A ready-made one
+    # is free; CUSTOM = their own days below (Lock In Pro when a block is built). Both are plan
+    # answers: changing them starts a new block. Kept when Pro ends or answers change; used
+    # again whenever they fit.
+    split: Mapped[RoutineKind | None] = mapped_column(enum_column(RoutineKind))
+    custom_split: Mapped[list[list[str]] | None] = mapped_column(JSONB)  # areas per day
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
