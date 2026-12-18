@@ -98,6 +98,14 @@ class SessionKind(StrEnum):
     CUSTOM = "custom"  # ADR 0047: a day of their own split; its areas say what it trains
 
 
+class SkillTrack(StrEnum):
+    """A skill track (ADR 0048, Lock In Pro): steps to one move, practised inside the plan."""
+
+    PULL_UP = "pull_up"
+    PUSH_UP = "push_up"
+    HANDSTAND_PUSH_UP = "handstand_push_up"
+
+
 class SplitArea(StrEnum):
     """What a day of their own split trains (ADR 0047). Done in this order in a session:
     big muscles first, arms last (triceps after chest, biceps after back)."""
@@ -184,6 +192,8 @@ class EventName(StrEnum):
     ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
     BUDDY_DRESSED = "buddy_dressed"  # ADR 0045: a new look saved in the wardrobe
     FOCUS_PICKED = "focus_picked"  # ADR 0046: a focus saved for the next blocks
+    TRACK_STARTED = "track_started"  # ADR 0048: {track, step}
+    TRACK_STEPPED = "track_stepped"  # ADR 0048: a step earned {track, step, done}
     SPLIT_CHANGED = "split_changed"  # ADR 0047: a ready-made split picked, or their own saved
 
 

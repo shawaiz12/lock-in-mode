@@ -53,6 +53,9 @@ export type SplitRead = Schemas['SplitRead'];
 export type SplitCheck = Schemas['SplitCheckRead'];
 export type SplitArea = Schemas['SplitArea'];
 export type RoutineKind = Schemas['RoutineKind'];
+export type TracksRead = Schemas['TracksRead'];
+export type SkillTrack = Schemas['SkillTrack'];
+export type TrackMoment = Schemas['TrackMoment'];
 
 /** openapi-fetch returns { data } or { error }; this turns the error into an ApiError. */
 function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
@@ -177,6 +180,22 @@ export async function checkOwnSplit(days: SplitArea[][]): Promise<SplitCheck> {
 /** Save their own split and start a new block with it (Pro). 409 split_check_failed. */
 export async function saveOwnSplit(days: SplitArea[][]): Promise<SplitRead> {
   return unwrap(await api.PUT('/api/v1/me/split/custom', { body: { days } }));
+}
+
+/** Skill tracks (ADR 0048): every track's steps and their progress (free to look). */
+export async function getTracks(): Promise<TracksRead> {
+  return unwrap(await api.GET('/api/v1/me/tracks'));
+}
+
+/** Start or go on with a track (Pro), from a step or where they were. 409
+ * too_many_tracks / track_not_available. */
+export async function startTrack(track: SkillTrack, step: string | null): Promise<TracksRead> {
+  return unwrap(await api.PUT('/api/v1/me/tracks/{track}', { params: { path: { track } }, body: { step } }));
+}
+
+/** Stop a track (free): its sets leave the workouts to do; the step is kept. */
+export async function stopTrack(track: SkillTrack): Promise<TracksRead> {
+  return unwrap(await api.DELETE('/api/v1/me/tracks/{track}', { params: { path: { track } } }));
 }
 
 /** Every exercise trained so far, first top set → best (free, ADR 0041). */

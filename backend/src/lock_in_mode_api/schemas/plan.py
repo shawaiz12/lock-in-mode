@@ -10,6 +10,7 @@ from lock_in_mode_api.models.enums import (
     Focus,
     RoutineKind,
     SessionKind,
+    SkillTrack,
     WorkoutFormat,
     WorkoutStatus,
 )
@@ -42,6 +43,9 @@ class PlannedExerciseRead(BaseModel):
     effort: int | None = Field(description="Cardio: 1-10 on the talk test.")
     group: int = Field(description="Same number: done back to back (supersets, circuits).")
     practice_sets: int = Field(description="Light warm-up sets before the first real set.")
+    skill_track: SkillTrack | None = Field(
+        default=None, description="A skill track's practice sets (ADR 0048). null: the plan."
+    )
     is_test: bool = Field(
         description="First-workout strength test: as many good reps as you can, stop with "
         "2 left (bodyweight), or pick a weight you can lift with 3 left (weights)."

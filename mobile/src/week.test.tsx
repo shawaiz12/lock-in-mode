@@ -48,6 +48,8 @@ jest.mock('@/api/endpoints', () => ({
   getWeek: jest.fn(),
   getXp: jest.fn(),
   getBuddy: jest.fn(),
+  // Home's skill-track card (ADR 0048): none running.
+  getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
 const mockAlerts = { countIn: jest.fn(), done: jest.fn(), ticked: jest.fn() };
@@ -567,4 +569,26 @@ it('a finish that adds no XP (already counted) shows no XP card', async () => {
   await wait(1500);
 
   expect(screen.queryByText(/XP$/)).toBeNull();
+});
+
+const KNEE = { slug: 'knee-push-up', name: 'Knee push-up', reps: 12, seconds: null, sets: 2 };
+const FULL = { slug: 'push-up', name: 'Push-up', reps: 8, seconds: null, sets: 2 };
+
+it('the finish screen: a skill track step earned gets a card and the fist pump (ADR 0048)', async () => {
+  api.finishSession.mockResolvedValue(
+    result({ buddy: moment(), tracks: [{ track: 'push_up', step_from: KNEE, step_to: FULL, step_number: 4, steps: 4, done: false }] }),
+  );
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, a fist pump')).toBeOnTheScreen();
+  expect(screen.getByText('Step 4 of 4 unlocked')).toBeOnTheScreen();
+  expect(screen.getByText('Push-up is next: 2 × 8 reps.')).toBeOnTheScreen();
+});
+
+it('the finish screen: a finished skill track is as big as a level', async () => {
+  api.finishSession.mockResolvedValue(
+    result({ buddy: moment(), tracks: [{ track: 'push_up', step_from: FULL, step_to: null, step_number: 4, steps: 4, done: true }] }),
+  );
+  await finishWorkoutOne();
+  expect(await findLabel('Mr. Locked-In, jumping and cheering')).toBeOnTheScreen();
+  expect(screen.getByText('First push-up: done')).toBeOnTheScreen();
 });

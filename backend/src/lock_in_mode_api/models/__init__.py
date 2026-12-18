@@ -10,6 +10,7 @@ from lock_in_mode_api.models.progress import ExerciseTarget, IntervalStep
 from lock_in_mode_api.models.refresh_token import RefreshToken
 from lock_in_mode_api.models.session import MovementRung, SetLog, WorkoutSession
 from lock_in_mode_api.models.swap import SwappedOutExercise
+from lock_in_mode_api.models.track import SkillTrackProgress
 from lock_in_mode_api.models.user import User
 from lock_in_mode_api.models.waitlist import WaitlistSignup, WaitlistVisit
 from lock_in_mode_api.models.xp import XpEvent
@@ -30,6 +31,7 @@ __all__ = [
     "Profile",
     "RefreshToken",
     "SetLog",
+    "SkillTrackProgress",
     "SwappedOutExercise",
     "User",
     "WaitlistSignup",

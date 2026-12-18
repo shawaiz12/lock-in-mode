@@ -30,6 +30,7 @@ from lock_in_mode_api.models import (
     PlannedWorkoutExercise,
     Profile,
     SetLog,
+    SkillTrackProgress,
     SwappedOutExercise,
     WorkoutSession,
 )
@@ -39,6 +40,7 @@ from lock_in_mode_api.models.enums import (
     MovementSlot,
     PlanEndReason,
     RoutineKind,
+    SkillTrack,
     WorkoutFormat,
     WorkoutPart,
     WorkoutStatus,
@@ -251,6 +253,7 @@ async def level_up_offer(
     first_block = await test_still_needed(session, user_id)
     focus = await focus_for_new_block(session, user_id)
     own_split = await pro_service.is_pro(session, user_id)
+    tracks = await tracks_for_build(session, user_id)
 
     def shape(level: FitnessLevel) -> level_up_rules.WeekShape:
         # Built exactly as POST /plans would build the next block (see _add_plan).
@@ -265,6 +268,7 @@ async def level_up_offer(
             rungs=rungs,
             excluded=excluded,
             focus=focus,
+            tracks=tracks,
         )
         return level_up_rules.week_shape(block[0])
 
@@ -448,6 +452,7 @@ def _exercise_read(
         group=row.group_number,
         practice_sets=row.practice_sets,
         is_test=row.is_test,
+        skill_track=row.skill_track,
         swapped_out=row.swapped_out,
         weight_kg=weight,
         last=previous,
@@ -677,10 +682,29 @@ def _exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedW
             group_number=e.group,
             practice_sets=e.practice_sets,
             is_test=e.test,
+            skill_track=e.track,
         )
         for part, items in parts
         for position, e in enumerate(items, start=1)
     ]
+
+
+async def tracks_for_build(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[tuple[SkillTrack, str]]:
+    """Skill tracks running now and their steps (ADR 0048), while Pro. Oldest first."""
+    if not await pro_service.is_pro(session, user_id):
+        return []
+    rows = await session.execute(
+        select(SkillTrackProgress.track, SkillTrackProgress.step)
+        .where(
+            SkillTrackProgress.user_id == user_id,
+            SkillTrackProgress.active.is_(True),
+            SkillTrackProgress.done_at.is_(None),
+        )
+        .order_by(SkillTrackProgress.started_at, SkillTrackProgress.track)
+    )
+    return [(track, step) for track, step in rows]
 
 
 async def focus_for_new_block(session: AsyncSession, user_id: uuid.UUID) -> Focus | None:
@@ -710,6 +734,7 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
         rungs=await rungs_of(session, user_id),
         excluded=await excluded_of(session, user_id),
         focus=focus,
+        tracks=await tracks_for_build(session, user_id),
     )
     ids = {exercise.slug: exercise.id for exercise in library}
     workouts = [
@@ -901,6 +926,7 @@ def _as_planned(row: PlannedWorkoutExercise) -> PlannedExercise:
         effort=row.effort,
         practice_sets=row.practice_sets,
         test=row.is_test,
+        track=row.skill_track,
     )
 
 
@@ -1023,6 +1049,7 @@ async def rebuild_pending(
         rungs=rungs,
         excluded=excluded,
         focus=plan.focus,  # fixed when the block was built (ADR 0046)
+        tracks=await tracks_for_build(session, user_id),  # steps move mid-block (ADR 0048)
     )
     rebuilt = [workout for week in block for workout in week]
     ids = {exercise.slug: exercise.id for exercise in library}
@@ -1032,7 +1059,9 @@ async def rebuild_pending(
         if new.kind != workout.kind:  # can't happen with the same answers; never guess
             continue
         if any(row.is_test for row in workout.exercises):
-            new = replace(new, exercises=tuple(as_test_workout(new.exercises, picker)))
+            # The strength test stays the test: no skill track sets in it (ADR 0048).
+            plain = [e for e in new.exercises if e.track is None]
+            new = replace(new, exercises=tuple(as_test_workout(plain, picker)))
         # Old rows go first: (workout, part, position) is unique, so inserting the new
         # rows before the DELETE would clash.
         workout.exercises = []

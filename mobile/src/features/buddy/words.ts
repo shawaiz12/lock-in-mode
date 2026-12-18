@@ -58,11 +58,17 @@ export type Celebration = 'back' | 'stage' | 'level' | 'pump' | 'ready';
  * comeback > new stage (incl. the win-back) > level-up > new best > a calm, proud stand.
  * Confetti lives in the comeback, new stage and level-up drawings only.
  */
-export function celebration(moment: Moment, levelUp: boolean, newBests: number): Celebration {
+export function celebration(
+  moment: Moment,
+  levelUp: boolean,
+  newBests: number,
+  track: 'step' | 'done' | null = null,
+): Celebration {
   if (moment.comeback) return 'back';
   if (moment.stage_after > moment.stage_before) return 'stage';
-  if (levelUp) return 'level';
-  if (newBests > 0) return 'pump';
+  // A skill track finished is as big as a level (ADR 0048); a step earned, a fist pump.
+  if (levelUp || track === 'done') return 'level';
+  if (track === 'step' || newBests > 0) return 'pump';
   return 'ready';
 }
 

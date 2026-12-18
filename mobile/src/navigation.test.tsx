@@ -36,6 +36,8 @@ jest.mock('@/api/endpoints', () => ({
   signPact: jest.fn(),
   getOrCreatePlan: jest.fn(),
   getWorkout: jest.fn(),
+  // Home's skill-track card (ADR 0048): none running.
+  getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
 const api = jest.mocked(endpoints);

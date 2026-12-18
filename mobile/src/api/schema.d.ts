@@ -538,6 +538,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Tracks
+         * @description Skill tracks (ADR 0048): each track's steps, whether they can start it, and their
+         *     progress. Free to look at; starting one is Pro.
+         */
+        get: operations["read_tracks_api_v1_me_tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tracks/{track}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Start Track
+         * @description Start or go on with a track (Pro): its practice sets join the workouts still to do.
+         *     409 `track_not_available` (kit, limits, level or an unknown step), 409
+         *     `too_many_tracks` (two are running).
+         */
+        put: operations["start_track_api_v1_me_tracks__track__put"];
+        post?: never;
+        /**
+         * Stop Track
+         * @description Stop a track (free): its sets leave the workouts still to do; the step is kept.
+         */
+        delete: operations["stop_track_api_v1_me_tracks__track__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/history": {
         parameters: {
             query?: never;
@@ -2121,6 +2168,8 @@ export interface components {
              * @description Light warm-up sets before the first real set.
              */
             practice_sets: number;
+            /** @description A skill track's practice sets (ADR 0048). null: the plan. */
+            skill_track?: components["schemas"]["SkillTrack"] | null;
             /**
              * Is Test
              * @description First-workout strength test: as many good reps as you can, stop with 2 left (bodyweight), or pick a weight you can lift with 3 left (weights).
@@ -2530,6 +2579,11 @@ export interface components {
              */
             offer_reminder?: boolean;
             /**
+             * Tracks
+             * @description Skill track steps earned in this workout, or a track finished (ADR 0048).
+             */
+            tracks?: components["schemas"]["TrackMoment"][];
+            /**
              * Offer Pro
              * @description Their first trained workout and not Pro: show the skippable Pro card (ADR 0041). Never before workout 1.
              * @default false
@@ -2609,6 +2663,12 @@ export interface components {
             milestone: components["schemas"]["SignInMilestone"];
             summary: components["schemas"]["ProgressSummary"];
         };
+        /**
+         * SkillTrack
+         * @description A skill track (ADR 0048, Lock In Pro): steps to one move, practised inside the plan.
+         * @enum {string}
+         */
+        SkillTrack: "pull_up" | "push_up" | "handstand_push_up";
         /**
          * SplitArea
          * @description What a day of their own split trains (ADR 0047). Done in this order in a session:
@@ -2792,6 +2852,93 @@ export interface components {
              * @default false
              */
             deletion_cancelled?: boolean;
+        };
+        /**
+         * TrackMoment
+         * @description A step earned in this workout, or the track finished (ADR 0048).
+         */
+        TrackMoment: {
+            track: components["schemas"]["SkillTrack"];
+            step_from: components["schemas"]["TrackStepRead"];
+            /** @description The new step. null: the track is done. */
+            step_to: components["schemas"]["TrackStepRead"] | null;
+            /** Step Number */
+            step_number: number;
+            /** Steps */
+            steps: number;
+            /** Done */
+            done: boolean;
+        };
+        /** TrackRead */
+        TrackRead: {
+            track: components["schemas"]["SkillTrack"];
+            /**
+             * Steps
+             * @description The steps they can do, in order.
+             */
+            steps: components["schemas"]["TrackStepRead"][];
+            /**
+             * Why Not
+             * @description Why they can't start it. null: they can.
+             */
+            why_not: string | null;
+            /** Active */
+            active: boolean;
+            /**
+             * Step
+             * @description The current step's slug. null: never started.
+             */
+            step: string | null;
+            /** Step Number */
+            step_number: number | null;
+            /**
+             * Hits
+             * @description Workouts at the target on this step (of `hits_needed`).
+             */
+            hits: number;
+            /** Hits Needed */
+            hits_needed: number;
+            /**
+             * Done At
+             * @description When they finished the track.
+             */
+            done_at: string | null;
+        };
+        /** TrackStepRead */
+        TrackStepRead: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Reps
+             * @description The target on every set. null: a hold.
+             */
+            reps: number | null;
+            /**
+             * Seconds
+             * @description Holds: the target time on every set.
+             */
+            seconds: number | null;
+            /** Sets */
+            sets: number;
+        };
+        /** TrackWrite */
+        TrackWrite: {
+            /**
+             * Step
+             * @description Start from this step (a slug of `steps`). null: where they were, or the first step.
+             */
+            step?: string | null;
+        };
+        /** TracksRead */
+        TracksRead: {
+            /** Tracks */
+            tracks: components["schemas"]["TrackRead"][];
+            /** Pro */
+            pro: boolean;
+            /** Max Active */
+            max_active: number;
         };
         /**
          * TrainsAt
@@ -4460,6 +4607,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SplitRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_tracks_api_v1_me_tracks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracksRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_track_api_v1_me_tracks__track__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track: components["schemas"]["SkillTrack"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracksRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stop_track_api_v1_me_tracks__track__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                track: components["schemas"]["SkillTrack"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracksRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

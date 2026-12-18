@@ -100,7 +100,8 @@ def _counts(exercise: ExerciseInfo) -> dict[MuscleGroup, float]:
 
 
 def _is_strength(exercise: PlannedExercise) -> bool:
-    return exercise.reps_in_reserve is not None and not exercise.test
+    """Strength sets a focus may add to or move: not the test, not a skill track (0048)."""
+    return exercise.reps_in_reserve is not None and not exercise.test and exercise.track is None
 
 
 def _counted(workout: Workout) -> bool:

@@ -128,6 +128,7 @@ function refresh(queryClient: QueryClient, before: Journal | null, after: Journa
     void queryClient.invalidateQueries({ queryKey: keys.bests });
     void queryClient.invalidateQueries({ queryKey: keys.buddy });
     void queryClient.invalidateQueries({ queryKey: keys.history }); // and each lift, the blocks
+    void queryClient.invalidateQueries({ queryKey: keys.tracks }); // a step may be earned
   }
 }
 
@@ -190,6 +191,7 @@ function Navigator() {
         <Stack.Screen name="focus-block" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="my-split" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="build-my-split" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="skill-tracks" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen

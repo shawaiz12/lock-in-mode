@@ -146,6 +146,7 @@ def test_the_user_tables_are_the_ones_we_expect() -> None:
         "events",
         "xp_events",
         "pro_passes",
+        "skill_tracks",
     }
 
 
@@ -194,13 +195,15 @@ async def _away(db: AsyncSession, days: int) -> None:
 
 async def _full_user(client: AsyncClient, db: AsyncSession, tokens: TokenPair) -> None:
     """Profile, plan, three trained workouts (targets, rungs, interval step), an exercise
-    swapped out because it hurt, a comeback after 20 days away with its workout, and a
-    Pro pass given by hand."""
+    swapped out because it hurt, a comeback after 20 days away with its workout, a Pro
+    pass given by hand, and a skill track started."""
     headers = _auth(tokens)
     await pro.grant_promo(db, uuid.UUID(await _user_id(client, tokens)), 30)
     assert (await client.put(f"{ME}/profile", json=GYM, headers=headers)).is_success
     assert (await client.post(f"{ME}/safety-screen", json=ALL_NO, headers=headers)).is_success
     assert (await client.post("/api/v1/plans", headers=headers)).status_code == 201
+    started = await client.put(f"{ME}/tracks/push_up", json={}, headers=headers)  # ADR 0048
+    assert started.status_code == 200, started.text
     await _train(client, headers)  # the strength test: movement rungs
     await _train(client, headers)
     await _train(client, headers)

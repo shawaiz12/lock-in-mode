@@ -41,6 +41,8 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`focus_doesnt_fit`](#focus_doesnt_fit) | 409 | A focus that adds fewer than 2 sets a week to their plan | Refresh the focus picker |
 | [`split_not_available`](#split_not_available) | 409 | A ready-made split that isn't one of their options | Refresh the split screen |
 | [`split_check_failed`](#split_check_failed) | 409 | Their own split fails the plan check | Show the detail; fix the days |
+| [`track_not_available`](#track_not_available) | 409 | A skill track their kit, limits or level don't allow | Refresh the tracks screen |
+| [`too_many_tracks`](#too_many_tracks) | 409 | A third skill track while two are running | Stop one first |
 | [`level_is_automatic`](#level_is_automatic) | 409 | Changed answers tried to set the level | Reload the answers and save again |
 | [`not_next_workout`](#not_next_workout) | 409 | Only the next workout in the queue can be skipped or started | Refresh the plan |
 | [`session_finished`](#session_finished) | 409 | The workout is finished: sets are locked | Refresh the session |
@@ -83,7 +85,7 @@ expired, or, for Apple, a nonce that doesn't match. Sent with `WWW-Authenticate:
 
 ## pro_required
 Something only Lock In Pro has (a lift's history, the block trends, saving a focus or their
-own split), asked for by someone on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
+own split, starting a skill track), asked for by someone on the free plan ([ADR 0041](decisions/0041-lock-in-pro-and-deeper-progress.md)). Open the
 Pro screen. Nothing that is free ever answers this: free stays free.
 
 ## not_found
@@ -156,6 +158,17 @@ user's next block ([ADR 0046](decisions/0046-focus-blocks-and-the-pro-freeze-ban
 plan already trains it near the weekly maximum for their level, or has no room for it (short
 sessions, circuits). `GET /api/v1/me/focus` marks these `fits: false`, so this means the
 picker was out of date. Nothing is saved.
+
+## too_many_tracks
+`PUT /api/v1/me/tracks/{track}` while two other tracks are running
+([ADR 0048](decisions/0048-skill-tracks.md)): at most two at once. Stop one
+(`DELETE /api/v1/me/tracks/{track}`), then start this one. Nothing is saved.
+
+## track_not_available
+`PUT /api/v1/me/tracks/{track}` for a track `GET /api/v1/me/tracks` shows with a `why_not`
+(no pull-up bar, training around the shoulders, low intensity, beginner for the handstand
+push-up), or with a `step` that isn't one of the track's steps they can do
+([ADR 0048](decisions/0048-skill-tracks.md)). Nothing is saved.
 
 ## split_check_failed
 `PUT /api/v1/me/split/custom` with days the plan check blocks

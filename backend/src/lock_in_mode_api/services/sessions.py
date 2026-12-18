@@ -46,6 +46,7 @@ from lock_in_mode_api.schemas.session import (
     SetLogRead,
     SetLogWrite,
 )
+from lock_in_mode_api.schemas.tracks import TrackMoment
 from lock_in_mode_api.schemas.xp import XpGained
 from lock_in_mode_api.services import bests as bests_service
 from lock_in_mode_api.services import buddy as buddy_service
@@ -54,6 +55,7 @@ from lock_in_mode_api.services import events, sign_in_offer
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import progress as progress_service
+from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
 from lock_in_mode_api.training.placement import placed_exercise
@@ -218,6 +220,7 @@ class _Closed:
     recovery_earned: bool
     new_bests: list[NewBest]
     xp: XpGained | None
+    tracks: list[TrackMoment]
 
 
 async def _close(
@@ -259,7 +262,9 @@ async def _close(
     await events.workout_finished(session, workout_session, workout.kind)
     outcome = await progress_service.after_finish(session, workout_session, workout, main)
     placements = await _place_from_test(session, workout_session, main)
-    if placements or outcome.rungs_changed:
+    # Skill tracks (ADR 0048): a step earned brings the next step's sets into the block.
+    moments = await track_service.after_finish(session, workout_session, main)
+    if placements or outcome.rungs_changed or moments:
         await session.flush()
         await plan_service.rebuild_pending(session, workout_session.user_id)
     recovery = await progress_service.bring_recovery_forward(
@@ -271,7 +276,7 @@ async def _close(
         session, workout_session, sets_planned=sets_planned, new_bests=len(bests)
     )
     await comeback_service.after_finish(session, workout_session)
-    return _Closed(placements, outcome.progress, outcome.intervals, recovery, bests, xp)
+    return _Closed(placements, outcome.progress, outcome.intervals, recovery, bests, xp, moments)
 
 
 async def finish_open_session(session: AsyncSession, user_id: uuid.UUID) -> None:
@@ -324,6 +329,7 @@ async def finish_session(
         offer_reminder=trained == 1 and not has_reminder,
         offer_pro=offer_pro,
         buddy=await buddy_service.moment(session, user_id, finished.finished_at),
+        tracks=closed.tracks,
     )
 
 

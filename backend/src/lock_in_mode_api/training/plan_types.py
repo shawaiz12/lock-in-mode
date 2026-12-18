@@ -16,6 +16,7 @@ from lock_in_mode_api.models.enums import (
     RoutineKind,
     SessionKind,
     ShoulderDay,
+    SkillTrack,
     WorkoutFormat,
 )
 from lock_in_mode_api.training.exercise_rules import ExerciseFacts, UserSetup
@@ -220,6 +221,7 @@ class PlannedExercise:
     effort: int | None = None  # cardio: 1-10 talk-test effort (KB section 7)
     practice_sets: int = 0  # warm-up sets before this exercise (KB section 8)
     test: bool = False  # first workout: open target, places the user on the ladder
+    track: SkillTrack | None = None  # a skill track's practice sets (ADR 0048)
 
 
 @dataclass(frozen=True)

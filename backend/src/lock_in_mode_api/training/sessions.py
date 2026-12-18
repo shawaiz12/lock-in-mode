@@ -19,11 +19,13 @@ from lock_in_mode_api.models.enums import (
     MovementSlot,
     MuscleGroup,
     SessionKind,
+    SkillTrack,
     WorkoutFormat,
 )
 from lock_in_mode_api.training import conditioning
 from lock_in_mode_api.training import focus as focus_rules
 from lock_in_mode_api.training import split as split_rules
+from lock_in_mode_api.training import tracks as tracks_rules
 from lock_in_mode_api.training.picker import Picker
 from lock_in_mode_api.training.plan_types import (
     MAIN_BLOCK_MINUTES,
@@ -50,6 +52,7 @@ M = MovementSlot
 
 MIN_SETS = 2
 PROTECTED_SLOTS = 3  # never drop the first three slots: they are the session
+TRACK_MAX_DROPPED = 2  # skill track sets may take the place of 2 moves a workout at most
 HARD_BODYWEIGHT = 4  # difficulty from which a bodyweight move counts as heavy
 
 # First workout: the KB section 2 test moves. Bodyweight users do these exact moves with
@@ -296,12 +299,17 @@ def _as_test(exercise: PlannedExercise, picker: Picker) -> PlannedExercise:
 
 
 def _mark_tests(main: list[PlannedExercise], picker: Picker) -> list[PlannedExercise]:
-    """Test each movement once; never swap in a move the workout already has."""
+    """Test each movement once; never swap in a move the workout already has. A skill
+    track's practice sets are never the test (ADR 0048)."""
     tested: set[MovementSlot] = set()
     slugs = {e.slug for e in main}
     marked = []
     for exercise in main:
-        if exercise.movement in TEST_MOVES and exercise.movement not in tested:
+        if (
+            exercise.track is None
+            and exercise.movement in TEST_MOVES
+            and exercise.movement not in tested
+        ):
             test = _as_test(exercise, picker)
             if test.slug == exercise.slug or test.slug not in slugs:
                 tested.add(exercise.movement)
@@ -347,15 +355,57 @@ def _lighter(exercise: PlannedExercise, steady: bool) -> PlannedExercise:
 def _with_practice_sets(
     main: list[PlannedExercise], picker: Picker, room_seconds: float
 ) -> list[PlannedExercise]:
-    """1 to 2 lighter sets of the first lift, if the warm-up has room (KB section 8)."""
-    if not main or main[0].seconds is not None or main[0].reps_min is None:
+    """1 to 2 lighter sets of the first lift, if the warm-up has room (KB section 8). Skill
+    track sets (ADR 0048) come first but aren't the lift: they are practice already."""
+    lead = next((i for i, e in enumerate(main) if e.track is None), None)
+    if lead is None or main[lead].seconds is not None or main[lead].reps_min is None:
         return main  # holds and open test sets need no practice
     if room_seconds < conditioning.PRACTICE_SET_SECONDS:
         return main
-    first = picker.by_slug.get(main[0].slug)
+    first = picker.by_slug.get(main[lead].slug)
     wanted = 2 if first is not None and is_weighted(first) else 1
     sets = min(wanted, int(room_seconds // conditioning.PRACTICE_SET_SECONDS))
-    return [replace(main[0], practice_sets=sets), *main[1:]]
+    return [*main[:lead], replace(main[lead], practice_sets=sets), *main[lead + 1 :]]
+
+
+def _with_tracks(
+    main: list[PlannedExercise],
+    fmt: WorkoutFormat,
+    budget_seconds: float | None,
+    tracks: Sequence[tuple[SkillTrack, tracks_rules.Step, ExerciseInfo]],
+    turn: int,
+) -> list[PlannedExercise]:
+    """Skill tracks' practice sets first, in workouts that train their movement (ADR 0048).
+
+    Never past the minutes: a track that doesn't fit takes the place of the last moves
+    (the "if time" ones first), at most 2 a workout and never the first three, so the plan
+    stays the plan; if it still doesn't fit, it waits for another workout. With
+    two tracks the order turns each workout, so both get their turns when only one fits.
+    """
+    if fmt == WorkoutFormat.CIRCUIT or not tracks:
+        return main
+    movements = {e.movement for e in main}
+    wanted = [t for t in tracks if tracks_rules.TRACKS[t[0]].movement in movements]
+    if len(wanted) > 1 and turn % 2:
+        wanted = wanted[::-1]
+
+    def fits(items: list[PlannedExercise]) -> bool:
+        return budget_seconds is None or estimate_seconds(_group(items, fmt), fmt) <= budget_seconds
+
+    added: list[PlannedExercise] = []
+    rest = list(main)
+    for track, step, exercise in wanted:
+        practice = tracks_rules.item(track, step, exercise)
+        if fits([*added, practice, *rest]):
+            added.append(practice)
+            continue
+        floor = max(PROTECTED_SLOTS, len(main) - TRACK_MAX_DROPPED)
+        for keep in range(len(rest) - 1, floor - 1, -1):
+            if fits([*added, practice, *rest[:keep]]):
+                added.append(practice)
+                rest = rest[:keep]
+                break
+    return _group([*added, *rest], fmt)
 
 
 def _muscles(main: Sequence[PlannedExercise], picker: Picker) -> list[MuscleGroup | None]:
@@ -381,6 +431,8 @@ def build_session(
     picker: Picker,
     first_workout: bool = False,
     recovery: bool = False,
+    tracks: Sequence[tuple[SkillTrack, tracks_rules.Step, ExerciseInfo]] = (),
+    turn: int = 0,
 ) -> Workout:
     """One complete workout: warm-up, main block, finisher, cool-down, fitted to the minutes.
 
@@ -402,6 +454,8 @@ def build_session(
         main = _strength_main(answers, session, letter, picker, main_budget)
         if first_workout:
             main = _mark_tests(main, picker)
+        else:  # the strength test day stays the test
+            main = _with_tracks(main, fmt, main_budget, tracks, turn)
     elif kind == S.HIIT:
         fmt, main = WorkoutFormat.INTERVALS, conditioning.hiit(picker, main_budget)
     elif kind == S.MOBILITY:
@@ -468,6 +522,7 @@ def build_block(
     rungs: Mapping[MovementSlot, int] | None = None,
     excluded: Collection[str] = (),
     focus: Focus | None = None,
+    tracks: Sequence[tuple[SkillTrack, str]] = (),
 ) -> list[list[Workout]]:
     """Every workout of a training block, week by week, with rotation applied.
 
@@ -477,8 +532,15 @@ def build_block(
     `rungs`: where the strength test placed the user, per movement (ADR 0018).
     `excluded`: exercises the user swapped out (ADR 0020).
     `focus`: a focus block's extra sets on the build-up weeks (ADR 0046, focus.py).
+    `tracks`: skill tracks and the slug of their current step (ADR 0048, tracks.py).
     """
     picker = Picker(answers, library, block_number, rungs, excluded)
+    practice = [
+        (track, tracks_rules.step_of(track, slug), picker.by_slug[slug])
+        for track, slug in tracks
+        if slug in picker.by_slug
+    ]
+    turn = 0
     letter_turns: Counter[SessionKind] = Counter()
     tested = not first_block
     block: list[list[Workout]] = []
@@ -493,9 +555,17 @@ def build_block(
             tested = tested or is_test
             week.append(
                 build_session(
-                    answers, session, letter, picker, first_workout=is_test, recovery=recovery
+                    answers,
+                    session,
+                    letter,
+                    picker,
+                    first_workout=is_test,
+                    recovery=recovery,
+                    tracks=practice,
+                    turn=turn,
                 )
             )
+            turn += session.kind in STRENGTH_KINDS
         if focus is not None and not recovery:
             budgets = [main_budget_seconds(answers, s) for s in routine.sessions]
             week = focus_rules.apply(week, budgets, focus, answers, picker.by_slug)
