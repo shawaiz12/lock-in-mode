@@ -92,7 +92,7 @@ async def _arm_sets(db: AsyncSession, plan_id: str) -> list[int]:
             Exercise.primary_muscle.in_(ARMS),
         )
     )
-    return list(rows)
+    return sorted(rows)  # rebuilt rows come back in any order
 
 
 async def _picked(db: AsyncSession) -> list[Any]:

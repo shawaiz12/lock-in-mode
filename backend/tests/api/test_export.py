@@ -70,6 +70,7 @@ ROWS_IN_FILE: dict[str, Callable[[Json], int]] = {
     "events": lambda f: len(f["usage_events"]),
     "xp_events": lambda f: len(f["xp"]),
     "pro_passes": lambda f: len(f["pro_passes"]),
+    "skill_tracks": lambda f: len(f["skill_tracks"]),
 }
 
 
