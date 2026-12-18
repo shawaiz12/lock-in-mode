@@ -108,13 +108,15 @@ class SkillTrack(StrEnum):
 
 class SplitArea(StrEnum):
     """What a day of their own split trains (ADR 0047). Done in this order in a session:
-    big muscles first, arms last (triceps after chest, biceps after back)."""
+    big muscles first, then triceps and biceps (ADR 0049: separate, so triceps can go with
+    chest and biceps with back). Saved splits from before that say "arms" mean both."""
 
     LEGS = "legs"
     CHEST = "chest"
     BACK = "back"
     SHOULDERS = "shoulders"
-    ARMS = "arms"
+    TRICEPS = "triceps"
+    BICEPS = "biceps"
 
 
 class WorkoutFormat(StrEnum):

@@ -100,6 +100,8 @@ def _numbers(answers: BuildInputs, slot: Slot, exercise: ExerciseInfo, lead: boo
         sets = 3 if level == FitnessLevel.EXPERIENCED else 2
     else:
         sets = 4 if lead and level == FitnessLevel.EXPERIENCED else 3
+    if slot.sets is not None and not answers.needs_low_intensity and not slot.light:
+        sets = slot.sets  # ADR 0049: area-by-area days, every level (beginners lift lighter)
 
     match goal:
         case Goal.STRENGTH if lead and weighted:
@@ -201,9 +203,11 @@ def _fit(
     exercises: list[tuple[int, PlannedExercise]],
     fmt: WorkoutFormat,
     budget_seconds: float | None,
+    set_floor: int = MIN_SETS,
 ) -> list[PlannedExercise]:
     """KB section 9, in order: drop slots (lowest priority first), cut sets (never below
-    2), shorten rests to the low end. The three top-priority slots are never dropped.
+    `set_floor`: 2, or 3 on area-by-area days, ADR 0049), shorten rests to the low end.
+    The three top-priority slots are never dropped.
 
     `exercises` holds (keep, exercise) pairs: lower `keep` is kept longer.
     """
@@ -220,7 +224,7 @@ def _fit(
         del kept[worst]
     items = [e for _, e in kept]
     for index in reversed(range(len(items))):
-        while over(items) and items[index].sets > MIN_SETS:
+        while over(items) and items[index].sets > set_floor:
             fewer = items[index].sets - 1
             if fmt == WorkoutFormat.CIRCUIT:  # rounds are shared by the whole circuit
                 items = [replace(e, sets=fewer) for e in items]
@@ -238,8 +242,9 @@ def _strength_main(
     letter: str,
     picker: Picker,
     budget_seconds: float | None,
-) -> list[PlannedExercise]:
-    """The main block of a strength session: slots → picks → numbers → fitted."""
+) -> tuple[list[PlannedExercise], int]:
+    """The main block of a strength session: slots → picks → numbers → fitted. Also how
+    much the time left out: moves dropped plus sets cut (0 = the full day)."""
     kind = session.kind
     fmt = workout_format(kind, answers.minutes_per_session)
     slots = (
@@ -268,7 +273,11 @@ def _strength_main(
             for keep, e in required
         ]
 
-    exercises = _fit(required, fmt, budget_seconds)
+    deep = any(slot.sets is not None for slot in slots) and not answers.needs_low_intensity
+    floor = split_rules.MOVE_SETS if deep and fmt != WorkoutFormat.CIRCUIT else MIN_SETS
+    exercises = _fit(required, fmt, budget_seconds, floor)
+    fitted = {e.slug: e.sets for e in exercises}
+    left_out = sum(e.sets - fitted.get(e.slug, 0) for _, e in required)
     for slot, exercise in optional:  # "(if time)" slots: always with no limit, else if they fit
         extra = _plan_exercise(answers, slot, exercise, lead=False)
         if fmt == WorkoutFormat.CIRCUIT:
@@ -279,7 +288,7 @@ def _strength_main(
             or estimate_seconds(_group(candidate, fmt), fmt) <= budget_seconds
         ):
             exercises = candidate
-    return _group(exercises, fmt)
+    return _group(exercises, fmt), left_out
 
 
 def _as_test(exercise: PlannedExercise, picker: Picker) -> PlannedExercise:
@@ -439,6 +448,7 @@ def build_session(
     `recovery`: the block's lighter week. Same exercises, lighter numbers.
     """
     minutes = answers.minutes_per_session
+    left_out = 0
     warm_min, _, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
     kind = session.kind
     finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
@@ -451,7 +461,7 @@ def build_session(
 
     if kind in STRENGTH_KINDS:
         fmt = workout_format(kind, minutes)
-        main = _strength_main(answers, session, letter, picker, main_budget)
+        main, left_out = _strength_main(answers, session, letter, picker, main_budget)
         if first_workout:
             main = _mark_tests(main, picker)
         else:  # the strength test day stays the test
@@ -494,6 +504,7 @@ def build_session(
         cool_down=tuple(cool),
         total_minutes=math.ceil(total / 60),
         recovery=recovery,
+        left_out=left_out,
     )
 
 

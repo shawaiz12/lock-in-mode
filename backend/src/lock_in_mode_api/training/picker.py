@@ -3,6 +3,7 @@ placement (ADR 0018) and exercises the user swapped out (ADR 0020)."""
 
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 
 from lock_in_mode_api.models.enums import HEAD_GROUP, Location, MovementSlot
 from lock_in_mode_api.training.exercise_rules import can_do, cautions
@@ -15,6 +16,17 @@ from lock_in_mode_api.training.plan_types import (
 from lock_in_mode_api.training.templates import Slot
 
 BIG_POOL = 2  # big lifts alternate between 2 picks, every block (ADR 0014, 0017)
+# At the gym, push-ups and pull-ups (and their family: pike, wide push-ups, chin-ups, hangs)
+# are never a workout's own lifts, only warm-ups, finishers or a skill track's practice
+# (ADR 0049, his rule): these slots take weighted moves there.
+GYM_WEIGHTED_ONLY = frozenset(
+    {
+        MovementSlot.HORIZONTAL_PUSH,
+        MovementSlot.VERTICAL_PUSH,
+        MovementSlot.VERTICAL_PULL,
+        MovementSlot.CHEST_FLY,
+    }
+)
 SMALL_POOL = 3  # small moves cycle through 3 picks...
 SMALL_CHOICES = 6  # ...taken from the best 6, a different 3 each block (ADR 0017)
 
@@ -93,15 +105,21 @@ class Picker:
         movement = slot.movement
         if not self.by_movement.get(movement) and slot.fallback is not None:
             movement = slot.fallback
-        ranked = sorted(
-            self.by_movement.get(movement, []),
-            key=lambda e: _slot_rank(e, slot, self.misfit(e)),
-        )
+        options = self.by_movement.get(movement, [])
+        if self.answers.location == Location.GYM and movement in GYM_WEIGHTED_ONLY:
+            options = [e for e in options if is_weighted(e)] or options
+        ranked = sorted(options, key=lambda e: _slot_rank(e, slot, self.misfit(e)))
         in_level = [e for e in ranked if self.misfit(e) == 0] or ranked[:1]
         key = f"slot:{slot.movement.value}:{slot.prefer.value if slot.prefer else ''}"
         if slot.main:
-            return self.take_turn(key, in_level, BIG_POOL, used)
-        return self.take_turn(key, self._block_order(in_level), SMALL_POOL, used)
+            found = self.take_turn(key, in_level, BIG_POOL, used)
+        else:
+            found = self.take_turn(key, self._block_order(in_level), SMALL_POOL, used)
+        if found is None and slot.fallback is not None and movement != slot.fallback:
+            # Every right pick is used already today (a beginner's third chest press):
+            # the fallback movement instead of an empty slot (ADR 0049).
+            return self.pick(replace(slot, movement=slot.fallback, fallback=None), used)
+        return found
 
     def misfit(self, exercise: ExerciseInfo) -> int:
         """0 = right for this user. Bodyweight moves of a placed movement: steps away from

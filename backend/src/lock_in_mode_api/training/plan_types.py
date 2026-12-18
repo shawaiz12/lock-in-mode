@@ -237,3 +237,4 @@ class Workout:
     cool_down: tuple[PlannedExercise, ...] = ()
     total_minutes: int = 0  # warm-up + main + finisher + cool-down, rounded up
     recovery: bool = False  # the block's lighter week (ADR 0017)
+    left_out: int = 0  # main moves dropped + sets cut to fit their minutes (ADR 0049)

@@ -7,7 +7,7 @@ Pure: no database, no clock, so the same answers always give the same week.
 """
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations, permutations
 from typing import Protocol
 
@@ -291,8 +291,7 @@ def custom_days(answers: PlanInputs) -> list[split_rules.Day] | None:
     saved = answers.custom_split
     if saved is None or len(saved) != answers.days_per_week:
         return None
-    known = {a.value for a in SplitArea}
-    return [split_rules.normalize([SplitArea(a) for a in day if a in known]) for day in saved]
+    return [split_rules.from_saved(day) for day in saved]
 
 
 def check_custom(answers: PlanInputs, days: Sequence[split_rules.Day]) -> split_rules.Check:
@@ -550,5 +549,23 @@ def choose_routine(answers: PlanInputs, *, own_split: bool = False) -> Routine:
             reasons.append("HIIT days: short, hard intervals. Never two in a row.")
     beginner = answers.level == FitnessLevel.BEGINNER
     ordered, weekdays = lay_out_week(sessions, beginner, answers.shoulder_day)
+    if kind in split_rules.DEEP_ROUTINES:
+        ordered = _deepen(ordered, answers.shoulder_day)
     reasons.insert(0, _days_reason(ordered))
     return Routine(kind=kind, sessions=ordered, weekdays=weekdays, reasons=tuple(reasons))
+
+
+def _deepen(
+    sessions: Sequence[PlannedSession], shoulder_day: ShoulderDay
+) -> tuple[PlannedSession, ...]:
+    """PPL and bro split days built area by area, like their own split (ADR 0049): 4-5
+    moves a big muscle, 2-3 for triceps and biceps. Upper/lower days stay as they are."""
+    deep = [s.kind in split_rules.DEEP_KINDS for s in sessions]
+    days = [
+        split_rules.deep_areas(s.kind, shoulder_day) if d else ()
+        for s, d in zip(sessions, deep, strict=True)
+    ]
+    slots = split_rules.templates(days)
+    return tuple(
+        replace(s, slots=t) if d else s for s, d, t in zip(sessions, deep, slots, strict=True)
+    )
