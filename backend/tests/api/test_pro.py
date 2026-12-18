@@ -265,6 +265,7 @@ def test_only_what_pro_adds_needs_pro() -> None:
         ("GET", "/api/v1/me/history/exercises/{exercise_id}"),
         ("GET", "/api/v1/me/history/blocks"),
         ("PUT", "/api/v1/me/focus"),  # ADR 0046: saving a focus (looking at it is free)
+        ("PUT", "/api/v1/me/split/custom"),  # ADR 0047: their own split (switching is free)
     }
 
 

@@ -380,4 +380,5 @@ async def test_strength_kinds_list_matches_the_generator() -> None:
         "bro_legs",
         "bro_shoulders",
         "bro_arms",
+        "custom",  # ADR 0047: a day of their own split
     }
