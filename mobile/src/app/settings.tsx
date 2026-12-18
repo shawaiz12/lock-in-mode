@@ -3,6 +3,7 @@
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
  *   Your plan       "Change my answers": goal, where, days, time, sore areas (ADR 0043);
+ *                   "Your split": switch or build your own (ADR 0047);
  *                   "Focus block" for the next blocks (ADR 0046)
  *   Phones          move to another phone / I have a code; on the web, install or
  *                   add to Home Screen (ADR 0042)
@@ -20,11 +21,12 @@ import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { getFocus, getPro, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
+import { getFocus, getOrCreatePlan, getPro, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
 import { summary } from '@/features/answers/edit';
 import { lookLine } from '@/features/buddy/look';
 import { settingsValue } from '@/features/focus/words';
+import { routineLabel } from '@/features/plan/format';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
@@ -67,6 +69,8 @@ export default function Settings() {
   const buddy = useBuddy();
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
   const focus = useQuery({ queryKey: keys.focus, queryFn: getFocus });
+  // The plan Home already loaded: no extra request for the split row.
+  const plan = useQuery({ queryKey: keys.plan, queryFn: getOrCreatePlan, enabled: false });
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
   // The web app (ADR 0042); both are "nothing" on phones.
   const install = useInstallPrompt();
@@ -128,6 +132,11 @@ export default function Settings() {
           title="Change my answers"
           value={profile.data ? summary(profile.data) : undefined}
           onPress={() => router.push('/change-my-answers')}
+        />
+        <Row
+          title="Your split"
+          value={plan.data ? routineLabel(plan.data.plan.routine_kind) : undefined}
+          onPress={() => router.push('/my-split' as Href)}
         />
         <Row
           title="Focus block"

@@ -207,6 +207,7 @@ function Week({ plan }: { plan: Plan }) {
         {`Your plan · block ${plan.block_number} · ${plan.weeks} weeks${planFocusLine(plan.focus)}`}
       </Label>
       <Title>{routineLabel(plan.routine_kind)}</Title>
+      <SplitLink />
 
       {comeback ? (
         <Card>
@@ -341,6 +342,14 @@ function WorkoutRow({ workout, isNext }: { workout: WorkoutSummary; isNext: bool
   );
 }
 
+/** "Change my split ›" (ADR 0047): for goals that have splits (build muscle, strength). */
+function SplitLink() {
+  const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
+  const goal = profile.data?.goal;
+  if (goal !== 'build_muscle' && goal !== 'strength') return null;
+  return <TextButton title="Change my split ›" onPress={() => router.push('/my-split' as Href)} />;
+}
+
 /** Block complete: pick the next block's focus (ADR 0046). Before "start block", so a
  * focus picked here builds into the block started next. */
 function FocusLink({ nextBlock }: { nextBlock: number }) {
@@ -421,11 +430,15 @@ function Choices({ plan }: { plan: Plan }) {
     },
   });
   const data = profile.data;
-  if (!data || (!plan.uses_push_pull_legs && !data.bro_split_available)) return null;
+  // The bro-split pair only while the week is one of those two: a split picked on "Your
+  // split" (upper/lower, full body, their own) isn't overruled from here (ADR 0047).
+  const broPair =
+    data?.bro_split_available === true && (plan.routine_kind === 'upper_lower_ppl' || plan.routine_kind === 'bro_split');
+  if (!data || (!plan.uses_push_pull_legs && !broPair)) return null;
 
   return (
     <Card>
-      {data.bro_split_available ? (
+      {broPair ? (
         <>
           <Label>Your split</Label>
           <View style={styles.pair}>

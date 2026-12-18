@@ -13,6 +13,7 @@ const ROUTINES: Record<RoutineKind, string> = {
   bro_split: 'Bro split',
   strength_and_cardio: 'Strength + cardio',
   circuits_and_cardio: 'Circuits + cardio',
+  custom: 'Your own split',
 };
 
 export function routineLabel(kind: RoutineKind): string {

@@ -49,6 +49,10 @@ export type ExerciseHistory = Schemas['ExerciseHistory'];
 export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
 export type Focus = Schemas['Focus'];
+export type SplitRead = Schemas['SplitRead'];
+export type SplitCheck = Schemas['SplitCheckRead'];
+export type SplitArea = Schemas['SplitArea'];
+export type RoutineKind = Schemas['RoutineKind'];
 
 /** openapi-fetch returns { data } or { error }; this turns the error into an ApiError. */
 function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
@@ -153,6 +157,26 @@ export async function getFocus(): Promise<FocusPicker> {
  * focus_doesnt_fit when it has no room in their plan. null: balanced. */
 export async function pickFocus(focus: Focus | null): Promise<FocusPicker> {
   return unwrap(await api.PUT('/api/v1/me/focus', { body: { focus } }));
+}
+
+/** Picking a split (ADR 0047): this block's routine, the ready-made options, their own. */
+export async function getSplit(): Promise<SplitRead> {
+  return unwrap(await api.GET('/api/v1/me/split'));
+}
+
+/** Switch to a ready-made split, or null for ours (free). A new block starts now. */
+export async function pickSplit(split: RoutineKind | null): Promise<SplitRead> {
+  return unwrap(await api.PUT('/api/v1/me/split', { body: { split } }));
+}
+
+/** The plan check for their own split, as they build it (free to try). */
+export async function checkOwnSplit(days: SplitArea[][]): Promise<SplitCheck> {
+  return unwrap(await api.POST('/api/v1/me/split/check', { body: { days } }));
+}
+
+/** Save their own split and start a new block with it (Pro). 409 split_check_failed. */
+export async function saveOwnSplit(days: SplitArea[][]): Promise<SplitRead> {
+  return unwrap(await api.PUT('/api/v1/me/split/custom', { body: { days } }));
 }
 
 /** Every exercise trained so far, first top set → best (free, ADR 0041). */
