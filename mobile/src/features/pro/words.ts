@@ -19,6 +19,7 @@ export const FEATURES: { title: string; line: string; ready: boolean }[] = [
   { title: 'A bigger freeze bank', line: 'Hold up to 4 of the freezes you earn, not 2.', ready: true },
   { title: 'Your own split', line: 'Pick what each day trains. The app picks the exercises and progress.', ready: true },
   { title: 'Skill tracks', line: 'Step by step to your first pull-up, push-up or handstand push-up.', ready: true },
+  { title: 'Your own finishers', line: 'A last push for the day’s muscle: push-ups after chest, pull-ups after back.', ready: true },
 ];
 
 export const FREE_STAYS_FREE =

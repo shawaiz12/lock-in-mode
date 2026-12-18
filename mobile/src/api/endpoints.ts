@@ -54,6 +54,7 @@ export type SplitCheck = Schemas['SplitCheckRead'];
 export type SplitArea = Schemas['SplitArea'];
 export type RoutineKind = Schemas['RoutineKind'];
 export type TracksRead = Schemas['TracksRead'];
+export type FinishersRead = Schemas['FinishersRead'];
 export type SkillTrack = Schemas['SkillTrack'];
 export type TrackMoment = Schemas['TrackMoment'];
 
@@ -193,6 +194,16 @@ export async function saveOwnSplit(days: SplitArea[][], newTime?: NewTime): Prom
 }
 
 /** Skill tracks (ADR 0048): every track's steps and their progress (free to look). */
+/** Build-your-own finishers (ADR 0050): each strength day, its moves and their picks (free). */
+export async function getFinishers(): Promise<FinishersRead> {
+  return unwrap(await api.GET('/api/v1/me/finishers'));
+}
+
+/** Save their finishers (Pro): day key -> move, for every day that gets one. */
+export async function saveFinishers(days: Record<string, string>): Promise<FinishersRead> {
+  return unwrap(await api.PUT('/api/v1/me/finishers', { body: { days } }));
+}
+
 export async function getTracks(): Promise<TracksRead> {
   return unwrap(await api.GET('/api/v1/me/tracks'));
 }

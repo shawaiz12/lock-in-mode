@@ -538,6 +538,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/finishers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Finishers
+         * @description Build-your-own finishers (ADR 0050): each strength day of their week, the moves they
+         *     can pick and their picks. Free to look at; saving is Pro.
+         */
+        get: operations["read_finishers_api_v1_me_finishers_get"];
+        /**
+         * Save Finishers
+         * @description Save their finishers (Pro): the workouts still to do get them. 409
+         *     `finisher_not_available` for a day not in their week or a move they can't pick.
+         */
+        put: operations["save_finishers_api_v1_me_finishers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/tracks": {
         parameters: {
             query?: never;
@@ -1678,6 +1704,88 @@ export interface components {
              */
             message: string;
         };
+        /** FinisherDay */
+        FinisherDay: {
+            /**
+             * Key
+             * @description What the day trains: "chest+triceps", "push", "full_body".
+             */
+            key: string;
+            /**
+             * Title
+             * @description "Chest and triceps", "Push".
+             */
+            title: string;
+            /**
+             * Weekdays
+             * @description 0 = Monday … 6 = Sunday: the days it comes.
+             */
+            weekdays: number[];
+            /**
+             * Move
+             * @description Their finisher's slug. null: none on this day.
+             */
+            move: string | null;
+            /**
+             * App Pick
+             * @description The move the app would pick for this day.
+             */
+            app_pick: string | null;
+            /**
+             * Choices
+             * @description What they can pick: the day's muscles, main one first. Empty: none fit.
+             */
+            choices: components["schemas"]["FinisherMove"][];
+        };
+        /** FinisherMove */
+        FinisherMove: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Hold
+             * @description A hold (as long as they can) rather than reps.
+             */
+            hold: boolean;
+        };
+        /** FinishersRead */
+        FinishersRead: {
+            /**
+             * Available
+             * @description False: their plan can't have finishers (see why).
+             */
+            available: boolean;
+            /** Why Not */
+            why_not: string | null;
+            /**
+             * Days
+             * @description Each strength day of their week, once.
+             */
+            days: components["schemas"]["FinisherDay"][];
+            /**
+             * Sets
+             * @description Sets of a finisher at their level.
+             */
+            sets: number;
+            /**
+             * Minutes
+             * @description About how long one finisher takes, rests included.
+             */
+            minutes: number;
+            /** Pro */
+            pro: boolean;
+        };
+        /** FinishersWrite */
+        FinishersWrite: {
+            /**
+             * Days
+             * @description Day key -> the move's slug, for every day that gets a finisher. A day left out gets none.
+             */
+            days: {
+                [key: string]: string;
+            };
+        };
         /**
          * FitnessLevel
          * @description Set from training history, never self-rating (ADR 0012).
@@ -2172,6 +2280,12 @@ export interface components {
             practice_sets: number;
             /** @description A skill track's practice sets (ADR 0048). null: the plan. */
             skill_track?: components["schemas"]["SkillTrack"] | null;
+            /**
+             * Is Burnout
+             * @description A finisher they picked (ADR 0050): as many good reps (or seconds) as they can, stopping `reps_in_reserve` short.
+             * @default false
+             */
+            is_burnout?: boolean;
             /**
              * Is Test
              * @description First-workout strength test: as many good reps as you can, stop with 2 left (bodyweight), or pick a weight you can lift with 3 left (weights).
@@ -4657,6 +4771,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SplitRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_finishers_api_v1_me_finishers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishersRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_finishers_api_v1_me_finishers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishersWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishersRead"];
                 };
             };
             /** @description Request body or parameters are invalid */
