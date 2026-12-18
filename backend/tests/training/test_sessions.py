@@ -205,10 +205,12 @@ def test_no_time_limit_adds_the_optional_slots() -> None:
 
 
 def test_hard_bodyweight_moves_get_lower_reps() -> None:
-    upper_b = _find(_block(Answers(days_per_week=4)), "Upper body B")[0]
-    chin_up = next(e for e in upper_b.exercises if e.slug == "chin-up")
+    """At home with a bar (at the gym the pulldown is the lift, ADR 0049)."""
+    home = Answers(days_per_week=4, location=Location.HOME, equipment=("dumbbells", "pull_up_bar"))
+    upper_b = _find(_block(home), "Upper body B")[0]
+    pull_up = next(e for e in upper_b.exercises if e.slug == "pull-up")
 
-    assert (chin_up.reps_min, chin_up.reps_max) == (6, 12)
+    assert (pull_up.reps_min, pull_up.reps_max) == (6, 12)
 
 
 # --- every pick is safe, possible and on time, for many users ------------------------
