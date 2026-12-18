@@ -78,6 +78,8 @@ jest.mock('@/api/endpoints', () => ({
   pickSplit: jest.fn(),
   checkOwnSplit: jest.fn(),
   saveOwnSplit: jest.fn(),
+  // Home's skill-track card (ADR 0048): none running.
+  getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
 jest.mock('@/ui/alerts', () => ({

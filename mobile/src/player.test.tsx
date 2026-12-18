@@ -38,6 +38,8 @@ jest.mock('@/api/endpoints', () => ({
   swapExercise: jest.fn(),
   sayWhereItHurts: jest.fn(),
   startNextBlock: jest.fn(),
+  // Home's skill-track card (ADR 0048): none running.
+  getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
 const mockAlerts = { countIn: jest.fn(), done: jest.fn(), ticked: jest.fn() };

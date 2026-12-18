@@ -63,6 +63,8 @@ jest.mock('@/api/endpoints', () => ({
   getHistory: jest.fn(),
   getExerciseHistory: jest.fn(),
   getBlockTrends: jest.fn(),
+  // Home's skill-track card (ADR 0048): none running.
+  getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
 jest.mock('@/ui/alerts', () => ({
@@ -301,7 +303,7 @@ it('workout 1’s finish screen offers Pro last; the Pro screen counts the tap; 
   expect(screen.getByText('Save 49%')).toBeOnTheScreen();
   expect(screen.getByText('Cancel any time before day 14 and pay nothing.')).toBeOnTheScreen();
   expect(screen.getByText('Founding members get 50% off')).toBeOnTheScreen();
-  expect(screen.getAllByText('Coming soon')).toHaveLength(1); // promises match what's built (ADR 0045, 0046)
+  expect(screen.queryByText('Coming soon')).toBeNull(); // everything listed is built (ADR 0045 to 0048)
   expect(screen.getByText(/^Free stays free/)).toBeOnTheScreen();
 
   await tap('Coming at launch ›');
