@@ -28,6 +28,7 @@ import {
 } from '@/features/player/result';
 import type { Item, Station } from '@/features/player/steps';
 import { coachLine, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
+import { momentLines, playerPill, TRACK_NAMES } from '@/features/tracks/words';
 import { keptNowLine, newBestLine } from '@/features/week/words';
 import { CAPPED_LINE, levelLine, levelShare, thousands, xpItemLine } from '@/features/xp/words';
 import type { Player } from '@/state/player';
@@ -35,6 +36,7 @@ import {
   Body,
   Card,
   Choice,
+  Heading,
   Label,
   LockInButton,
   OutlineButton,
@@ -140,6 +142,7 @@ export function PlayerView({
             <Text style={styles.exerciseName}>{item.exercise.exercise.name}</Text>
           ) : null}
           {setLabel(item, station) ? <Label>{setLabel(item, station)}</Label> : null}
+          {item.exercise.skill_track ? <Body muted>{playerPill(item.exercise.skill_track, item.exercise)}</Body> : null}
           <Text style={styles.target}>{targetText(item)}</Text>
           {coachLine(item) ? <Body muted>{coachLine(item)}</Body> : null}
           {working ? (
@@ -740,6 +743,14 @@ export function ResultView({
       <Body muted>
         {result.sets.length} {result.sets.length === 1 ? 'set' : 'sets'} logged.
       </Body>
+
+      {(result.tracks ?? []).map((moment) => (
+        <Card key={moment.track}>
+          <Label>{TRACK_NAMES[moment.track]}</Label>
+          <Heading>{momentLines(moment).title}</Heading>
+          <Body>{momentLines(moment).line}</Body>
+        </Card>
+      ))}
 
       {result.placements.length > 0 ? (
         <Card>

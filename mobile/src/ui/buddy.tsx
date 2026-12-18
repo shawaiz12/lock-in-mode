@@ -267,7 +267,11 @@ export function FinishBuddy({ result }: { result: SessionResult }) {
   const who = moment?.buddy ?? null;
   const look = useBuddy().data?.look;
   const xp = result.xp ?? null;
-  const kind = moment ? celebration(moment, !!xp && xp.after.level > xp.before.level, result.new_bests?.length ?? 0) : null;
+  const tracks = result.tracks ?? [];
+  const track = tracks.some((t) => t.done) ? 'done' : tracks.length > 0 ? 'step' : null;
+  const kind = moment
+    ? celebration(moment, !!xp && xp.after.level > xp.before.level, result.new_bests?.length ?? 0, track)
+    : null;
   // The firm buzz for a new stage and the comeback (level-up already buzzes in its card).
   useEffect(() => {
     if (kind === 'stage' || kind === 'back') celebrate();

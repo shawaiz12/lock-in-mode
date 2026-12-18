@@ -25,6 +25,7 @@ import { Pressable, Text, View } from 'react-native';
 import {
   getFocus,
   getOpenSessionOrNull,
+  getTracks,
   getOrCreatePlan,
   getProfileOrNull,
   type Plan,
@@ -34,6 +35,7 @@ import {
 } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { nextBlockLink, planFocusLine } from '@/features/focus/words';
+import { progressLine, TRACK_NAMES } from '@/features/tracks/words';
 import { hasProgress, type Journal } from '@/features/offline/journal';
 import { groupByWeek, routineLabel, statusLabel } from '@/features/plan/format';
 import { useJournal, useJournalStore } from '@/state/journal';
@@ -48,6 +50,7 @@ import {
   Choice,
   ErrorView,
   Gap,
+  Heading,
   Label,
   Loading,
   LockInButton,
@@ -201,6 +204,7 @@ function Week({ plan }: { plan: Plan }) {
       <WorldCard waiting={waiting} />
       <Tiles waiting={waiting} />
       <MuscleMapCard />
+      <TracksCard />
 
       <Gap size="s" />
       <Label>
@@ -339,6 +343,25 @@ function WorkoutRow({ workout, isNext }: { workout: WorkoutSummary; isNext: bool
       </View>
       {status ? <Text style={styles.status}>{status}</Text> : null}
     </Pressable>
+  );
+}
+
+/** Skill tracks running (ADR 0048): where they are, one line each. Only when one runs. */
+function TracksCard() {
+  const tracks = useQuery({ queryKey: keys.tracks, queryFn: getTracks });
+  const running = tracks.data?.tracks.filter((t) => t.active) ?? [];
+  if (running.length === 0) return null;
+  return (
+    <Card>
+      <Label>Skill tracks</Label>
+      {running.map((t) => (
+        <View key={t.track}>
+          <Heading>{TRACK_NAMES[t.track]}</Heading>
+          <Body muted>{progressLine(t)}</Body>
+        </View>
+      ))}
+      <TextButton title="See your tracks ›" onPress={() => router.push('/skill-tracks' as Href)} />
+    </Card>
   );
 }
 
