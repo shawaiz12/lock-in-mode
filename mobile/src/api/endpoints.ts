@@ -167,9 +167,18 @@ export async function getSplit(): Promise<SplitRead> {
   return unwrap(await api.GET('/api/v1/me/split'));
 }
 
-/** Switch to a ready-made split, or null for ours (free). A new block starts now. */
-export async function pickSplit(split: RoutineKind | null): Promise<SplitRead> {
-  return unwrap(await api.PUT('/api/v1/me/split', { body: { split } }));
+/** A new time per workout saved with a split (ADR 0049). null = no limit. */
+export type NewTime = { minutes: number | null };
+type SessionMinutes = NonNullable<Schemas['SplitWrite']['minutes_per_session']>;
+
+function timeBody(newTime?: NewTime): { minutes_per_session?: SessionMinutes | null } {
+  return newTime ? { minutes_per_session: newTime.minutes as SessionMinutes | null } : {};
+}
+
+/** Switch to a ready-made split, or null for ours (free), maybe with a new time per
+ * workout. A new block starts now. */
+export async function pickSplit(split: RoutineKind | null, newTime?: NewTime): Promise<SplitRead> {
+  return unwrap(await api.PUT('/api/v1/me/split', { body: { split, ...timeBody(newTime) } }));
 }
 
 /** The plan check for their own split, as they build it (free to try). */
@@ -177,9 +186,10 @@ export async function checkOwnSplit(days: SplitArea[][]): Promise<SplitCheck> {
   return unwrap(await api.POST('/api/v1/me/split/check', { body: { days } }));
 }
 
-/** Save their own split and start a new block with it (Pro). 409 split_check_failed. */
-export async function saveOwnSplit(days: SplitArea[][]): Promise<SplitRead> {
-  return unwrap(await api.PUT('/api/v1/me/split/custom', { body: { days } }));
+/** Save their own split, maybe with a new time per workout, and start a new block with
+ * it (Pro). 409 split_check_failed. */
+export async function saveOwnSplit(days: SplitArea[][], newTime?: NewTime): Promise<SplitRead> {
+  return unwrap(await api.PUT('/api/v1/me/split/custom', { body: { days, ...timeBody(newTime) } }));
 }
 
 /** Skill tracks (ADR 0048): every track's steps and their progress (free to look). */

@@ -180,15 +180,16 @@ const SPLIT: SplitRead = {
   current: 'upper_lower_ppl',
   split: null,
   options: [
-    { split: 'full_body', sessions: ['full_body', 'full_body', 'easy_cardio', 'full_body', 'easy_cardio'] },
-    { split: 'upper_lower', sessions: ['upper', 'lower', 'full_body', 'upper', 'lower'] },
-    { split: 'upper_lower_ppl', sessions: ['upper', 'lower', 'push', 'pull', 'legs'] },
+    { split: 'full_body', sessions: ['full_body', 'full_body', 'easy_cardio', 'full_body', 'easy_cardio'], longest_minutes: 58, cut: false, fits_in: 60 },
+    { split: 'upper_lower', sessions: ['upper', 'lower', 'full_body', 'upper', 'lower'], longest_minutes: 59, cut: false, fits_in: 60 },
+    { split: 'upper_lower_ppl', sessions: ['upper', 'lower', 'push', 'pull', 'legs'], longest_minutes: 88, cut: true, fits_in: 90 },
   ],
   can_build: true,
   custom: null,
-  start_from: [['chest', 'back', 'shoulders'], ['legs'], ['chest', 'shoulders'], ['back'], ['legs']],
+  start_from: [['chest', 'shoulders', 'triceps'], ['legs'], ['chest', 'shoulders', 'triceps'], ['back'], ['legs']],
   custom_fits: false,
   days_per_week: 5,
+  minutes_per_session: 60,
   pro: false,
 };
 const STEP = (slug: string, name: string, reps: number | null, seconds: number | null = null) => ({ slug, name, reps, seconds, sets: 2 });
@@ -233,18 +234,24 @@ const TRACKS: TracksRead = {
 };
 const MISSING: SplitCheck = {
   ok: false,
-  problems: [{ code: 'missing_area', text: 'Add arms to a day, so every muscle is trained.' }],
+  problems: [{ code: 'missing_area', text: 'Add biceps to a day, so every muscle is trained.' }],
   tips: [],
   week: [],
+  minutes_per_session: 60,
+  cut: false,
+  fits_in: 60,
 };
 const GOOD: SplitCheck = {
   ok: true,
   problems: [],
   tips: ['Chest and back once a week: twice usually grows faster.'],
   week: [
-    { weekday: 0, title: 'Chest, back, shoulders and arms', areas: ['chest', 'back', 'shoulders', 'arms'] },
-    { weekday: 1, title: 'Legs', areas: ['legs'] },
+    { weekday: 0, title: 'Back and biceps', areas: ['back', 'biceps'], minutes: 52, cut: false },
+    { weekday: 1, title: 'Legs', areas: ['legs'], minutes: 48, cut: false },
   ],
+  minutes_per_session: 60,
+  cut: false,
+  fits_in: 60,
 };
 
 const PRO: Pro = { ...FREE, pro: true, source: 'promo', ends_at: '2027-01-03T12:00:00Z' };
@@ -352,7 +359,7 @@ beforeEach(() => {
   api.pickFocus.mockImplementation(async (focus) => ({ ...PICKER_PRO, focus }));
   api.getSplit.mockResolvedValue(SPLIT);
   api.pickSplit.mockImplementation(async (split) => ({ ...SPLIT, split, current: split ?? 'upper_lower_ppl' }));
-  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('arms')) ? GOOD : MISSING));
+  api.checkOwnSplit.mockImplementation(async (days) => (days.some((d) => d.includes('biceps')) ? GOOD : MISSING));
   api.getTracks.mockResolvedValue(TRACKS);
   api.startTrack.mockImplementation(async (track, step) => ({
     ...TRACKS,

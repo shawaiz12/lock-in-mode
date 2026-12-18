@@ -1,9 +1,9 @@
 """Their own split (ADR 0047, Lock In Pro): the days they design, and the plan check. Pure.
 
-A day of their own split is a set of AREAS (legs, chest, back, shoulders, arms), or an easy
-day. The app still picks the exercises, sets and progression: each area brings its own
-slots (the bro split's per-muscle work, every head), so the generator works as for any
-other routine.
+A day of their own split is a set of AREAS (legs, chest, back, shoulders, triceps, biceps),
+or an easy day. The app still picks the exercises and progression: each area brings its own
+slots (every head), so the generator works as for any other routine. PPL and bro split days
+are built the same way (ADR 0049).
 
 The plan check BLOCKS only three things (his picks, 2026-12-17):
 - an area missing from the week;
@@ -12,8 +12,11 @@ The plan check BLOCKS only three things (his picks, 2026-12-17):
 - more hard days than their cap (3 for beginners and low-intensity users, ADR 0022).
 Everything else is a friendly tip.
 
-Areas that come back on more days get fewer slots each day, so the weekly amount stays
-about what one full day of that area gives (KB section 3: weekly volume, not daily).
+Depth (ADR 0049, his call, every level the same): by how many big areas (legs, chest,
+back, shoulders) share the day: one, 5 moves (+3 for triceps or biceps); two, 3 each (+2);
+three or more, 2 each (+2). 4 sets on a big area's first move, 3 on every other.
+Beginners lift lighter (3 reps in the tank), not less. An area on 2+ days gets about
+1.5 days' worth a week, shared out, its first move every day.
 """
 
 import math
@@ -24,7 +27,9 @@ from lock_in_mode_api.models.enums import (
     FitnessLevel,
     MovementSlot,
     MuscleHead,
+    RoutineKind,
     SessionKind,
+    ShoulderDay,
     SplitArea,
 )
 from lock_in_mode_api.training.templates import (
@@ -45,15 +50,31 @@ AREA_NAMES: dict[SplitArea, str] = {
     A.CHEST: "Chest",
     A.BACK: "Back",
     A.SHOULDERS: "Shoulders",
-    A.ARMS: "Arms",
+    A.TRICEPS: "Triceps",
+    A.BICEPS: "Biceps",
 }
+LEGACY_ARMS = "arms"  # saved before ADR 0049: biceps and triceps
+BIG_AREAS = frozenset({A.LEGS, A.CHEST, A.BACK, A.SHOULDERS})
+# Moves an area gets on its one day a week, by how many big areas share the day (his call,
+# ADR 0049): one big muscle (+ arms) is a deep day, 5 moves; two share it, 3 each; three or
+# more (an upper day, whole body), 2 each. Triceps or biceps: 3 next to one big muscle (or
+# alone), else 2.
+BIG_DEPTH = {1: 5, 2: 3}  # big areas on the day -> moves each; more: CROWDED_BIG_DEPTH
+CROWDED_BIG_DEPTH = 2
+SMALL_DEPTH = 3
+SMALL_DEPTH_CROWDED = 2
+LEAD_SETS = 4  # a big area's first move
+MOVE_SETS = 3  # every other move: never fewer, even when time is short
+REPEAT_SHARE = 1.5  # an area on 2+ days: about 1.5 days' worth a week, split between them
+MIN_PER_DAY = 2
 # What each area works hard, in the layout rules' words (routine.hard_muscles).
 AREA_MUSCLES: dict[SplitArea, frozenset[str]] = {
     A.LEGS: frozenset({"legs"}),
     A.CHEST: frozenset({"chest"}),
     A.BACK: frozenset({"back"}),
     A.SHOULDERS: frozenset({"shoulders"}),
-    A.ARMS: frozenset({"biceps", "triceps"}),
+    A.TRICEPS: frozenset({"triceps"}),
+    A.BICEPS: frozenset({"biceps"}),
 }
 # Each area's work, most important first: every head of its muscles (KB section 5).
 AREA_SLOTS: dict[SplitArea, Template] = {
@@ -62,26 +83,49 @@ AREA_SLOTS: dict[SplitArea, Template] = {
         Slot(M.HINGE),
         Slot(M.SINGLE_LEG),
         Slot(M.LEG_CURL),
+        Slot(M.LEG_EXTENSION),
         Slot(M.BRIDGE),
         Slot(M.CALVES),
     ),
-    A.CHEST: (CHEST_PRESS, INCLINE_PRESS, Slot(M.CHEST_FLY, H.CHEST_LOWER)),
+    A.CHEST: (
+        CHEST_PRESS,
+        INCLINE_PRESS,
+        Slot(M.CHEST_FLY, H.CHEST_LOWER),
+        Slot(
+            M.HORIZONTAL_PUSH, H.CHEST_LOWER, fallback=M.CHEST_FLY
+        ),  # a third press: machine, decline or dip
+        Slot(M.CHEST_FLY, H.CHEST_UPPER),
+    ),
     A.BACK: (
         VERTICAL_PULL,
         Slot(M.HORIZONTAL_PULL, H.MID_BACK),
+        Slot(M.HORIZONTAL_PULL),  # a second row, other grip or angle
         Slot(M.REAR_DELT, H.LOWER_TRAPS),
+        Slot(M.VERTICAL_PULL, fallback=M.HORIZONTAL_PULL),  # pullover or another pulldown
         Slot(M.TRAPS, H.UPPER_TRAPS),
         Slot(M.LOWER_BACK, fallback=M.HINGE),
     ),
-    A.SHOULDERS: (Slot(M.VERTICAL_PUSH), Slot(M.LATERAL_RAISE), Slot(M.REAR_DELT)),
-    A.ARMS: (
-        Slot(M.BICEPS, H.BICEPS_LONG),
+    A.SHOULDERS: (
+        Slot(M.VERTICAL_PUSH),
+        Slot(M.LATERAL_RAISE),
+        Slot(M.REAR_DELT),
+        Slot(M.TRAPS, H.UPPER_TRAPS),
+        Slot(M.LATERAL_RAISE),  # a second side-delt move
+    ),
+    A.TRICEPS: (
         Slot(M.TRICEPS, H.TRICEPS_LONG),
-        Slot(M.BICEPS, H.BICEPS_SHORT),
         Slot(M.TRICEPS, H.TRICEPS_LATERAL),
+        Slot(M.TRICEPS, H.TRICEPS_MEDIAL),
+    ),
+    A.BICEPS: (
+        Slot(M.BICEPS, H.BICEPS_LONG),
+        Slot(M.BICEPS, H.BICEPS_SHORT),
+        Slot(M.BICEPS, H.BRACHIALIS),
     ),
 }
-CORE = Slot(M.BRACE, optional=True)  # every day of their own split ends with core, if time
+# Every area-by-area day ends with core, and a legs day has calves, if time; 3 sets too.
+CORE = Slot(M.BRACE, optional=True, sets=MOVE_SETS)
+CALVES = Slot(M.CALVES, optional=True, sets=MOVE_SETS)
 
 BEGINNER_MAX_HARD_DAYS = 3
 SHORT_DAY_MINUTES = 30  # at or under this, 3+ areas a day get trimmed
@@ -90,13 +134,28 @@ CROWDED_DAY = 3
 type Day = tuple[SplitArea, ...]  # empty: an easy day
 
 
+def from_saved(day: Sequence[str]) -> Day:
+    """A saved day's areas. "arms" (saved before ADR 0049) is biceps and triceps."""
+    names = set(day)
+    if LEGACY_ARMS in names:
+        names |= {A.BICEPS.value, A.TRICEPS.value}
+    return tuple(area for area in AREA_ORDER if area.value in names)
+
+
 def normalize(day: Sequence[SplitArea]) -> Day:
     """Areas once each, in the order a session does them."""
     return tuple(area for area in AREA_ORDER if area in day)
 
 
 def title(day: Day) -> str:
-    """ "Chest, back and arms". Fits planned_workouts.title (40): 5 areas = 37 chars."""
+    """ "Chest and triceps". Fits planned_workouts.title (40): all six areas read "Whole
+    body", the five upper ones "Upper body", any other five "Whole body, no back"."""
+    missing = [a for a in AREA_ORDER if a not in day]
+    if not missing:
+        return "Whole body"
+    if len(missing) == 1:
+        gone = missing[0]
+        return "Upper body" if gone == A.LEGS else f"Whole body, no {AREA_NAMES[gone].lower()}"
     names = [AREA_NAMES[a] for a in day]
     names = [names[0], *(n.lower() for n in names[1:])] if names else names
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
@@ -106,24 +165,39 @@ def hard_muscles(day: Day) -> frozenset[str]:
     return frozenset().union(*(AREA_MUSCLES[a] for a in day)) if day else frozenset()
 
 
-def _area_slots(area: SplitArea, occurrence: int, count: int) -> list[Slot]:
+def depth(area: SplitArea, day: Day) -> int:
+    """Moves `area` gets on `day` (trained once a week): fewer when big areas share it."""
+    bigs = sum(1 for a in day if a in BIG_AREAS)
+    if area not in BIG_AREAS:
+        return SMALL_DEPTH if bigs <= 1 else SMALL_DEPTH_CROWDED
+    return BIG_DEPTH.get(bigs, CROWDED_BIG_DEPTH)
+
+
+def _area_slots(area: SplitArea, day: Day, occurrence: int, count: int) -> list[Slot]:
     """The slots one day gets of an area trained on `count` days (this is the
-    `occurrence`-th). One day: all of them. More days: a share each, rotating, so every
-    head comes up in the week. Always in priority order."""
+    `occurrence`-th). One day: its depth on `day`. More days: about 1.5 days' worth a week, shared
+    out (at least 2 a day), rotating so every head comes up in the week. The first move
+    has LEAD_SETS on a big area, every other MOVE_SETS. Always in priority order."""
     slots = AREA_SLOTS[area]
+    full = min(len(slots), depth(area, day))
     if count <= 1:
-        return list(slots)
-    step = math.ceil(len(slots) / count)
-    per_day = min(len(slots), step + (1 if len(slots) > 3 else 0))
-    picks = sorted({(occurrence * step + k) % len(slots) for k in range(per_day)})
-    return [slots[i] for i in picks]
+        chosen = list(slots[:full])
+    else:
+        weekly = math.ceil(full * REPEAT_SHARE)
+        per_day = min(full, max(MIN_PER_DAY, math.ceil(weekly / count)))
+        # The area's first move (squat, flat press, pulldown...) every day; the rest rotate.
+        rest = slots[1 : max(full, min(len(slots), weekly))]
+        turns = sorted({(occurrence * (per_day - 1) + k) % len(rest) for k in range(per_day - 1)})
+        chosen = [slots[0], *(rest[i] for i in turns)]
+    lead = LEAD_SETS if area in BIG_AREAS else MOVE_SETS
+    return [replace(slot, sets=lead if i == 0 else MOVE_SETS) for i, slot in enumerate(chosen)]
 
 
 def day_template(day: Day, occurrences: dict[SplitArea, tuple[int, int]]) -> Template:
     """One day's slots. `occurrences[area]` = (this day's turn, days in the week with it).
     Done area by area (big first, arms last); dropped round-robin when time is short, so
     each area keeps its first move longest (`keep`)."""
-    per_area = [_area_slots(area, *occurrences[area]) for area in day]
+    per_area = [_area_slots(area, day, *occurrences[area]) for area in day]
     keep: dict[tuple[int, int], int] = {}
     rank = 0
     for depth in range(max((len(s) for s in per_area), default=0)):
@@ -136,7 +210,10 @@ def day_template(day: Day, occurrences: dict[SplitArea, tuple[int, int]]) -> Tem
         for index, slots in enumerate(per_area)
         for depth, slot in enumerate(slots)
     ]
-    return (*ordered, replace(CORE, keep=rank))
+    extras = (
+        [CALVES] if A.LEGS in day and CALVES.movement not in {x.movement for x in ordered} else []
+    )
+    return (*ordered, *(replace(x, keep=rank + i) for i, x in enumerate([*extras, CORE])))
 
 
 def templates(days: Sequence[Day]) -> list[Template | None]:
@@ -160,17 +237,45 @@ def templates(days: Sequence[Day]) -> list[Template | None]:
 SESSION_AREAS: dict[SessionKind, Day] = {
     SessionKind.FULL_BODY: AREA_ORDER,
     SessionKind.CIRCUIT: AREA_ORDER,
-    SessionKind.UPPER: (A.CHEST, A.BACK, A.SHOULDERS, A.ARMS),
+    SessionKind.UPPER: (A.CHEST, A.BACK, A.SHOULDERS, A.TRICEPS, A.BICEPS),
     SessionKind.LOWER: (A.LEGS,),
-    SessionKind.PUSH: (A.CHEST, A.SHOULDERS, A.ARMS),
-    SessionKind.PULL: (A.BACK, A.ARMS),
+    SessionKind.PUSH: (A.CHEST, A.SHOULDERS, A.TRICEPS),
+    SessionKind.PULL: (A.BACK, A.BICEPS),
     SessionKind.LEGS: (A.LEGS,),
     SessionKind.BRO_CHEST: (A.CHEST,),
     SessionKind.BRO_BACK: (A.BACK,),
     SessionKind.BRO_LEGS: (A.LEGS,),
     SessionKind.BRO_SHOULDERS: (A.SHOULDERS,),
-    SessionKind.BRO_ARMS: (A.ARMS,),
+    SessionKind.BRO_ARMS: (A.TRICEPS, A.BICEPS),
 }
+
+
+# Ready-made routines whose days are built area by area too (ADR 0049, his pick): the
+# push, pull and legs days of PPL and UL+PPL, and every bro split day.
+DEEP_ROUTINES = frozenset(
+    {RoutineKind.PUSH_PULL_LEGS, RoutineKind.UPPER_LOWER_PPL, RoutineKind.BRO_SPLIT}
+)
+DEEP_KINDS = frozenset(
+    {
+        SessionKind.PUSH,
+        SessionKind.PULL,
+        SessionKind.LEGS,
+        SessionKind.BRO_CHEST,
+        SessionKind.BRO_BACK,
+        SessionKind.BRO_LEGS,
+        SessionKind.BRO_SHOULDERS,
+        SessionKind.BRO_ARMS,
+    }
+)
+
+
+def deep_areas(kind: SessionKind, shoulder_day: ShoulderDay) -> Day:
+    """A deep day's areas. PPL shoulders go where they asked (push day or legs day)."""
+    if kind == SessionKind.PUSH and shoulder_day == ShoulderDay.LEGS:
+        return (A.CHEST, A.TRICEPS)
+    if kind == SessionKind.LEGS and shoulder_day == ShoulderDay.LEGS:
+        return (A.LEGS, A.SHOULDERS)
+    return SESSION_AREAS[kind]
 
 
 def areas_of(kind: SessionKind, areas: Day = ()) -> Day:
@@ -244,6 +349,7 @@ def check(
         )
 
     once = [AREA_NAMES[a] for a in AREA_ORDER if sum(1 for d in hard if a in d) == 1]
+    once = [*once[:1], *(name.lower() for name in once[1:])]  # "Legs, chest and back"
     if once and len(hard) >= 3:
         tips.append(f"{_join(once)} once a week: twice usually grows faster.")
     if level == FitnessLevel.BEGINNER:

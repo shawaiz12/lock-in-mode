@@ -3,11 +3,25 @@
 from pydantic import BaseModel, Field
 
 from lock_in_mode_api.models.enums import RoutineKind, SessionKind, SplitArea
+from lock_in_mode_api.schemas.profile import SessionMinutes
+
+MINUTES_WRITE = (
+    "Also change their time per workout (ADR 0049), e.g. to `fits_in`. Leave it out to keep "
+    "it; null = no limit."
+)
 
 
 class SplitOption(BaseModel):
     split: RoutineKind
     sessions: list[SessionKind] = Field(description="One week, in the order they come.")
+    longest_minutes: int | None = Field(
+        description="Its longest day in full, warm-up to cool-down. null: no strength day."
+    )
+    cut: bool = Field(description="Their time per workout leaves moves out of some days.")
+    fits_in: int | None = Field(
+        description="The shortest time per workout that keeps every day whole. null: no "
+        "limit (or no time set)."
+    )
 
 
 class SplitProblem(BaseModel):
@@ -22,6 +36,10 @@ class SplitWeekDay(BaseModel):
     weekday: int = Field(description="0 = Monday … 6 = Sunday: the day the app suggests.")
     title: str
     areas: list[SplitArea] = Field(description="Empty: an easy day (a walk).")
+    minutes: int | None = Field(
+        description="About how long the day takes in full. null: an easy day."
+    )
+    cut: bool = Field(description="Their time per workout leaves moves out of this day.")
 
 
 class SplitCheckRead(BaseModel):
@@ -33,6 +51,12 @@ class SplitCheckRead(BaseModel):
     week: list[SplitWeekDay] = Field(
         description="How the app would lay it out (it may move days so no muscle works two "
         "days in a row). Empty when it can't."
+    )
+    minutes_per_session: int | None = Field(description="Their time per workout. null: no limit.")
+    cut: bool = Field(description="Their time per workout leaves moves out of some days.")
+    fits_in: int | None = Field(
+        description="The shortest time per workout that keeps every day whole. null: no "
+        "limit (or no time set)."
     )
 
 
@@ -55,6 +79,7 @@ class SplitRead(BaseModel):
         description="The saved own split is for the days they train now and passes the check."
     )
     days_per_week: int
+    minutes_per_session: int | None = Field(description="Their time per workout. null: no limit.")
     pro: bool
 
 
@@ -63,6 +88,7 @@ class SplitWrite(BaseModel):
         description="One of `options`, or null to let the app choose. Their own split: "
         "PUT /me/split/custom."
     )
+    minutes_per_session: SessionMinutes | None = Field(default=None, description=MINUTES_WRITE)
 
 
 class CustomSplitWrite(BaseModel):
@@ -70,3 +96,4 @@ class CustomSplitWrite(BaseModel):
         description="One entry per training day (as many as days_per_week). Empty list: an "
         "easy day."
     )
+    minutes_per_session: SessionMinutes | None = Field(default=None, description=MINUTES_WRITE)

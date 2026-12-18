@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import Event, Plan, PlannedWorkout, Profile
-from lock_in_mode_api.models.enums import EventName
+from lock_in_mode_api.models.enums import EventName, RoutineKind
 from lock_in_mode_api.seed.loader import load_exercises
 from lock_in_mode_api.seed.schema import load_library
 from lock_in_mode_api.services import plans as plan_service
@@ -31,7 +31,7 @@ GYM5: dict[str, Any] = {
     "days_per_week": 5,
     "minutes_per_session": 60,
 }
-OWN = [["chest", "shoulders", "arms"], ["legs"], ["back", "arms"], ["legs"], []]
+OWN = [["chest", "shoulders", "triceps"], ["legs"], ["back", "biceps"], ["legs"], []]
 
 type Headers = dict[str, str]
 type Json = dict[str, Any]
@@ -97,10 +97,10 @@ async def test_the_split_screen(client: AsyncClient, guest: Headers) -> None:
     # The builder starts from the week they have (upper/lower + push pull legs).
     assert sorted(map(tuple, body["start_from"])) == sorted(
         [
-            ("chest", "back", "shoulders", "arms"),
+            ("chest", "back", "shoulders", "triceps", "biceps"),
             ("legs",),
-            ("chest", "shoulders", "arms"),
-            ("back", "arms"),
+            ("chest", "shoulders", "triceps"),
+            ("back", "biceps"),
             ("legs",),
         ]
     )
@@ -164,7 +164,7 @@ async def test_the_check_is_free_and_says_why(client: AsyncClient, guest: Header
     assert got["problems"] == [
         {
             "code": "missing_area",
-            "text": "Add shoulders and arms to a day, so every muscle is trained.",
+            "text": "Add shoulders, triceps and biceps to a day, so every muscle is trained.",
         }
     ]
     assert got["week"] == []
@@ -173,7 +173,7 @@ async def test_the_check_is_free_and_says_why(client: AsyncClient, guest: Header
     assert (fine["ok"], fine["problems"]) == (True, [])
     assert any("once a week" in tip for tip in fine["tips"])
     assert sorted(d["title"] for d in fine["week"]) == sorted(
-        ["Chest, shoulders and arms", "Legs", "Back and arms", "Legs", "Easy walk"]
+        ["Chest, shoulders and triceps", "Legs", "Back and biceps", "Legs", "Easy walk"]
     )
     weekdays = [d["weekday"] for d in fine["week"]]
     assert weekdays == sorted(weekdays) and len(set(weekdays)) == 5
@@ -200,14 +200,17 @@ async def test_their_own_split_with_pro(
     assert (body["split"], body["current"], body["custom_fits"]) == ("custom", "custom", True)
     plan = await _plan(client, guest)
     assert plan["routine_kind"] == "custom"
-    assert {"Chest, shoulders and arms", "Legs", "Back and arms", "Easy walk"} <= await _titles(
-        db_session, plan["id"]
-    )
+    assert {
+        "Chest, shoulders and triceps",
+        "Legs",
+        "Back and biceps",
+        "Easy walk",
+    } <= await _titles(db_session, plan["id"])
     assert (await _events(db_session))[-1] == {"split": "custom", "custom": OWN}
 
     bad = await client.put(f"{SPLIT}/custom", json={"days": [["chest"]] * 5}, headers=guest)
     assert (bad.status_code, bad.json()["code"]) == (409, "split_check_failed")
-    assert bad.json()["detail"].startswith("Add legs, back, shoulders and arms")
+    assert bad.json()["detail"].startswith("Add legs, back, shoulders, triceps and biceps")
     assert (await _plan(client, guest))["id"] == plan["id"]  # nothing changed
 
 
@@ -266,3 +269,107 @@ async def test_plans_built_before_stay_current(
     profile = await db_session.get(Profile, plan.user_id)
     assert profile is not None
     assert not await plan_service.is_out_of_date(db_session, profile)
+
+
+async def test_a_split_saved_with_arms_still_loads(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    """Saved before ADR 0049: "arms" reads as triceps and biceps, and the plan builds."""
+    user_id = await _user_id(client, guest)
+    await pro.grant_promo(db_session, user_id, 60)
+    profile = await db_session.get(Profile, user_id)
+    assert profile is not None
+    profile.split = RoutineKind.CUSTOM
+    profile.custom_split = [["chest", "arms"], ["legs"], ["back", "arms"], ["legs"], ["shoulders"]]
+    await db_session.flush()
+
+    body = (await client.get(SPLIT, headers=guest)).json()
+    assert body["custom"][0] == ["chest", "triceps", "biceps"]
+    assert body["custom_fits"] is True
+    while (current := await _plan(client, guest))["next_workout_id"] is not None:
+        await client.post(f"/api/v1/workouts/{current['next_workout_id']}/skip", headers=guest)
+    started = (await client.post(PLANS, headers=guest)).json()
+    assert started["routine_kind"] == "custom"
+    assert "Chest, triceps and biceps" in await _titles(db_session, started["id"])
+
+
+# --- ADR 0049: how long each day takes, and raising the time with the split ---------------
+
+HIS = [["chest", "triceps"], ["back", "biceps"], ["legs"], ["shoulders", "triceps", "biceps"]]
+
+
+async def _his_days(client: AsyncClient, guest: Headers) -> None:
+    profile = (await client.get("/api/v1/me/profile", headers=guest)).json()
+    changes = {"days_per_week": 4, "minutes_per_session": 45}
+    body = {k: profile[k] for k in GYM5} | changes
+    assert (await client.put("/api/v1/me/profile", json=body, headers=guest)).is_success
+
+
+async def test_the_check_says_how_long_each_day_takes(client: AsyncClient, guest: Headers) -> None:
+    """45 minutes cuts his days; 75 keeps them whole: shown before saving."""
+    await _his_days(client, guest)
+    check = (await client.post(f"{SPLIT}/check", json={"days": HIS}, headers=guest)).json()
+    assert check["ok"] is True
+    assert (check["minutes_per_session"], check["cut"]) == (45, True)
+    assert check["fits_in"] in (60, 75, 90)
+    days = {d["title"]: d for d in check["week"]}
+    shoulders = days["Shoulders, triceps and biceps"]
+    assert shoulders["minutes"] > 45 and shoulders["cut"] is True  # noqa: PLR2004
+    # At the time it suggests, nothing is cut; with no limit, nothing either.
+    fits = {"days": HIS, "minutes_per_session": check["fits_in"]}
+    at_fit = (await client.post(f"{SPLIT}/check", json=fits, headers=guest)).json()
+    assert at_fit["cut"] is False and not any(d["cut"] for d in at_fit["week"])
+    assert at_fit["fits_in"] == check["fits_in"]
+    free = {"days": HIS, "minutes_per_session": None}
+    no_limit = (await client.post(f"{SPLIT}/check", json=free, headers=guest)).json()
+    assert (no_limit["cut"], no_limit["fits_in"], no_limit["minutes_per_session"]) == (
+        False,
+        None,
+        None,
+    )
+
+
+async def test_saving_with_a_new_time_keeps_the_days_whole(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    await _his_days(client, guest)
+    await pro.grant_promo(db_session, await _user_id(client, guest), 60)
+    fits_in = (await client.post(f"{SPLIT}/check", json={"days": HIS}, headers=guest)).json()[
+        "fits_in"
+    ]
+    body = {"days": HIS, "minutes_per_session": fits_in}
+    got = await client.put(f"{SPLIT}/custom", json=body, headers=guest)
+    assert got.status_code == 200, got.text
+    assert got.json()["minutes_per_session"] == fits_in
+    profile = (await client.get("/api/v1/me/profile", headers=guest)).json()
+    assert profile["minutes_per_session"] == fits_in
+    # The chest day: 5 chest moves and 3 triceps, none cut.
+    plan = await _plan(client, guest)
+    workout_id = next(w["id"] for w in plan["workouts"] if w["title"] == "Chest and triceps")
+    detail = (await client.get(f"/api/v1/workouts/{workout_id}", headers=guest)).json()
+    main = detail["main"]
+    assert len(main) >= 8 and all(e["sets"] >= 3 for e in main)  # noqa: PLR2004
+
+    # Left out: the time stays as it is.
+    again = await client.put(f"{SPLIT}/custom", json={"days": HIS}, headers=guest)
+    assert again.json()["minutes_per_session"] == fits_in
+
+
+async def test_a_ready_made_split_with_a_new_time(client: AsyncClient, guest: Headers) -> None:
+    """Bro split days are 5 moves deep: the options say how long, and the pick can raise
+    the time (a new block starts with it)."""
+    body = (await client.get(SPLIT, headers=guest)).json()
+    bro = next(o for o in body["options"] if o["split"] == "bro_split")
+    assert bro["longest_minutes"] > 0
+    before = await _plan(client, guest)
+    got = await client.put(
+        SPLIT, json={"split": "bro_split", "minutes_per_session": 90}, headers=guest
+    )
+    assert got.status_code == 200, got.text
+    assert (got.json()["split"], got.json()["minutes_per_session"]) == ("bro_split", 90)
+    assert (await _plan(client, guest))["id"] != before["id"]
+    # Only the time changes: still a new block.
+    retimed = await client.put(
+        SPLIT, json={"split": "bro_split", "minutes_per_session": 75}, headers=guest
+    )
+    assert retimed.json()["minutes_per_session"] == 75  # noqa: PLR2004

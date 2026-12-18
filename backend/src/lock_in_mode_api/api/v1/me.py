@@ -339,12 +339,19 @@ async def read_split(user: CurrentUser, session: DbSession) -> SplitRead:
         raise ProfileNotFound("Finish onboarding first") from exc
 
 
+def _new_time(body: SplitWrite | CustomSplitWrite) -> split_service.NewTime | None:
+    """Sent: change their time per workout too (null = no limit). Left out: keep it."""
+    if "minutes_per_session" not in body.model_fields_set:
+        return None
+    return split_service.NewTime(body.minutes_per_session)
+
+
 @router.put("/split")
 async def pick_split(user: CurrentUser, body: SplitWrite, session: DbSession) -> SplitRead:
     """Switch to a ready-made split, or null to let the app choose (free). Like changing an
     answer, a new block starts now. 409 `split_not_available` when it isn't in `options`."""
     try:
-        return await split_service.pick(session, user.id, body.split)
+        return await split_service.pick(session, user.id, body.split, _new_time(body))
     except split_service.SplitNotAvailableError as exc:
         raise SplitNotAvailable("That split doesn't fit your days, time, kit or level") from exc
     except profile_service.ProfileNotFoundError as exc:
@@ -360,7 +367,7 @@ async def check_split(
         profile = await profile_service.get_profile(session, user.id)
     except profile_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
-    return split_service.check(profile, body.days)
+    return await split_service.check(session, profile, body.days, _new_time(body))
 
 
 @router.put("/split/custom")
@@ -368,7 +375,7 @@ async def save_custom_split(user: ProUser, body: CustomSplitWrite, session: DbSe
     """Save their own split and start a new block with it (Pro). 409 `split_check_failed`
     when the plan check blocks it (the detail says why)."""
     try:
-        return await split_service.save_custom(session, user.id, body.days)
+        return await split_service.save_custom(session, user.id, body.days, _new_time(body))
     except split_service.SplitCheckFailedError as exc:
         raise SplitCheckFailed(exc.text) from exc
     except profile_service.ProfileNotFoundError as exc:

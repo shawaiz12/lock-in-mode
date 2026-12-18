@@ -21,6 +21,7 @@ class Slot:
     optional: bool = False  # "(if time)": added only when the session has room
     light: bool = False  # bro split's "second light touch": 2 sets
     fallback: MovementSlot | None = None  # used when nothing fits the slot
+    sets: int | None = None  # set by the day (ADR 0049: 4 on an area's first move, else 3)
     keep: int | None = None  # drop priority when time is short: lower is kept longer.
     # None = the slot's position. Lets the order we *do* exercises differ from the order
     # we *drop* them (push day keeps triceps over a chest fly; KB worked example 3).
