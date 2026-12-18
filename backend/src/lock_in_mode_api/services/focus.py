@@ -35,7 +35,7 @@ async def extra_sets(session: AsyncSession, user_id: uuid.UUID) -> dict[Focus, i
     "+4 sets a week" is true every week."""
     profile = await get_profile(session, user_id)
     answers = PlanAnswers.of(profile)
-    routine = choose_routine(answers)
+    routine = choose_routine(answers, own_split=await pro_service.is_pro(session, user_id))
     library = await plan_service.exercise_library(session)
     number = await plan_service.next_block_number(session, user_id)
     rungs = await plan_service.rungs_of(session, user_id)

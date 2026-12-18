@@ -72,6 +72,7 @@ class RoutineKind(StrEnum):
     BRO_SPLIT = "bro_split"
     STRENGTH_AND_CARDIO = "strength_and_cardio"  # lose fat, 4+ days
     CIRCUITS_AND_CARDIO = "circuits_and_cardio"  # improve stamina
+    CUSTOM = "custom"  # ADR 0047: their own split (Lock In Pro)
 
 
 class SessionKind(StrEnum):
@@ -94,6 +95,18 @@ class SessionKind(StrEnum):
     LONG_CARDIO = "long_cardio"
     EASY_CARDIO = "easy_cardio"
     MOBILITY = "mobility"
+    CUSTOM = "custom"  # ADR 0047: a day of their own split; its areas say what it trains
+
+
+class SplitArea(StrEnum):
+    """What a day of their own split trains (ADR 0047). Done in this order in a session:
+    big muscles first, arms last (triceps after chest, biceps after back)."""
+
+    LEGS = "legs"
+    CHEST = "chest"
+    BACK = "back"
+    SHOULDERS = "shoulders"
+    ARMS = "arms"
 
 
 class WorkoutFormat(StrEnum):
@@ -171,6 +184,7 @@ class EventName(StrEnum):
     ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
     BUDDY_DRESSED = "buddy_dressed"  # ADR 0045: a new look saved in the wardrobe
     FOCUS_PICKED = "focus_picked"  # ADR 0046: a focus saved for the next blocks
+    SPLIT_CHANGED = "split_changed"  # ADR 0047: a ready-made split picked, or their own saved
 
 
 class Buddy(StrEnum):

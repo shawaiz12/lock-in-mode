@@ -23,6 +23,7 @@ from lock_in_mode_api.models.enums import (
 )
 from lock_in_mode_api.training import conditioning
 from lock_in_mode_api.training import focus as focus_rules
+from lock_in_mode_api.training import split as split_rules
 from lock_in_mode_api.training.picker import Picker
 from lock_in_mode_api.training.plan_types import (
     MAIN_BLOCK_MINUTES,
@@ -230,14 +231,17 @@ def _fit(
 
 def _strength_main(
     answers: BuildInputs,
-    kind: SessionKind,
+    session: PlannedSession,
     letter: str,
     picker: Picker,
     budget_seconds: float | None,
 ) -> list[PlannedExercise]:
     """The main block of a strength session: slots → picks → numbers → fitted."""
+    kind = session.kind
     fmt = workout_format(kind, answers.minutes_per_session)
-    slots = template(kind, letter, answers.shoulder_day)
+    slots = (
+        session.slots if session.slots is not None else template(kind, letter, answers.shoulder_day)
+    )
 
     used: set[str] = set()
     required: list[tuple[int, PlannedExercise]] = []
@@ -387,11 +391,15 @@ def build_session(
     kind = session.kind
     finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
     main_budget = main_budget_seconds(answers, session)
-    title = TITLES[kind] + (f" {letter}" if letter else "")
+    title = (
+        split_rules.title(session.areas)
+        if kind == S.CUSTOM
+        else TITLES[kind] + (f" {letter}" if letter else "")
+    )
 
     if kind in STRENGTH_KINDS:
         fmt = workout_format(kind, minutes)
-        main = _strength_main(answers, kind, letter, picker, main_budget)
+        main = _strength_main(answers, session, letter, picker, main_budget)
         if first_workout:
             main = _mark_tests(main, picker)
     elif kind == S.HIIT:

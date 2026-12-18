@@ -225,6 +225,22 @@ class FocusDoesntFit(ApiError):
     title = "No room for this focus"
 
 
+class SplitNotAvailable(ApiError):
+    """PUT /me/split with a split that isn't one of their options (ADR 0047)."""
+
+    status_code = 409
+    code = "split_not_available"
+    title = "That split isn't available"
+
+
+class SplitCheckFailed(ApiError):
+    """PUT /me/split/custom with days the plan check blocks (ADR 0047)."""
+
+    status_code = 409
+    code = "split_check_failed"
+    title = "Your split needs a change"
+
+
 class NotNextWorkout(ApiError):
     """Only the next workout in the queue can be skipped (ADR 0017)."""
 

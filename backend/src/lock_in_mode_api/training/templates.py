@@ -251,7 +251,8 @@ LETTERED: dict[SessionKind, dict[str, Template]] = {
     S.CIRCUIT: CIRCUIT,
 }
 
-STRENGTH_KINDS = frozenset(LETTERED) | {S.PUSH, S.PULL, S.LEGS} | frozenset(BRO)
+# CUSTOM: a day of their own split (ADR 0047); its slots come with the session (split.py).
+STRENGTH_KINDS = frozenset(LETTERED) | {S.PUSH, S.PULL, S.LEGS, S.CUSTOM} | frozenset(BRO)
 
 
 def template(kind: SessionKind, letter: str, shoulder_day: ShoulderDay) -> Template:

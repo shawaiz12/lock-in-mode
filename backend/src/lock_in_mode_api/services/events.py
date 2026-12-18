@@ -24,6 +24,7 @@ from lock_in_mode_api.models.enums import (
     Focus,
     ProPlacement,
     ProPlan,
+    RoutineKind,
     SessionKind,
 )
 
@@ -228,6 +229,21 @@ async def focus_picked(session: AsyncSession, user_id: uuid.UUID, focus: Focus |
     """A focus saved for the next blocks (ADR 0046): which areas people want to grow."""
     await _record(
         session, user_id, EventName.FOCUS_PICKED, {"focus": None if focus is None else focus.value}
+    )
+
+
+async def split_changed(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    split: RoutineKind | None,
+    custom: list[list[str]] | None,
+) -> None:
+    """A ready-made split picked, or their own saved (ADR 0047): which shapes people want."""
+    await _record(
+        session,
+        user_id,
+        EventName.SPLIT_CHANGED,
+        {"split": None if split is None else split.value, "custom": custom},
     )
 
 

@@ -38,6 +38,7 @@ from lock_in_mode_api.models.enums import (
     Focus,
     MovementSlot,
     PlanEndReason,
+    RoutineKind,
     WorkoutFormat,
     WorkoutPart,
     WorkoutStatus,
@@ -249,13 +250,14 @@ async def level_up_offer(
     number = await next_block_number(session, user_id)
     first_block = await test_still_needed(session, user_id)
     focus = await focus_for_new_block(session, user_id)
+    own_split = await pro_service.is_pro(session, user_id)
 
     def shape(level: FitnessLevel) -> level_up_rules.WeekShape:
         # Built exactly as POST /plans would build the next block (see _add_plan).
         answers = replace(PlanAnswers.of(profile), level=level)
         block = build_block(
             answers,
-            choose_routine(answers),
+            choose_routine(answers, own_split=own_split),
             library,
             BUILD_WEEKS,
             first_block=first_block,
@@ -694,7 +696,8 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
     """Generate the next block from these answers and add it (the caller commits)."""
     library = await exercise_library(session)
     block_number = await next_block_number(session, user_id)
-    routine = choose_routine(answers)
+    # Their own split is Lock In Pro, checked when the block is built (ADR 0047).
+    routine = choose_routine(answers, own_split=await pro_service.is_pro(session, user_id))
     focus = await focus_for_new_block(session, user_id)
     block = build_block(
         answers,
@@ -1010,7 +1013,8 @@ async def rebuild_pending(
     excluded = await excluded_of(session, user_id)
     block = build_block(
         answers,
-        choose_routine(answers),
+        # A block built as their own split stays theirs, Pro or not (ADR 0047).
+        choose_routine(answers, own_split=plan.routine_kind == RoutineKind.CUSTOM),
         library,
         BUILD_WEEKS,
         first_block=False,

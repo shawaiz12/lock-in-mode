@@ -19,8 +19,11 @@ from lock_in_mode_api.models.enums import (
     RoutineKind,
     SessionKind,
     ShoulderDay,
+    SplitArea,
 )
+from lock_in_mode_api.training import split as split_rules
 from lock_in_mode_api.training.routine_rules import RoutineInputs, bro_split_available
+from lock_in_mode_api.training.templates import Template
 
 S = SessionKind
 
@@ -50,12 +53,18 @@ class PlanInputs(RoutineInputs, Protocol):
     def prefers_bro_split(self) -> bool: ...
     @property
     def shoulder_day(self) -> ShoulderDay: ...
+    @property
+    def split(self) -> RoutineKind | None: ...  # ADR 0047: a split they picked; None = ours
+    @property
+    def custom_split(self) -> Sequence[Sequence[str]] | None: ...  # their own days' areas
 
 
 @dataclass(frozen=True)
 class PlannedSession:
     kind: SessionKind
     finisher: bool = False  # 4 to 8 minutes of intervals after strength (lose fat, 2-3 days)
+    areas: tuple[SplitArea, ...] = ()  # CUSTOM only: what this day of their split trains
+    slots: Template | None = None  # CUSTOM only: the day's slots (split.templates)
 
 
 @dataclass(frozen=True)
@@ -90,8 +99,13 @@ _HARD_MUSCLES: dict[SessionKind, frozenset[str]] = {
 EASY_KINDS = frozenset({S.STEADY_CARDIO, S.LONG_CARDIO, S.EASY_CARDIO, S.MOBILITY})
 
 
-def hard_muscles(kind: SessionKind, shoulder_day: ShoulderDay) -> frozenset[str]:
-    """Muscle groups a session trains hard. Push and legs depend on where shoulders go."""
+def hard_muscles(
+    kind: SessionKind, shoulder_day: ShoulderDay, areas: Sequence[SplitArea] = ()
+) -> frozenset[str]:
+    """Muscle groups a session trains hard. Push and legs depend on where shoulders go;
+    a day of their own split, on its areas."""
+    if kind == S.CUSTOM:
+        return split_rules.hard_muscles(tuple(areas))
     shoulders_on_legs = shoulder_day == ShoulderDay.LEGS
     if kind == S.PUSH:
         base = frozenset({"chest", "triceps"})
@@ -109,9 +123,19 @@ def is_hard(kind: SessionKind) -> bool:
 
 
 def _valid_week(
-    kinds: Sequence[SessionKind], days: Sequence[int], beginner: bool, shoulder_day: ShoulderDay
+    sessions: Sequence[PlannedSession],
+    days: Sequence[int],
+    beginner: bool,
+    shoulder_day: ShoulderDay,
 ) -> bool:
-    by_day: dict[int, SessionKind] = dict(zip(days, kinds, strict=True))
+    by_day: dict[int, SessionKind] = {d: s.kind for d, s in zip(days, sessions, strict=True)}
+    areas: dict[int, tuple[SplitArea, ...]] = {
+        d: s.areas for d, s in zip(days, sessions, strict=True)
+    }
+
+    def muscles(day: int) -> frozenset[str]:
+        return hard_muscles(by_day[day], shoulder_day, areas[day])
+
     if DAYS_IN_WEEK - len(days) < 1:
         return False  # at least one full rest day for everyone
     if (
@@ -124,13 +148,14 @@ def _valid_week(
         tomorrow = by_day.get((day + 1) % DAYS_IN_WEEK)  # Sunday runs into next Monday
         if today is None or tomorrow is None:
             continue
-        if hard_muscles(today, shoulder_day) & hard_muscles(tomorrow, shoulder_day):
+        tomorrow_day = (day + 1) % DAYS_IN_WEEK
+        if muscles(day) & muscles(tomorrow_day):
             return False  # same muscle hard on back-to-back days
         if beginner and is_hard(today) and is_hard(tomorrow):
             return False  # beginners rest or go easy after every hard day
         if today == S.HIIT and tomorrow == S.HIIT:
             return False  # no two HIIT days in a row
-        if today == S.HIIT and "legs" in hard_muscles(tomorrow, shoulder_day):
+        if today == S.HIIT and "legs" in muscles(tomorrow_day):
             return False  # no HIIT the day before legs
     return True
 
@@ -151,14 +176,14 @@ def lay_out_week(
     Tries the given order on the KB's example days first, then other days, then other
     orders. At most 720 orders x 35 day choices, so brute force is fine and easy to trust.
     """
-    seen: set[tuple[SessionKind, ...]] = set()
+    seen: set[tuple[tuple[SessionKind, tuple[SplitArea, ...]], ...]] = set()
     for order in permutations(sessions):
-        kinds = tuple(s.kind for s in order)
-        if kinds in seen:
+        key = tuple((s.kind, s.areas) for s in order)
+        if key in seen:
             continue
-        seen.add(kinds)
+        seen.add(key)
         for days in _day_options(len(order)):
-            if _valid_week(kinds, days, beginner, shoulder_day):
+            if _valid_week(order, days, beginner, shoulder_day):
                 return tuple(order), days
     raise ValueError(f"No week layout keeps the rules for {[s.kind.value for s in sessions]}")
 
@@ -193,6 +218,123 @@ def _three_hard_days_max(
     return False
 
 
+# --- picking a split yourself (ADR 0047) ---------------------------------------------
+
+SPLIT_GOALS = frozenset({Goal.BUILD_MUSCLE, Goal.STRENGTH})
+READY_MADE_REASONS: dict[RoutineKind, str] = {
+    RoutineKind.FULL_BODY: "Full body, as you chose: 3 hard days that each train everything, "
+    "easy cardio on the others.",
+    RoutineKind.UPPER_LOWER: "Upper/lower, as you chose: each half of your body twice a week.",
+    RoutineKind.UPPER_LOWER_PPL: "Upper/lower plus push pull legs, as you chose.",
+    RoutineKind.PUSH_PULL_LEGS: "Push pull legs, as you chose: each muscle twice a week.",
+    RoutineKind.BRO_SPLIT: "Bro split, as you chose: one body part a day, plus a light second "
+    "dose of each muscle later in the week so nothing is trained only once.",
+}
+
+
+def _ppl_allowed(answers: PlanInputs) -> bool:
+    long_enough = (
+        answers.minutes_per_session is None or answers.minutes_per_session >= PPL_MIN_MINUTES
+    )
+    return _can_pull(answers) and long_enough and answers.goal != Goal.STRENGTH
+
+
+def split_options(answers: PlanInputs) -> tuple[RoutineKind, ...]:
+    """Ready-made splits they may switch to (free, ADR 0047): only what the rules allow for
+    their goal, days, time, kit and level. Empty: their week has one right shape (beginners
+    and low intensity: 3 hard days of full body; short sessions; 2-3 days; goals whose
+    week is set by the goal: lose fat, stamina, stay active)."""
+    days = answers.days_per_week
+    minutes = answers.minutes_per_session
+    if (
+        answers.goal not in SPLIT_GOALS
+        or answers.level == FitnessLevel.BEGINNER
+        or answers.needs_low_intensity
+        or days <= BEGINNER_MAX_HARD_DAYS
+        or (minutes is not None and minutes <= SHORT_SESSION_MINUTES)
+    ):
+        return ()
+    options = [RoutineKind.FULL_BODY, RoutineKind.UPPER_LOWER]
+    if days == 5 and _ppl_allowed(answers):
+        options.append(RoutineKind.UPPER_LOWER_PPL)
+    if days == 6 and _ppl_allowed(answers):  # noqa: PLR2004 - PPL twice a week
+        options.append(RoutineKind.PUSH_PULL_LEGS)
+    if bro_split_available(answers):
+        options.append(RoutineKind.BRO_SPLIT)
+    return tuple(options)
+
+
+def _ready_made(answers: PlanInputs, kind: RoutineKind) -> list[SessionKind]:
+    """The week of a ready-made split for their days (only for kinds in split_options)."""
+    days = answers.days_per_week
+    match kind:
+        case RoutineKind.FULL_BODY:
+            return _fill_with_easy([S.FULL_BODY] * BEGINNER_MAX_HARD_DAYS, days)
+        case RoutineKind.UPPER_LOWER:
+            return {
+                4: [S.UPPER, S.LOWER, S.UPPER, S.LOWER],
+                5: [S.UPPER, S.LOWER, S.FULL_BODY, S.UPPER, S.LOWER],
+            }.get(days, [S.UPPER, S.LOWER] * 3)
+        case RoutineKind.UPPER_LOWER_PPL:
+            if answers.level == FitnessLevel.EXPERIENCED:
+                return [S.PUSH, S.PULL, S.LEGS, S.UPPER, S.LOWER]
+            return [S.UPPER, S.LOWER, S.PUSH, S.PULL, S.LEGS]
+        case RoutineKind.PUSH_PULL_LEGS:
+            return [S.PUSH, S.PULL, S.LEGS] * 2
+        case RoutineKind.BRO_SPLIT:
+            return [S.BRO_CHEST, S.BRO_BACK, S.BRO_LEGS, S.BRO_SHOULDERS, S.BRO_ARMS]
+    raise ValueError(f"{kind.value} is not a ready-made split")
+
+
+def custom_days(answers: PlanInputs) -> list[split_rules.Day] | None:
+    """Their own split as days of areas, if it is for the days they train now."""
+    saved = answers.custom_split
+    if saved is None or len(saved) != answers.days_per_week:
+        return None
+    known = {a.value for a in SplitArea}
+    return [split_rules.normalize([SplitArea(a) for a in day if a in known]) for day in saved]
+
+
+def check_custom(answers: PlanInputs, days: Sequence[split_rules.Day]) -> split_rules.Check:
+    """The plan check for their own split (split.check), with the layout rules' answer."""
+    beginner = answers.level == FitnessLevel.BEGINNER
+    try:
+        lay_out_week(_custom_sessions(days), beginner, answers.shoulder_day)
+        lays_out = True
+    except ValueError:
+        lays_out = False
+    return split_rules.check(
+        days,
+        level=answers.level,
+        needs_low_intensity=answers.needs_low_intensity,
+        minutes_per_session=answers.minutes_per_session,
+        lays_out=lays_out,
+    )
+
+
+def _custom_sessions(days: Sequence[split_rules.Day]) -> list[PlannedSession]:
+    return [
+        PlannedSession(S.CUSTOM, areas=day) if day else PlannedSession(S.EASY_CARDIO)
+        for day in days
+    ]
+
+
+def _custom_routine(answers: PlanInputs, days: Sequence[split_rules.Day]) -> Routine:
+    beginner = answers.level == FitnessLevel.BEGINNER
+    ordered, weekdays = lay_out_week(_custom_sessions(days), beginner, answers.shoulder_day)
+    slots = split_rules.templates([s.areas for s in ordered])
+    sessions = tuple(
+        PlannedSession(s.kind, areas=s.areas, slots=t) if t is not None else s
+        for s, t in zip(ordered, slots, strict=True)
+    )
+    reasons = [
+        _days_reason(sessions),
+        "Your own split: the days and areas you chose. The app picks the exercises, sets "
+        "and progress, and trains every head of each area across the week.",
+    ]
+    return Routine(RoutineKind.CUSTOM, sessions, weekdays, tuple(reasons))
+
+
 def _muscle_or_strength(
     answers: PlanInputs, short: bool, reasons: list[str]
 ) -> tuple[RoutineKind, list[SessionKind]]:
@@ -213,6 +355,10 @@ def _muscle_or_strength(
         return RoutineKind.FULL_BODY, [S.FULL_BODY] * 3 + extras
     if days <= 3:
         return RoutineKind.FULL_BODY, [S.FULL_BODY] * days
+    if answers.split in split_options(answers):
+        assert answers.split is not None
+        reasons.append(READY_MADE_REASONS[answers.split])
+        return answers.split, _ready_made(answers, answers.split)
     if short:
         reasons.append(
             "Short sessions train your whole body each time, so the same muscles can't go "
@@ -372,8 +518,16 @@ def _days_reason(sessions: Sequence[PlannedSession]) -> str:
     return text + ". Rest days are spread so no muscle works hard two days in a row."
 
 
-def choose_routine(answers: PlanInputs) -> Routine:
-    """Pick this user's routine and suggested week (KB sections 4 and 7)."""
+def choose_routine(answers: PlanInputs, *, own_split: bool = False) -> Routine:
+    """Pick this user's routine and suggested week (KB sections 4 and 7).
+
+    `own_split`: their own split may be used (ADR 0047: Lock In Pro when the block is
+    built). It is, when they saved one for these days and it passes the plan check;
+    otherwise the routine is chosen as always (a ready-made pick, or ours)."""
+    if own_split and answers.split == RoutineKind.CUSTOM and answers.goal in SPLIT_GOALS:
+        days = custom_days(answers)
+        if days is not None and check_custom(answers, days).ok:
+            return _custom_routine(answers, days)
     reasons: list[str] = []
     minutes = answers.minutes_per_session
     short = minutes is not None and minutes <= SHORT_SESSION_MINUTES
