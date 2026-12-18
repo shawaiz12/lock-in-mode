@@ -222,6 +222,7 @@ class PlannedExercise:
     practice_sets: int = 0  # warm-up sets before this exercise (KB section 8)
     test: bool = False  # first workout: open target, places the user on the ladder
     track: SkillTrack | None = None  # a skill track's practice sets (ADR 0048)
+    burnout: bool = False  # a finisher: as many good reps as they can (ADR 0050)
 
 
 @dataclass(frozen=True)

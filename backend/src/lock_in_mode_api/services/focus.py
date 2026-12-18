@@ -41,6 +41,7 @@ async def extra_sets(session: AsyncSession, user_id: uuid.UUID) -> dict[Focus, i
     rungs = await plan_service.rungs_of(session, user_id)
     excluded = await plan_service.excluded_of(session, user_id)
     first_block = await plan_service.test_still_needed(session, user_id)
+    finishers = await plan_service.finishers_for_build(session, user_id)
     by_slug = Picker(answers, library, number, rungs, excluded).by_slug
 
     def build(focus: Focus | None) -> list[list[Workout]]:
@@ -54,6 +55,7 @@ async def extra_sets(session: AsyncSession, user_id: uuid.UUID) -> dict[Focus, i
             rungs=rungs,
             excluded=excluded,
             focus=focus,
+            finishers=finishers,
         )
 
     balanced = build(None)

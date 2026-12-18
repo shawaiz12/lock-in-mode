@@ -6,7 +6,7 @@ split is used for blocks built while they're Pro; a block built with it keeps it
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -67,12 +67,15 @@ def _blocked(answers: PlanAnswers, code: str, text: str) -> SplitCheckRead:
 
 
 def _length(
-    answers: PlanAnswers, routine: routine_rules.Routine, library: Sequence[ExerciseInfo]
+    answers: PlanAnswers,
+    routine: routine_rules.Routine,
+    library: Sequence[ExerciseInfo],
+    finishers: Mapping[str, str],
 ) -> WeekLength:
     def at(minutes: int | None) -> PlanAnswers:
         return replace(answers, minutes_per_session=minutes)
 
-    return week_length(at, answers.minutes_per_session, routine, library)
+    return week_length(at, answers.minutes_per_session, routine, library, finishers)
 
 
 async def check(
@@ -99,7 +102,9 @@ async def check(
     if result.ok:
         trial_answers = _with_custom(answers, normal)
         trial = routine_rules.choose_routine(trial_answers, own_split=True)
-        length = _length(trial_answers, trial, await plan_service.exercise_library(session))
+        library = await plan_service.exercise_library(session)
+        finishers = await plan_service.finishers_for_build(session, profile.user_id)
+        length = _length(trial_answers, trial, library, finishers)
         cut, fits_in = length.cut, length.fits_in
         week = [
             SplitWeekDay(
@@ -130,12 +135,14 @@ def _with_custom(answers: PlanAnswers, days: Sequence[split_rules.Day]) -> PlanA
     )
 
 
-def _options(answers: PlanAnswers, library: Sequence[ExerciseInfo]) -> list[SplitOption]:
+def _options(
+    answers: PlanAnswers, library: Sequence[ExerciseInfo], finishers: Mapping[str, str]
+) -> list[SplitOption]:
     found = []
     for kind in routine_rules.split_options(answers):
         picked = replace(answers, split=kind)
         routine = routine_rules.choose_routine(picked)
-        length = _length(picked, routine, library)
+        length = _length(picked, routine, library, finishers)
         sessions: list[SessionKind] = [s.kind for s in routine.sessions]
         found.append(
             SplitOption(
@@ -166,7 +173,11 @@ async def read_split(session: AsyncSession, user_id: uuid.UUID) -> SplitRead:
     return SplitRead(
         current=None if current is None else current.routine_kind,
         split=profile.split,
-        options=_options(answers, await plan_service.exercise_library(session)),
+        options=_options(
+            answers,
+            await plan_service.exercise_library(session),
+            await plan_service.finishers_for_build(session, user_id),
+        ),
         can_build=answers.goal in routine_rules.SPLIT_GOALS,
         custom=None
         if profile.custom_split is None

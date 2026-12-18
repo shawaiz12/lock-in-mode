@@ -7,7 +7,7 @@ whether their time cuts it, and the shortest time that keeps every day whole, so
 raise it in one tap or keep it. Pure: built from the same generator as the plan.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from lock_in_mode_api.training.plan_types import SESSION_SPLIT, BuildInputs, ExerciseInfo
@@ -32,9 +32,12 @@ class WeekLength:
 
 
 def _cut_days(
-    answers: BuildInputs, routine: Routine, library: Sequence[ExerciseInfo]
+    answers: BuildInputs,
+    routine: Routine,
+    library: Sequence[ExerciseInfo],
+    finishers: Mapping[str, str],
 ) -> list[bool]:
-    week = build_block(answers, routine, library, 1)[0]
+    week = build_block(answers, routine, library, 1, finishers=finishers)[0]
     return [w.left_out > 0 for w in week]
 
 
@@ -43,17 +46,22 @@ def week_length(
     minutes: int | None,
     routine: Routine,
     library: Sequence[ExerciseInfo],
+    finishers: Mapping[str, str] | None = None,
 ) -> WeekLength:
-    """The first build week of `routine` at their `minutes` (no strength test, focus or
-    tracks: "about"). `at(m)`: their answers with m minutes per workout."""
-    full = build_block(at(None), routine, library, 1)[0]
+    """The first build week of `routine` at their `minutes`, with their finishers (ADR
+    0050; no strength test, focus or tracks: "about"). `at(m)`: their answers with m
+    minutes per workout."""
+    picks = finishers or {}
+    full = build_block(at(None), routine, library, 1, finishers=picks)[0]
     lengths = [w.total_minutes if w.kind in STRENGTH_KINDS else None for w in full]
-    cut = [False] * len(full) if minutes is None else _cut_days(at(minutes), routine, library)
+    cut = (
+        [False] * len(full) if minutes is None else _cut_days(at(minutes), routine, library, picks)
+    )
     fits_in = minutes
     if minutes is not None and any(cut):
         longer = (choice for choice in TIME_CHOICES if choice > minutes)
         fits_in = next(
-            (c for c in longer if not any(_cut_days(at(c), routine, library))),
+            (c for c in longer if not any(_cut_days(at(c), routine, library, picks))),
             None,
         )
     days = tuple(DayLength(m, c) for m, c in zip(lengths, cut, strict=True))

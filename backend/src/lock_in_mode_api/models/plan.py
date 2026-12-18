@@ -182,6 +182,8 @@ class PlannedWorkoutExercise(Base):
     swapped_out: Mapped[bool] = mapped_column(default=False, server_default=false())
     # A skill track's practice sets (ADR 0048): counted toward the track's next step.
     skill_track: Mapped[SkillTrack | None] = mapped_column(enum_column(SkillTrack))
+    # A finisher they picked (ADR 0050): as many good reps as they can, never progressed.
+    is_burnout: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     workout: Mapped[PlannedWorkout] = relationship(back_populates="exercises", lazy="raise")
     exercise: Mapped[Exercise] = relationship(lazy="raise")

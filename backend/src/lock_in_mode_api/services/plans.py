@@ -254,6 +254,7 @@ async def level_up_offer(
     focus = await focus_for_new_block(session, user_id)
     own_split = await pro_service.is_pro(session, user_id)
     tracks = await tracks_for_build(session, user_id)
+    finishers = await finishers_for_build(session, user_id)
 
     def shape(level: FitnessLevel) -> level_up_rules.WeekShape:
         # Built exactly as POST /plans would build the next block (see _add_plan).
@@ -269,6 +270,7 @@ async def level_up_offer(
             excluded=excluded,
             focus=focus,
             tracks=tracks,
+            finishers=finishers,
         )
         return level_up_rules.week_shape(block[0])
 
@@ -339,6 +341,7 @@ def progresses(row: PlannedWorkoutExercise) -> bool:
         row.part == WorkoutPart.MAIN
         and row.reps_in_reserve is not None
         and not row.is_test
+        and not row.is_burnout  # a finisher is as many as they can (ADR 0050)
         and not row.swapped_out
     )
 
@@ -453,6 +456,7 @@ def _exercise_read(
         practice_sets=row.practice_sets,
         is_test=row.is_test,
         skill_track=row.skill_track,
+        is_burnout=row.is_burnout,
         swapped_out=row.swapped_out,
         weight_kg=weight,
         last=previous,
@@ -683,6 +687,7 @@ def _exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedW
             practice_sets=e.practice_sets,
             is_test=e.test,
             skill_track=e.track,
+            is_burnout=e.burnout,
         )
         for part, items in parts
         for position, e in enumerate(items, start=1)
@@ -705,6 +710,14 @@ async def tracks_for_build(
         .order_by(SkillTrackProgress.started_at, SkillTrackProgress.track)
     )
     return [(track, step) for track, step in rows]
+
+
+async def finishers_for_build(session: AsyncSession, user_id: uuid.UUID) -> dict[str, str]:
+    """Their finishers (ADR 0050), while Pro. Without Pro they stay saved for later."""
+    saved = await session.scalar(select(Profile.finishers).where(Profile.user_id == user_id))
+    if not saved or not await pro_service.is_pro(session, user_id):
+        return {}
+    return dict(saved)
 
 
 async def focus_for_new_block(session: AsyncSession, user_id: uuid.UUID) -> Focus | None:
@@ -735,6 +748,7 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
         excluded=await excluded_of(session, user_id),
         focus=focus,
         tracks=await tracks_for_build(session, user_id),
+        finishers=await finishers_for_build(session, user_id),
     )
     ids = {exercise.slug: exercise.id for exercise in library}
     workouts = [
@@ -927,6 +941,7 @@ def _as_planned(row: PlannedWorkoutExercise) -> PlannedExercise:
         practice_sets=row.practice_sets,
         test=row.is_test,
         track=row.skill_track,
+        burnout=row.is_burnout,
     )
 
 
@@ -1050,6 +1065,7 @@ async def rebuild_pending(
         excluded=excluded,
         focus=plan.focus,  # fixed when the block was built (ADR 0046)
         tracks=await tracks_for_build(session, user_id),  # steps move mid-block (ADR 0048)
+        finishers=await finishers_for_build(session, user_id),  # saved mid-block (ADR 0050)
     )
     rebuilt = [workout for week in block for workout in week]
     ids = {exercise.slug: exercise.id for exercise in library}
@@ -1059,8 +1075,9 @@ async def rebuild_pending(
         if new.kind != workout.kind:  # can't happen with the same answers; never guess
             continue
         if any(row.is_test for row in workout.exercises):
-            # The strength test stays the test: no skill track sets in it (ADR 0048).
-            plain = [e for e in new.exercises if e.track is None]
+            # The strength test stays the test: no skill track sets (ADR 0048) or finisher
+            # (ADR 0050) in it.
+            plain = [e for e in new.exercises if e.track is None and not e.burnout]
             new = replace(new, exercises=tuple(as_test_workout(plain, picker)))
         # Old rows go first: (workout, part, position) is unique, so inserting the new
         # rows before the DELETE would clash.

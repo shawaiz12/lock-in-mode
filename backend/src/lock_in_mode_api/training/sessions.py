@@ -23,6 +23,7 @@ from lock_in_mode_api.models.enums import (
     WorkoutFormat,
 )
 from lock_in_mode_api.training import conditioning
+from lock_in_mode_api.training import finishers as finisher_rules
 from lock_in_mode_api.training import focus as focus_rules
 from lock_in_mode_api.training import split as split_rules
 from lock_in_mode_api.training import tracks as tracks_rules
@@ -423,14 +424,38 @@ def _muscles(main: Sequence[PlannedExercise], picker: Picker) -> list[MuscleGrou
     ]
 
 
-def main_budget_seconds(answers: BuildInputs, session: PlannedSession) -> int | None:
-    """The main block's time, the finisher taken out (KB section 9). None: no limit."""
+def main_budget_seconds(
+    answers: BuildInputs, session: PlannedSession, burnout: bool = False
+) -> int | None:
+    """The main block's time, the finisher taken out (KB section 9): the intervals, or a
+    burnout (ADR 0050) in their place. None: no limit."""
     minutes = answers.minutes_per_session
     main_min = NO_LIMIT_SPLIT[1] if minutes is None else SESSION_SPLIT[minutes][1]
     if main_min is None:
         return None
+    if burnout:
+        return main_min * 60 - finisher_rules.seconds_for(answers.level)
     finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
     return (main_min - finisher_min) * 60
+
+
+def _takes_burnout(
+    answers: BuildInputs,
+    session: PlannedSession,
+    move: ExerciseInfo | None,
+    first_workout: bool,
+    recovery: bool,
+) -> bool:
+    """A burnout they picked, on a normal strength day: never the strength test, the
+    recovery week, a circuit or a low-intensity plan (ADR 0050)."""
+    return (
+        move is not None
+        and session.kind in STRENGTH_KINDS
+        and not first_workout
+        and not recovery
+        and not answers.needs_low_intensity
+        and workout_format(session.kind, answers.minutes_per_session) != WorkoutFormat.CIRCUIT
+    )
 
 
 def build_session(
@@ -442,6 +467,7 @@ def build_session(
     recovery: bool = False,
     tracks: Sequence[tuple[SkillTrack, tracks_rules.Step, ExerciseInfo]] = (),
     turn: int = 0,
+    burnout: ExerciseInfo | None = None,
 ) -> Workout:
     """One complete workout: warm-up, main block, finisher, cool-down, fitted to the minutes.
 
@@ -451,8 +477,9 @@ def build_session(
     left_out = 0
     warm_min, _, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
     kind = session.kind
-    finisher_min = conditioning.finisher_minutes(minutes) if session.finisher else 0
-    main_budget = main_budget_seconds(answers, session)
+    burns = _takes_burnout(answers, session, burnout, first_workout, recovery)
+    finisher_min = conditioning.finisher_minutes(minutes) if session.finisher and not burns else 0
+    main_budget = main_budget_seconds(answers, session, burns)
     title = (
         split_rules.title(session.areas)
         if kind == S.CUSTOM
@@ -466,6 +493,10 @@ def build_session(
             main = _mark_tests(main, picker)
         else:  # the strength test day stays the test
             main = _with_tracks(main, fmt, main_budget, tracks, turn)
+        if burns and burnout is not None:  # last, in a group of its own
+            group = max((e.group for e in main), default=0) + 1
+            row = finisher_rules.burnout(burnout, answers.level)
+            main = [*main, replace(row, group=group)]
     elif kind == S.HIIT:
         fmt, main = WorkoutFormat.INTERVALS, conditioning.hiit(picker, main_budget)
     elif kind == S.MOBILITY:
@@ -534,6 +565,7 @@ def build_block(
     excluded: Collection[str] = (),
     focus: Focus | None = None,
     tracks: Sequence[tuple[SkillTrack, str]] = (),
+    finishers: Mapping[str, str] | None = None,
 ) -> list[list[Workout]]:
     """Every workout of a training block, week by week, with rotation applied.
 
@@ -544,12 +576,17 @@ def build_block(
     `excluded`: exercises the user swapped out (ADR 0020).
     `focus`: a focus block's extra sets on the build-up weeks (ADR 0046, focus.py).
     `tracks`: skill tracks and the slug of their current step (ADR 0048, tracks.py).
+    `finishers`: their burnout per day ("chest+triceps" -> "push-up"; ADR 0050).
     """
     picker = Picker(answers, library, block_number, rungs, excluded)
     practice = [
         (track, tracks_rules.step_of(track, slug), picker.by_slug[slug])
         for track, slug in tracks
         if slug in picker.by_slug
+    ]
+    picks = finishers or {}
+    moves = [
+        finisher_rules.chosen_move(picker, s, picks, answers.shoulder_day) for s in routine.sessions
     ]
     turn = 0
     letter_turns: Counter[SessionKind] = Counter()
@@ -558,7 +595,7 @@ def build_block(
     for week_number in range(weeks + (1 if recovery_week else 0)):
         recovery = week_number == weeks
         week: list[Workout] = []
-        for session in routine.sessions:
+        for session, move in zip(routine.sessions, moves, strict=True):
             letters = _letters(session.kind, answers, routine)
             letter = letters[letter_turns[session.kind] % len(letters)] if letters else ""
             letter_turns[session.kind] += 1
@@ -574,11 +611,15 @@ def build_block(
                     recovery=recovery,
                     tracks=practice,
                     turn=turn,
+                    burnout=move,
                 )
             )
             turn += session.kind in STRENGTH_KINDS
         if focus is not None and not recovery:
-            budgets = [main_budget_seconds(answers, s) for s in routine.sessions]
+            budgets = [
+                main_budget_seconds(answers, s, _takes_burnout(answers, s, m, False, False))
+                for s, m in zip(routine.sessions, moves, strict=True)
+            ]
             week = focus_rules.apply(week, budgets, focus, answers, picker.by_slug)
         block.append(week)
     return block

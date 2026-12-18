@@ -241,6 +241,14 @@ class SplitCheckFailed(ApiError):
     title = "Your split needs a change"
 
 
+class FinisherNotAvailable(ApiError):
+    """PUT /me/finishers with a day not in their week or a move they can't pick (ADR 0050)."""
+
+    status_code = 409
+    code = "finisher_not_available"
+    title = "That finisher isn't open to you"
+
+
 class TrackNotAvailable(ApiError):
     """PUT /me/tracks/{track} they can't start: kit, limits, level, or a step (ADR 0048)."""
 

@@ -321,7 +321,8 @@ def _custom_sessions(days: Sequence[split_rules.Day]) -> list[PlannedSession]:
 def _custom_routine(answers: PlanInputs, days: Sequence[split_rules.Day]) -> Routine:
     beginner = answers.level == FitnessLevel.BEGINNER
     ordered, weekdays = lay_out_week(_custom_sessions(days), beginner, answers.shoulder_day)
-    slots = split_rules.templates([s.areas for s in ordered])
+    base = split_rules.base_depth(answers.goal, answers.level)
+    slots = split_rules.templates([s.areas for s in ordered], base)
     sessions = tuple(
         PlannedSession(s.kind, areas=s.areas, slots=t) if t is not None else s
         for s, t in zip(ordered, slots, strict=True)
@@ -550,22 +551,20 @@ def choose_routine(answers: PlanInputs, *, own_split: bool = False) -> Routine:
     beginner = answers.level == FitnessLevel.BEGINNER
     ordered, weekdays = lay_out_week(sessions, beginner, answers.shoulder_day)
     if kind in split_rules.DEEP_ROUTINES:
-        ordered = _deepen(ordered, answers.shoulder_day)
+        ordered = _deepen(ordered, answers)
     reasons.insert(0, _days_reason(ordered))
     return Routine(kind=kind, sessions=ordered, weekdays=weekdays, reasons=tuple(reasons))
 
 
-def _deepen(
-    sessions: Sequence[PlannedSession], shoulder_day: ShoulderDay
-) -> tuple[PlannedSession, ...]:
+def _deepen(sessions: Sequence[PlannedSession], answers: PlanInputs) -> tuple[PlannedSession, ...]:
     """PPL and bro split days built area by area, like their own split (ADR 0049): 4-5
     moves a big muscle, 2-3 for triceps and biceps. Upper/lower days stay as they are."""
     deep = [s.kind in split_rules.DEEP_KINDS for s in sessions]
     days = [
-        split_rules.deep_areas(s.kind, shoulder_day) if d else ()
+        split_rules.deep_areas(s.kind, answers.shoulder_day) if d else ()
         for s, d in zip(sessions, deep, strict=True)
     ]
-    slots = split_rules.templates(days)
+    slots = split_rules.templates(days, split_rules.base_depth(answers.goal, answers.level))
     return tuple(
         replace(s, slots=t) if d else s for s, d, t in zip(sessions, deep, slots, strict=True)
     )

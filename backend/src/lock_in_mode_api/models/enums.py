@@ -197,6 +197,7 @@ class EventName(StrEnum):
     TRACK_STARTED = "track_started"  # ADR 0048: {track, step}
     TRACK_STEPPED = "track_stepped"  # ADR 0048: a step earned {track, step, done}
     SPLIT_CHANGED = "split_changed"  # ADR 0047: a ready-made split picked, or their own saved
+    FINISHERS_SET = "finishers_set"  # ADR 0050: {days: {day key: move}} their finishers
 
 
 class Buddy(StrEnum):
