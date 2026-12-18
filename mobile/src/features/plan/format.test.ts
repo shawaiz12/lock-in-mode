@@ -56,6 +56,15 @@ describe('formatTarget', () => {
     );
   });
 
+  it('a finisher: its sets, as many as they can (ADR 0050)', () => {
+    expect(formatTarget(exercise({ is_burnout: true, reps_min: null, reps_max: null, sets: 2 }))).toBe(
+      'Finisher: 2 sets, as many as you can',
+    );
+    expect(formatTarget(exercise({ is_burnout: true, reps_min: null, reps_max: null, sets: 1 }))).toBe(
+      'Finisher: 1 set, as many as you can',
+    );
+  });
+
   it('falls back to the number of sets', () => {
     expect(formatTarget(exercise({ reps_min: null, reps_max: null, sets: 1 }))).toBe('1 set');
   });

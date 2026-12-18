@@ -98,4 +98,12 @@ describe('player labels', () => {
     expect(coachLine(t!.items[0]!)).toMatch(/pick a weight you could lift about 3 more times/);
     expect(coachLine(h!.items[0]!)).toBe('Effort 8 of 10.');
   });
+
+  it('a finisher: as many as they can, by its reps in reserve; holds as long as they can', () => {
+    const open = { reps_min: null, reps_max: null, is_burnout: true, sets: 2 };
+    const [r] = buildStations(workout({ main: [row('a', 'Push-up', { ...open, reps_in_reserve: 1 })] }), () => false);
+    const [h] = buildStations(workout({ main: [row('b', 'Dead hang', { ...open, reps_in_reserve: 1 })] }), () => true);
+    expect(coachLine(r!.items[0]!)).toBe('Finisher: as many good reps as you can, stop with 1 rep left.');
+    expect(coachLine(h!.items[0]!)).toBe('Finisher: hold as long as you can with good form.');
+  });
 });
