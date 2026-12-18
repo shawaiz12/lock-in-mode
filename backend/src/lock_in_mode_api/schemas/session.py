@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from lock_in_mode_api.models.enums import Feedback, MovementSlot, ProgressChange
 from lock_in_mode_api.schemas.buddy import BuddyMoment
 from lock_in_mode_api.schemas.exercise import ExerciseRef
+from lock_in_mode_api.schemas.tracks import TrackMoment
 from lock_in_mode_api.schemas.user import SignInOffer
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.schemas.xp import XpGained
@@ -162,6 +163,10 @@ class SessionResult(SessionRead):
     offer_reminder: bool = Field(
         default=False,
         description="Their first trained workout and no reminder yet: offer one (ADR 0034).",
+    )
+    tracks: list[TrackMoment] = Field(
+        default_factory=list,
+        description="Skill track steps earned in this workout, or a track finished (ADR 0048).",
     )
     offer_pro: bool = Field(
         default=False,

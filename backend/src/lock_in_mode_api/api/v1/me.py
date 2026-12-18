@@ -25,11 +25,13 @@ from lock_in_mode_api.api.errors import (
     ProviderAlreadyLinked,
     SplitCheckFailed,
     SplitNotAvailable,
+    TooManyTracks,
+    TrackNotAvailable,
 )
 from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit
 from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.models import User
-from lock_in_mode_api.models.enums import LeavingReason
+from lock_in_mode_api.models.enums import LeavingReason, SkillTrack
 from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
 from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
@@ -38,6 +40,7 @@ from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.split import CustomSplitWrite, SplitCheckRead, SplitRead, SplitWrite
+from lock_in_mode_api.schemas.tracks import TracksRead, TrackWrite
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.schemas.xp import XpLevel
@@ -53,6 +56,7 @@ from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
 from lock_in_mode_api.services import split as split_service
+from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
 from lock_in_mode_api.services.auth import Provider
@@ -368,6 +372,42 @@ async def save_custom_split(user: ProUser, body: CustomSplitWrite, session: DbSe
     except split_service.SplitCheckFailedError as exc:
         raise SplitCheckFailed(exc.text) from exc
     except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.get("/tracks")
+async def read_tracks(user: CurrentUser, session: DbSession) -> TracksRead:
+    """Skill tracks (ADR 0048): each track's steps, whether they can start it, and their
+    progress. Free to look at; starting one is Pro."""
+    try:
+        return await track_service.read_tracks(session, user.id)
+    except track_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/tracks/{track}")
+async def start_track(
+    track: SkillTrack, user: ProUser, body: TrackWrite, session: DbSession
+) -> TracksRead:
+    """Start or go on with a track (Pro): its practice sets join the workouts still to do.
+    409 `track_not_available` (kit, limits, level or an unknown step), 409
+    `too_many_tracks` (two are running)."""
+    try:
+        return await track_service.start(session, user.id, track, body.step)
+    except track_service.TrackNotAvailableError as exc:
+        raise TrackNotAvailable("This track isn't open to you right now") from exc
+    except track_service.TooManyTracksError as exc:
+        raise TooManyTracks("Two tracks are running: stop one first") from exc
+    except track_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.delete("/tracks/{track}")
+async def stop_track(track: SkillTrack, user: CurrentUser, session: DbSession) -> TracksRead:
+    """Stop a track (free): its sets leave the workouts still to do; the step is kept."""
+    try:
+        return await track_service.stop(session, user.id, track)
+    except track_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
 
 

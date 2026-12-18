@@ -232,6 +232,20 @@ async def focus_picked(session: AsyncSession, user_id: uuid.UUID, focus: Focus |
     )
 
 
+async def track_started(session: AsyncSession, user_id: uuid.UUID, track: str, step: str) -> None:
+    """A skill track started or resumed (ADR 0048)."""
+    await _record(session, user_id, EventName.TRACK_STARTED, {"track": track, "step": step})
+
+
+async def track_stepped(
+    session: AsyncSession, user_id: uuid.UUID, track: str, step: str, done: bool
+) -> None:
+    """A skill track's next step earned, or the track finished (ADR 0048)."""
+    await _record(
+        session, user_id, EventName.TRACK_STEPPED, {"track": track, "step": step, "done": done}
+    )
+
+
 async def split_changed(
     session: AsyncSession,
     user_id: uuid.UUID,

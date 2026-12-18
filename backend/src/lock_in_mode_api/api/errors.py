@@ -241,6 +241,22 @@ class SplitCheckFailed(ApiError):
     title = "Your split needs a change"
 
 
+class TrackNotAvailable(ApiError):
+    """PUT /me/tracks/{track} they can't start: kit, limits, level, or a step (ADR 0048)."""
+
+    status_code = 409
+    code = "track_not_available"
+    title = "That track isn't open to you"
+
+
+class TooManyTracks(ApiError):
+    """PUT /me/tracks/{track} with two tracks running already (ADR 0048)."""
+
+    status_code = 409
+    code = "too_many_tracks"
+    title = "Two tracks are running"
+
+
 class NotNextWorkout(ApiError):
     """Only the next workout in the queue can be skipped (ADR 0017)."""
 
