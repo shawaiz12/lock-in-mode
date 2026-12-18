@@ -42,6 +42,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`split_not_available`](#split_not_available) | 409 | A ready-made split that isn't one of their options | Refresh the split screen |
 | [`split_check_failed`](#split_check_failed) | 409 | Their own split fails the plan check | Show the detail; fix the days |
 | [`track_not_available`](#track_not_available) | 409 | A skill track their kit, limits or level don't allow | Refresh the tracks screen |
+| [`finisher_not_available`](#finisher_not_available) | 409 | A finisher day not in their week, or a move they can't pick there | Refresh the finishers screen |
 | [`too_many_tracks`](#too_many_tracks) | 409 | A third skill track while two are running | Stop one first |
 | [`level_is_automatic`](#level_is_automatic) | 409 | Changed answers tried to set the level | Reload the answers and save again |
 | [`not_next_workout`](#not_next_workout) | 409 | Only the next workout in the queue can be skipped or started | Refresh the plan |
@@ -169,6 +170,12 @@ picker was out of date. Nothing is saved.
 (no pull-up bar, training around the shoulders, low intensity, beginner for the handstand
 push-up), or with a `step` that isn't one of the track's steps they can do
 ([ADR 0048](decisions/0048-skill-tracks.md)). Nothing is saved.
+
+## finisher_not_available
+`PUT /api/v1/me/finishers` with a day key that isn't one of the `days` of
+`GET /api/v1/me/finishers`, or a move that isn't one of that day's `choices` (kit, safety,
+level), or any finisher on a low-intensity plan ([ADR 0050](decisions/0050-flexible-depth-and-finishers.md)).
+Nothing is saved.
 
 ## split_check_failed
 `PUT /api/v1/me/split/custom` with days the plan check blocks

@@ -1,6 +1,6 @@
 # 0049 · Deeper split days, triceps and biceps apart, day lengths, no push-ups as gym lifts
 
-Date: 2026-12-18 · Status: accepted · Fixes 0047 (build your own split) after his phone test ·
+Date: 2026-12-18 · Status: accepted; depth amended by 0050 (by goal and level) · Fixes 0047 (build your own split) after his phone test ·
 Builds on 0014 (templates), 0016 (exercise picker), 0022 (safety limits), 0048 (skill tracks)
 
 ## Context
