@@ -24,6 +24,7 @@ from lock_in_mode_api.models.enums import (
     Focus,
     ProPlacement,
     ProPlan,
+    ProSource,
     RoutineKind,
     SessionKind,
 )
@@ -264,6 +265,16 @@ async def split_changed(
 async def pro_offered(session: AsyncSession, user_id: uuid.UUID) -> None:
     """The finish screen of workout 1 showed the Pro card (ADR 0041). Once per person."""
     await _record(session, user_id, EventName.PRO_OFFERED, {"placement": "first_workout"})
+
+
+async def pro_started(
+    session: AsyncSession, user_id: uuid.UUID, plan: ProPlan, source: ProSource
+) -> None:
+    """The store started a trial, or took the first payment (ADR 0054): once for each plan
+    and kind, never for renewals. No price, no store ids."""
+    await _record(
+        session, user_id, EventName.PRO_STARTED, {"plan": plan.value, "source": source.value}
+    )
 
 
 async def pro_interest(

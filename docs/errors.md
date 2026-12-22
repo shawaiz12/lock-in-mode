@@ -24,6 +24,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`invalid_access_token`](#invalid_access_token) | 401 | Access token expired, invalid, or its user is gone or waiting to be deleted | Refresh once, then retry |
 | [`invalid_refresh_token`](#invalid_refresh_token) | 401 | Refresh token unknown, expired, revoked or reused | Sign in again |
 | [`invalid_id_token`](#invalid_id_token) | 401 | Google/Apple token didn't verify (or wrong nonce) | Restart the Google/Apple sign-in |
+| [`invalid_webhook`](#invalid_webhook) | 401 | Something other than RevenueCat called our webhook | Never sent to the app |
 | [`pro_required`](#pro_required) | 403 | This is part of Lock In Pro and the user is on the free plan | Open the Pro screen |
 | [`not_found`](#not_found) | 404 | No such endpoint or resource | Bug in the app |
 | [`profile_not_found`](#profile_not_found) | 404 | The user hasn't finished onboarding | Show onboarding |
@@ -54,6 +55,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`validation_failed`](#validation_failed) | 422 | Request body or parameters invalid; see `errors` | Bug in the app |
 | [`rate_limited`](#rate_limited) | 429 | Too many sign-in attempts from this IP, or more than 3 data downloads this hour | Wait `Retry-After` seconds, then retry |
 | [`internal_error`](#internal_error) | 500 | Unexpected server error | Retry later |
+| [`store_unavailable`](#store_unavailable) | 503 | We can't ask RevenueCat what was bought right now | Say the purchase is safe and ask again soon |
 | [`provider_unavailable`](#provider_unavailable) | 503 | Google/Apple sign-in is switched off on the server | Hide that sign-in option |
 | [`move_unavailable`](#move_unavailable) | 503 | Move codes are kept in Redis, which can't be reached | Retry in a minute |
 | [`database_unavailable`](#database_unavailable) | 503 | Health check can't reach the database | Retry later |
@@ -84,6 +86,10 @@ Sent with `WWW-Authenticate: Bearer`.
 ## invalid_id_token
 The Google or Apple ID token failed verification: bad signature, wrong app (audience),
 expired, or, for Apple, a nonce that doesn't match. Sent with `WWW-Authenticate: Bearer`.
+
+## invalid_webhook
+`POST /api/v1/webhooks/revenuecat` without the right `Authorization` header, or while
+`REVENUECAT_WEBHOOK_AUTH` isn't set ([ADR 0054](decisions/0054-billing.md)). Only RevenueCat calls it.
 
 ## pro_required
 Something only Lock In Pro has (a lift's history, the block trends, saving a focus or their
@@ -254,6 +260,10 @@ in a tight loop.
 ## internal_error
 Something unexpected broke on the server. The response never includes internal details;
 the server logs the full error.
+
+## store_unavailable
+`POST /api/v1/me/pro/refresh` while buying isn't set up, or when RevenueCat doesn't answer
+([ADR 0054](decisions/0054-billing.md)). Nothing changed and no purchase is lost: ask again.
 
 ## provider_unavailable
 That sign-in provider isn't configured on this server (no client id). Hide the button.

@@ -2,16 +2,20 @@ import logging
 import re
 import ssl
 import uuid
+from datetime import datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AwareDatetime, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import URL
 
 logger = logging.getLogger(__name__)
 
 GOOGLE_CLIENT_ID = re.compile(r"[\w-]+\.apps\.googleusercontent\.com")
+# RevenueCat's keys say what they are: goog_ / test_ ones are public, sk_ ones are secret.
+STORE_PUBLIC_KEY = re.compile(r"(?:goog|test)_\w+")
+STORE_SECRET_KEY = re.compile(r"sk_\w+")
 
 
 class Settings(BaseSettings):
@@ -124,6 +128,24 @@ class Settings(BaseSettings):
     pro_yearly_price_usd: float = Field(default=29.99, gt=0)
     pro_trial_days: int = Field(default=14, ge=0, le=31)
 
+    # Buying Pro (ADR 0054): Google Play takes the money, RevenueCat tells us about it.
+    # Everything here is optional and a wrong value only keeps buying closed: it never
+    # stops the server (like GOOGLE_CLIENT_IDS above).
+    # PRO_BUYING_OPEN: the switch. Off: the Pro screen says "Coming at launch".
+    pro_buying_open: bool = False
+    # The app's key (goog_...): public, the app gets it from GET /me/pro.
+    revenuecat_public_key: str | None = None
+    # The server's key (sk_...): asks RevenueCat what someone has bought.
+    revenuecat_secret_key: SecretStr | None = None
+    # What RevenueCat puts in the Authorization header when it calls our webhook.
+    revenuecat_webhook_auth: SecretStr | None = None
+    # Count test purchases (Play's licence testers, RevenueCat's Test Store) as real Pro.
+    # On while testing, off at launch.
+    revenuecat_sandbox: bool = False
+    # Founding members are those who joined the waitlist before this moment (ISO, with a
+    # time zone). Empty: everyone on it, until launch day sets it.
+    waitlist_founding_until: AwareDatetime | None = None
+
     # Move to another phone (ADR 0042): how long a move code works, and how many codes
     # one account may make per hour (each new one replaces the last).
     move_code_ttl_seconds: int = Field(default=600, ge=60, le=3600)
@@ -142,6 +164,52 @@ class Settings(BaseSettings):
         if value.strip(" []") and not ids:
             logger.warning("GOOGLE_CLIENT_IDS holds no Google client id: Google sign-in is off")
         return ids
+
+    @field_validator("pro_buying_open", "revenuecat_sandbox", mode="before")
+    @classmethod
+    def _switch(cls, value: object) -> object:
+        """On only for a clear yes; anything else is off, never a stopped server."""
+        if not isinstance(value, str):
+            return value
+        return value.strip(" \"'").lower() in {"true", "1", "yes", "on"}
+
+    @field_validator("revenuecat_public_key", mode="before")
+    @classmethod
+    def _store_public_key(cls, value: object) -> object:
+        """This one is sent to every app, so only a public key gets through: a secret key
+        pasted here by mistake must not be."""
+        return _pick(value, STORE_PUBLIC_KEY, "REVENUECAT_PUBLIC_KEY", "goog_")
+
+    @field_validator("revenuecat_secret_key", mode="before")
+    @classmethod
+    def _store_secret_key(cls, value: object) -> object:
+        return _pick(value, STORE_SECRET_KEY, "REVENUECAT_SECRET_KEY", "sk_")
+
+    @field_validator("revenuecat_webhook_auth", mode="before")
+    @classmethod
+    def _webhook_auth(cls, value: object) -> object:
+        """Trimmed, and long enough that nobody guesses it; otherwise the webhook is off."""
+        if not isinstance(value, str) or not value.strip():
+            return None
+        if len(value.strip()) < 24:
+            logger.warning("REVENUECAT_WEBHOOK_AUTH is under 24 characters: the webhook is off")
+            return None
+        return value.strip()
+
+    @field_validator("waitlist_founding_until", mode="before")
+    @classmethod
+    def _founding_until(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        try:
+            moment = datetime.fromisoformat(value.strip())
+        except ValueError:
+            moment = None
+        if moment is None or moment.tzinfo is None:
+            if value.strip():
+                logger.warning("WAITLIST_FOUNDING_UNTIL isn't a date with a time zone: ignored")
+            return None
+        return moment
 
     @field_validator("jwt_secret")
     @classmethod
@@ -196,6 +264,13 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def buying_ready(self) -> bool:
+        """The switch is on AND both keys are there: the app may show "Buy"."""
+        return bool(
+            self.pro_buying_open and self.revenuecat_public_key and self.revenuecat_secret_key
+        )
+
+    @property
     def database_url(self) -> URL:
         # SQLAlchemy's own cache of prepared statements, on top of asyncpg's: off behind
         # a transaction pooler, like asyncpg's (database_connect_args).
@@ -231,6 +306,17 @@ class Settings(BaseSettings):
             args["statement_cache_size"] = 0
             args["prepared_statement_name_func"] = _unique_statement_name
         return args
+
+
+def _pick(value: object, shape: re.Pattern[str], name: str, start: str) -> object:
+    """The key inside whatever was pasted (quotes, spaces), or None with a line in the log
+    that never repeats the value."""
+    if not isinstance(value, str):
+        return value
+    found = shape.fullmatch(value.strip(" \"'\n"))
+    if found is None and value.strip():
+        logger.warning("%s isn't a key starting with %s: buying Pro is off", name, start)
+    return found.group() if found else None
 
 
 def _unique_statement_name() -> str:

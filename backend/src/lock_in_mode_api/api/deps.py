@@ -14,6 +14,7 @@ from lock_in_mode_api.api.errors import (
     ProRequired,
     ProviderUnavailable,
 )
+from lock_in_mode_api.core.config import settings
 from lock_in_mode_api.core.db import get_db_session
 from lock_in_mode_api.core.identity import (
     IdTokenVerifier,
@@ -23,6 +24,7 @@ from lock_in_mode_api.core.identity import (
     get_apple_verifier,
     get_google_verifier,
 )
+from lock_in_mode_api.core.revenuecat import RevenueCat
 from lock_in_mode_api.core.security import InvalidAccessTokenError, decode_access_token
 from lock_in_mode_api.models import User
 from lock_in_mode_api.schemas.auth import (
@@ -86,6 +88,16 @@ async def get_pro_user(user: CurrentUser, session: DbSession) -> User:
 
 # Only what Pro adds takes `user: ProUser`. Free stays free: nothing else does (ADR 0041).
 type ProUser = Annotated[User, Depends(get_pro_user)]
+
+
+def get_store() -> RevenueCat | None:
+    """Who answers "what have they bought?" (ADR 0054). None: no secret key on this server.
+    Tests replace this with one that answers by itself."""
+    key = settings.revenuecat_secret_key
+    return None if key is None else RevenueCat(key.get_secret_value())
+
+
+type Store = Annotated[RevenueCat | None, Depends(get_store)]
 
 
 # --- Google / Apple ID tokens (ADR 0005) ----------------------------------------------

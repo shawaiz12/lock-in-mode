@@ -82,6 +82,12 @@ class InvalidIdToken(ApiError):
 # --- 403: signed in, but this needs Lock In Pro -------------------------------------------
 
 
+class InvalidWebhook(ApiError):
+    status_code = 401
+    code = "invalid_webhook"
+    title = "Not from RevenueCat"
+
+
 class ProRequired(ApiError):
     """Something only Lock In Pro has (ADR 0041): the app opens the Pro screen instead."""
 
@@ -337,6 +343,14 @@ class ProviderUnavailable(ApiError):
     status_code = 503
     code = "provider_unavailable"
     title = "Sign-in provider unavailable"
+
+
+class StoreUnavailable(ApiError):
+    """RevenueCat can't be asked right now (ADR 0054). Nothing changed: ask again."""
+
+    status_code = 503
+    code = "store_unavailable"
+    title = "Store unavailable"
 
 
 class MoveUnavailable(ApiError):

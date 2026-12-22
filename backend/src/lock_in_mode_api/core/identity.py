@@ -12,9 +12,10 @@ Finding or creating the user is the auth service's job.
 import hashlib
 import hmac
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import cache
+from typing import Any
 
 import jwt
 
@@ -49,9 +50,13 @@ class ProviderNotConfiguredError(Exception):
 
 @dataclass(frozen=True)
 class VerifiedIdentity:
-    """Who the provider says this is. `sub` never changes for a given account."""
+    """Who the provider says this is. `sub` never changes for a given account.
+
+    `email`: only one the provider has verified, trimmed and lower-case. It's compared with
+    the waitlist once (ADR 0054) and never stored; repr=False keeps it out of logs."""
 
     sub: str
+    email: str | None = field(default=None, repr=False)
 
 
 def hash_nonce(raw_nonce: str) -> str:
@@ -105,7 +110,15 @@ class IdTokenVerifier:
         sub = claims["sub"]
         if not isinstance(sub, str) or not sub:
             raise InvalidIdTokenError("invalid sub claim")
-        return VerifiedIdentity(sub=sub)
+        return VerifiedIdentity(sub=sub, email=_verified_email(claims))
+
+
+def _verified_email(claims: dict[str, Any]) -> str | None:
+    email = claims.get("email")
+    # Google sends a boolean, Apple sometimes the word.
+    if not isinstance(email, str) or claims.get("email_verified") not in (True, "true"):
+        return None
+    return email.strip().lower() or None
 
 
 def _jwks_resolver(url: str) -> SigningKeyResolver:

@@ -191,6 +191,7 @@ class EventName(StrEnum):
     BUDDY_PICKED = "buddy_picked"  # ADR 0038
     PRO_OFFERED = "pro_offered"  # ADR 0041: the Pro card on workout 1's finish screen
     PRO_INTEREST = "pro_interest"  # ADR 0041: "Get Pro" tapped before buying is open
+    PRO_STARTED = "pro_started"  # ADR 0054: {plan, source} the first trial, the first payment
     ACCOUNT_MOVED = "account_moved"  # ADR 0042: a move code signed another device in
     BUDDY_DRESSED = "buddy_dressed"  # ADR 0045: a new look saved in the wardrobe
     FOCUS_PICKED = "focus_picked"  # ADR 0046: a focus saved for the next blocks
@@ -252,7 +253,8 @@ class Focus(StrEnum):
 
 
 class ProSource(StrEnum):
-    """Where a Pro pass came from (ADR 0041). Only `promo` is granted before store billing."""
+    """Where a Pro pass came from (ADR 0041). The store's three come from
+    RevenueCat (ADR 0054)."""
 
     TRIAL = "trial"  # the store's free trial (yearly plan only)
     STORE = "store"  # a paid subscription (Google Play, later the App Store)

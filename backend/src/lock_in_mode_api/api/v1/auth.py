@@ -76,7 +76,9 @@ async def sign_in_with_google(identity: GoogleIdentity, session: DbSession) -> T
 
     Guests who want to keep their progress call `POST /me/link/google` first (ADR 0006).
     """
-    return await auth_service.sign_in_with_provider(session, Provider.GOOGLE, identity.sub)
+    return await auth_service.sign_in_with_provider(
+        session, Provider.GOOGLE, identity.sub, identity.email
+    )
 
 
 @router.post(
