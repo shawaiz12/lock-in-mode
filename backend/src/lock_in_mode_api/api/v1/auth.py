@@ -6,8 +6,9 @@ from redis.asyncio import Redis
 from lock_in_mode_api.api.deps import AppleIdentity, ClientPlatform, DbSession, GoogleIdentity
 from lock_in_mode_api.api.errors import InvalidMoveCode, InvalidRefreshToken, MoveUnavailable
 from lock_in_mode_api.api.rate_limit import rate_limit
+from lock_in_mode_api.core.config import settings
 from lock_in_mode_api.core.redis import get_redis
-from lock_in_mode_api.schemas.auth import RefreshRequest, TokenPair
+from lock_in_mode_api.schemas.auth import RefreshRequest, SignInProvidersRead, TokenPair
 from lock_in_mode_api.schemas.move import MoveRedeem
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import move as move_service
@@ -44,6 +45,15 @@ async def sign_in_with_move_code(
         ) from exc
     except move_service.MoveUnavailableError as exc:
         raise MoveUnavailable("Please try again in a minute") from exc
+
+
+@router.get("/providers")
+async def sign_in_providers() -> SignInProvidersRead:
+    """Which sign-ins are switched on (ADR 0051). The app asks before showing a button, so
+    the Google client id lives in one place (this server's settings), and Google sign-in
+    can be switched off without an app update."""
+    ids = settings.google_client_ids
+    return SignInProvidersRead(google_client_id=ids[0] if ids else None)
 
 
 @router.post("/google", dependencies=[Depends(rate_limit("google"))])
