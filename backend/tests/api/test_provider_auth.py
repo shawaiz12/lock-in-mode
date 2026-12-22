@@ -135,6 +135,30 @@ async def test_unconfigured_provider_is_503(
     assert response.json()["code"] == "provider_unavailable"
 
 
+# --- GET /auth/providers (ADR 0051) ----------------------------------------------------
+
+
+async def test_providers_names_the_first_google_client_id_without_a_sign_in(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "google_client_ids", ["web.example", "ios.example"])
+
+    response = await client.get("/api/v1/auth/providers")
+
+    assert response.status_code == 200
+    assert response.json() == {"google_client_id": "web.example"}
+
+
+async def test_providers_says_google_is_off_when_no_client_id_is_set(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "google_client_ids", [])
+
+    response = await client.get("/api/v1/auth/providers")
+
+    assert response.json() == {"google_client_id": None}
+
+
 # --- POST /me/link/google and /me/link/apple ------------------------------------------
 
 
