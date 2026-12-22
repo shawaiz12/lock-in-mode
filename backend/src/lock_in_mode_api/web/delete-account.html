@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delete my account: Lock In Mode</title>
+<meta name="description" content="Delete your Lock In Mode account and its data, with or without the app.">
+<meta name="theme-color" content="#FFE9BD" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css?v=$version">
+<script src="/static/delete.js?v=$version" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Lock In Mode home">
+    <svg class="mark" viewBox="0 0 48 28" aria-hidden="true"><rect x="2" y="2" width="44" height="24" rx="12" class="mark-track"/><circle cx="34" cy="14" r="8" class="mark-knob"/></svg>
+    <span class="wordmark">LOCK IN MODE</span>
+  </a>
+</header>
+<main class="doc">
+  <h1>Delete your Lock In Mode account</h1>
+  <p>You don&rsquo;t need the app for this. Pick what fits you.</p>
+
+  <h2>You have the app</h2>
+  <p>Open it and go to <strong>Settings &rarr; Delete account</strong>. You can download your data there first.</p>
+
+  <h2>You signed in with Google</h2>
+  <div class="card" id="google" data-days="$grace">
+    <p id="google-line">Google confirms which account is yours. Then we ask once more before anything is deleted.</p>
+    <button class="button" type="button" id="ask-google" hidden>Continue with Google</button>
+    <div id="confirm" hidden>
+      <p><strong>Delete this account?</strong> It closes now and is erased after $grace days. Sign in to the app before then to keep it.</p>
+      <button class="button" type="button" id="yes">Delete my account</button>
+      <button class="text-button" type="button" id="no">Keep my account</button>
+    </div>
+    <p class="error" id="problem" role="alert" hidden></p>
+    <p id="done" role="status" hidden></p>
+    <noscript><p>This button needs JavaScript. You can also write to <a href="mailto:$email">$email</a>.</p></noscript>
+  </div>
+
+  <h2>You used it as a guest</h2>
+  <p>A guest account lives only on the phone or browser you used, so deleting it there is the sure way. Lost the phone, or removed the app? Nobody can open that account any more, and it&rsquo;s erased by itself about $guest_days days after you last used it.</p>
+
+  <h2>By email</h2>
+  <p>Write to <a href="mailto:$email?subject=Delete%20my%20account">$email</a> with the subject &ldquo;Delete my account&rdquo;. Tell us the name you set in the app and roughly when you started and last trained. We don&rsquo;t store your email address with your account, so if we can&rsquo;t be sure which one is yours, we&rsquo;ll tell you instead of guessing. To leave the waitlist, write from the address you joined with.</p>
+
+  <h2>What is deleted</h2>
+  <ul>
+    <li><strong>Deleted:</strong> your account, name, answers, plans, every workout and set, bests, XP, streak, settings and usage data.</li>
+    <li><strong>When:</strong> a guest account at once. A Google account $grace days after you ask; it&rsquo;s closed and signed out everywhere until then.</li>
+    <li><strong>Kept a little longer:</strong> encrypted backups, for up to 30 more days.</li>
+    <li><strong>Kept:</strong> your reason for leaving, if you gave one in the app, with nothing that links it to you.</li>
+  </ul>
+  <p>More in the <a href="/privacy">privacy policy</a>.</p>
+</main>
+<footer class="foot">
+  <p class="fine"><a href="/">Home</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/delete-account">Delete my account</a></p>
+  <p class="fine">&copy; 2026 Lock In Mode</p>
+</footer>
+</body>
+</html>

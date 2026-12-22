@@ -22,6 +22,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from lock_in_mode_api.core.config import settings
+from lock_in_mode_api.services.account import DELETION_GRACE_DAYS
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -67,8 +68,8 @@ router = APIRouter(include_in_schema=False)
 
 
 @cache
-def _template() -> Template:
-    return Template((HERE / "page.html").read_text(encoding="utf-8"))
+def _template(name: str = "page.html") -> Template:
+    return Template((HERE / name).read_text(encoding="utf-8"))
 
 
 def _offer_parts() -> dict[str, str]:
@@ -125,6 +126,32 @@ async def waitlist_page(request: Request) -> HTMLResponse:
         render_page(request),
         headers={**SECURITY_HEADERS, "Cache-Control": "public, max-age=300"},
     )
+
+
+# When the privacy policy last changed: change it with the words.
+PRIVACY_UPDATED = "22 December 2026"
+
+
+def _document(name: str) -> HTMLResponse:
+    """A page of text (ADR 0052), locked down like the waitlist page."""
+    page = _template(name).substitute(
+        version=html.escape(settings.app_version, quote=True),
+        email=html.escape(settings.contact_email, quote=True),
+        updated=PRIVACY_UPDATED,
+        grace=str(DELETION_GRACE_DAYS),
+        guest_days=str(settings.guest_refresh_token_ttl_days),
+    )
+    return HTMLResponse(page, headers={**SECURITY_HEADERS, "Cache-Control": "public, max-age=300"})
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+async def privacy_page() -> HTMLResponse:
+    return _document("privacy.html")
+
+
+@router.get("/delete-account", response_class=HTMLResponse)
+async def delete_account_page() -> HTMLResponse:
+    return _document("delete-account.html")
 
 
 class CachedStatic(StaticFiles):

@@ -25,7 +25,11 @@ from lock_in_mode_api.core.identity import (
 )
 from lock_in_mode_api.core.security import InvalidAccessTokenError, decode_access_token
 from lock_in_mode_api.models import User
-from lock_in_mode_api.schemas.auth import AppleIdTokenRequest, IdTokenRequest
+from lock_in_mode_api.schemas.auth import (
+    AppleIdTokenRequest,
+    GoogleDeletionRequest,
+    IdTokenRequest,
+)
 from lock_in_mode_api.services import pro as pro_service
 
 # Request-scoped database session.
@@ -125,6 +129,14 @@ async def google_identity(
     return await _verify(verifier, body.id_token)
 
 
+async def google_deletion_identity(
+    body: GoogleDeletionRequest,
+    verifier: Annotated[IdTokenVerifier, Depends(google_verifier)],
+) -> VerifiedIdentity:
+    """The nonce is required here: a token made for signing in can't delete an account."""
+    return await _verify(verifier, body.id_token, raw_nonce=body.nonce)
+
+
 async def apple_identity(
     body: AppleIdTokenRequest,
     verifier: Annotated[IdTokenVerifier, Depends(apple_verifier)],
@@ -133,4 +145,5 @@ async def apple_identity(
 
 
 type GoogleIdentity = Annotated[VerifiedIdentity, Depends(google_identity)]
+type GoogleDeletionIdentity = Annotated[VerifiedIdentity, Depends(google_deletion_identity)]
 type AppleIdentity = Annotated[VerifiedIdentity, Depends(apple_identity)]

@@ -39,6 +39,16 @@ class IdTokenRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=4096)
 
 
+class GoogleDeletionRequest(IdTokenRequest):
+    """The website's "delete my account" (ADR 0052)."""
+
+    nonce: str = Field(
+        min_length=1,
+        max_length=200,
+        description="The raw nonce. The page sent its SHA-256 hex digest to Google.",
+    )
+
+
 class AppleIdTokenRequest(IdTokenRequest):
     nonce: str = Field(
         min_length=1,

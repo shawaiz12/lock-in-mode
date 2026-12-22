@@ -197,6 +197,15 @@ h2 { font-size: clamp(26px, 6vw, 36px); }
   border-top: 2px solid var(--line);
 }
 
+/* --- pages of text: privacy, delete my account (ADR 0052) ------------------------------ */
+.doc { max-width: 720px; padding-top: 24px; display: grid; gap: 14px; }
+.doc h1 { font-size: 34px; }
+.doc h2 { font-size: 22px; margin-top: 18px; }
+.doc ul, .doc ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.doc a { text-decoration: underline; overflow-wrap: anywhere; }
+.doc a.button { text-decoration: none; }
+.doc .card, .doc .card > div { display: grid; gap: 14px; }
+
 /* Dark: the cream sticker border round the buddies, as in the app (bible Sheet 7) */
 @media (prefers-color-scheme: dark) {
   .buddy {

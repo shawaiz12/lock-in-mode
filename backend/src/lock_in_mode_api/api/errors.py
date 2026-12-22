@@ -107,6 +107,14 @@ class ProfileNotFound(ApiError):
     title = "Profile not found"
 
 
+class AccountNotFound(ApiError):
+    """No account belongs to this Google account (ADR 0052)."""
+
+    status_code = 404
+    code = "account_not_found"
+    title = "Account not found"
+
+
 class PlanNotFound(ApiError):
     """No plan yet: after onboarding and the safety screen, call POST /plans (ADR 0017)."""
 

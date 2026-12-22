@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # app update (GET /me/buddy says so and Home shows the plain world card).
     buddy_enabled: bool = True
 
+    # Shown on the privacy and "delete my account" pages (ADR 0052): public.
+    contact_email: str = "modelockin18@gmail.com"
+
     # The waitlist page (ADR 0037). Everything the page promises comes from here, so a
     # change of plan is one setting, not a hunt through the HTML.
     # The founding-member offer: this % off the first year of Pro for everyone who joins
