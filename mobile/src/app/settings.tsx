@@ -13,8 +13,9 @@
  *   Sound and feel  rest beep and vibration switches (this phone only)
  *   Your data       "Share usage data", "Download my data", "Delete account"
  *
- * Signing out comes with Google/Apple sign-in: a guest who signed out could never get
- * back in, so there's nothing to sign out of yet.
+ * The account card holds "Sign in with Google" for a guest (ADR 0051). "Sign out" shows only
+ * for a Google account on an app that can sign back in: a guest who signed out could never
+ * get back.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
@@ -32,9 +33,12 @@ import { settingsValue as tracksValue } from '@/features/tracks/words';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
+import { accountLine, deleteWords, SIGN_OUT } from '@/features/sign-in/words';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
+import { useOnline } from '@/state/online';
 import { useMe } from '@/state/reminders';
+import { useGoogleClientId, useSignOut } from '@/state/sign-in';
 import { keys } from '@/state/startup';
 import { homeScreenAskHere, useInstallPrompt } from '@/state/web-app';
 import { HomeScreenSteps } from '@/ui/install';
@@ -55,6 +59,7 @@ import {
 } from '@/ui/kit';
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
 import { BuddySheet, useBuddy } from '@/ui/buddy';
+import { SignInWithGoogle } from '@/ui/google';
 import { WardrobeSheet } from '@/ui/wardrobe';
 import { ReminderRows } from '@/ui/week';
 
@@ -66,6 +71,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [dressing, setDressing] = useState(false);
   const buddy = useBuddy();
@@ -87,6 +93,10 @@ export default function Settings() {
   });
 
   const name = me.data?.display_name ?? null;
+  // Until the account is loaded, the guest words: they promise the least.
+  const guest = me.data?.is_guest ?? true;
+  const googleOn = useGoogleClientId() !== null;
+  const account = accountLine(guest, name, googleOn);
   const sharing = share.isPending ? share.variables : (me.data?.share_usage_data ?? true);
 
   return (
@@ -103,10 +113,11 @@ export default function Settings() {
           <Text style={styles.avatarText}>{(name ?? 'G').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.grow}>
-          <Text style={styles.accountTitle}>{name ? `${name} · guest account` : 'Guest account'}</Text>
-          <Text style={styles.accountLine}>Saved to this phone’s sign-in. Google and Apple sign-in come later.</Text>
+          <Text style={styles.accountTitle}>{account.title}</Text>
+          <Text style={styles.accountLine}>{account.line}</Text>
         </View>
       </View>
+      {guest ? <SignInWithGoogle /> : null}
 
       <Label>You</Label>
       <RowGroup>
@@ -215,6 +226,9 @@ export default function Settings() {
           value={download.isPending ? 'Getting it ready…' : 'One file'}
           onPress={() => (download.isPending ? undefined : download.mutate())}
         />
+        {!guest && googleOn ? (
+          <Row title="Sign out" value="Asks first" onPress={() => setLeaving(true)} />
+        ) : null}
         <Row
           title="Delete account"
           value="Asks first"
@@ -237,8 +251,10 @@ export default function Settings() {
       {dressing && shownBuddy?.buddy ? (
         <WardrobeSheet buddy={shownBuddy} who={shownBuddy.buddy} onClose={() => setDressing(false)} />
       ) : null}
+      {leaving ? <SignOutSheet onClose={() => setLeaving(false)} /> : null}
       {deleting ? (
         <DeleteSheet
+          guest={guest}
           onClose={() => setDeleting(false)}
           onDownload={() => download.mutate()}
           downloading={download.isPending}
@@ -321,13 +337,36 @@ const REASONS: [LeavingReason, string][] = [
   ['other', 'Something else'],
 ];
 
-/** "This can't be undone", with what goes, the download offered first, and an optional
- * reason (kept with no link to the person, ADR 0024). */
+/** Signing out keeps the account; this phone starts again as a new guest (ADR 0051). */
+function SignOutSheet({ onClose }: { onClose: () => void }) {
+  const online = useOnline();
+  const signOut = useSignOut();
+  return (
+    <Sheet visible onClose={signOut.isPending ? () => {} : onClose}>
+      <Title>{SIGN_OUT.title}</Title>
+      <Body>{SIGN_OUT.body}</Body>
+      {!online ? <Body muted>Connect to the internet to sign out.</Body> : null}
+      {signOut.isError ? <Body>{describeError(signOut.error)}</Body> : null}
+      <LockInButton
+        title={SIGN_OUT.yes}
+        disabled={!online}
+        busy={signOut.isPending}
+        onPress={() => signOut.mutate()}
+      />
+      <TextButton title={SIGN_OUT.no} onPress={onClose} />
+    </Sheet>
+  );
+}
+
+/** What goes and when (a guest at once, a Google account after 30 days), the download
+ * offered first, and an optional reason (kept with no link to the person, ADR 0024). */
 function DeleteSheet({
+  guest,
   onClose,
   onDownload,
   downloading,
 }: {
+  guest: boolean;
   onClose: () => void;
   onDownload: () => void;
   downloading: boolean;
@@ -335,13 +374,11 @@ function DeleteSheet({
   const styles = useStyles();
   const [reason, setReason] = useState<LeavingReason | null>(null);
   const remove = useDeleteAccount();
+  const words = deleteWords(guest);
   return (
     <Sheet visible onClose={remove.isPending ? () => {} : onClose}>
       <Title>Delete your account?</Title>
-      <Body>
-        Everything goes, right away: your plan, every workout and set, your bests, XP and streak. This can’t be
-        undone.
-      </Body>
+      <Body>{words.body}</Body>
       <OutlineButton
         title={downloading ? 'Getting your data ready…' : 'Download my data first'}
         disabled={downloading}
@@ -361,7 +398,7 @@ function DeleteSheet({
       </View>
       {remove.isError ? <Body>{describeError(remove.error)}</Body> : null}
       <LockInButton
-        title="Delete for good"
+        title={words.button}
         tone="danger"
         busy={remove.isPending}
         onPress={() => remove.mutate(reason)}

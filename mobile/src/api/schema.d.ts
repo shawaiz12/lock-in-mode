@@ -42,6 +42,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign In Providers
+         * @description Which sign-ins are switched on (ADR 0051). The app asks before showing a button, so
+         *     the Google client id lives in one place (this server's settings), and Google sign-in
+         *     can be switched off without an app update.
+         */
+        get: operations["sign_in_providers_api_v1_auth_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google": {
         parameters: {
             query?: never;
@@ -2780,6 +2802,18 @@ export interface components {
             summary: components["schemas"]["ProgressSummary"];
         };
         /**
+         * SignInProvidersRead
+         * @description Which sign-ins this server accepts (ADR 0051), so the app only shows buttons that
+         *     work. The ids are public: they name our app to Google, they don't open anything.
+         */
+        SignInProvidersRead: {
+            /**
+             * Google Client Id
+             * @description The web client id the app asks Google with; null: Google sign-in is off.
+             */
+            google_client_id: string | null;
+        };
+        /**
          * SkillTrack
          * @description A skill track (ADR 0048, Lock In Pro): steps to one move, practised inside the plan.
          * @enum {string}
@@ -3574,6 +3608,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sign_in_providers_api_v1_auth_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProvidersRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

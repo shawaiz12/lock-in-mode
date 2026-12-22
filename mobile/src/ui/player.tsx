@@ -28,10 +28,13 @@ import {
 } from '@/features/player/result';
 import type { Item, Station } from '@/features/player/steps';
 import { coachLine, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
+import { OFFER_ELSEWHERE, OFFER_LINE, SAVED_LINE } from '@/features/sign-in/words';
 import { momentLines, playerPill, TRACK_NAMES } from '@/features/tracks/words';
 import { keptNowLine, newBestLine } from '@/features/week/words';
 import { CAPPED_LINE, levelLine, levelShare, thousands, xpItemLine } from '@/features/xp/words';
 import type { Player } from '@/state/player';
+import { useMe } from '@/state/reminders';
+import { useGoogleClientId } from '@/state/sign-in';
 import {
   Body,
   Card,
@@ -52,6 +55,7 @@ import {
 import { font, makeStyles, space, usePalette } from '@/ui/theme';
 import { FinishBuddy, NodBuddy, useBuddy } from '@/ui/buddy';
 import { DemoCard } from '@/ui/demo';
+import { SignInWithGoogle } from '@/ui/google';
 import { celebrate, Confetti, CountUp, FadeIn, FillBar, useSteps } from '@/ui/reveal';
 import { ReminderOffer } from '@/ui/week';
 
@@ -816,15 +820,28 @@ export function ResultView({
       {result.offer_pro ? <ProCard /> : null}
 
       {result.sign_in_offer ? (
-        <Card>
-          <Label>Your plan knows you</Label>
-          {result.sign_in_offer.summary.lines.map((line) => (
-            <Body key={line}>{line}</Body>
-          ))}
-          <Body muted>Signing in with Google or Apple, to keep this safe, comes in the next app update.</Body>
-        </Card>
+        <SignInOffer lines={result.sign_in_offer.summary.lines} />
       ) : null}
     </Screen>
+  );
+}
+
+/** "Your plan knows you" for a guest after workouts 3 and 10 and the first block (ADR 0026,
+ * 0051): their real numbers, then Google's button. One card near the end; "Lock In: done"
+ * skips it. Once they've signed in it says so instead. */
+function SignInOffer({ lines }: { lines: string[] }) {
+  const me = useMe();
+  const canGoogle = useGoogleClientId() !== null;
+  const saved = me.data?.is_guest === false;
+  return (
+    <Card>
+      <Label>Your plan knows you</Label>
+      {lines.map((line) => (
+        <Body key={line}>{line}</Body>
+      ))}
+      <Body muted>{saved ? SAVED_LINE : canGoogle ? OFFER_LINE : OFFER_ELSEWHERE}</Body>
+      {saved ? null : <SignInWithGoogle />}
+    </Card>
   );
 }
 

@@ -32,6 +32,15 @@ export class MissingApiUrlError extends Error {
   }
 }
 
+/** A workout that hasn't reached the server yet would be left behind by a move, a switch or a
+ * sign-out (ADR 0042, 0051). */
+export class UnsentWorkoutError extends Error {
+  constructor() {
+    super('A workout on this phone hasn’t been sent yet. Connect, let it send, then try again.');
+    this.name = 'UnsentWorkoutError';
+  }
+}
+
 type ProblemBody = { code?: unknown; detail?: unknown };
 
 /** Turn any error body the API sent into an ApiError (or a generic one if it isn't JSON). */
@@ -61,6 +70,7 @@ export function isApiError(error: unknown, code: string): error is ApiError {
 export function describeError(error: unknown): string {
   if (error instanceof MissingApiUrlError) return error.message;
   if (error instanceof SignedOutError) return error.message;
+  if (error instanceof UnsentWorkoutError) return error.message;
   if (error instanceof ApiError) {
     if (error.status === 429) return error.detail ?? 'Too many tries. Wait a minute, then try again.';
     if (error.status >= 500) return 'The server is having a moment. Try again shortly.';

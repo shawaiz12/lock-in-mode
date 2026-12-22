@@ -4,13 +4,16 @@
  * - Download: GET /me/export becomes one JSON file in the phone's cache folder, then the
  *   phone's own share sheet opens (save to Files or Drive, send it anywhere). Nothing is
  *   kept after that: the cache folder is the phone's to clear.
- * - Delete: a guest is erased on the server at once; then this phone starts again as a
- *   brand-new guest (`useStartOver`), so nothing of the old account is left on it.
+ * - Delete: a guest is erased on the server at once, a Google account after 30 days
+ *   (signing in before then cancels it); then this phone starts again as a brand-new guest
+ *   (`useStartOver`), so nothing of the old account is left on it.
  * .NET: like a small application service the Settings page calls.
  */
 import { useMutation } from '@tanstack/react-query';
 
 import { deleteAccount, exportMyData, type LeavingReason } from '@/api/endpoints';
+import { forgetGoogle } from '@/api/google';
+import { scheduleReminder } from '@/state/reminders';
 import { saveJsonFile } from '@/state/save-file';
 import { useStartOver } from '@/state/startup';
 
@@ -30,6 +33,16 @@ export function useDeleteAccount() {
   const startOver = useStartOver();
   return useMutation({
     mutationFn: (reason: LeavingReason | null) => deleteAccount(reason),
-    onSuccess: () => startOver(),
+    onSuccess: async () => {
+      await leaveNothingOnThePhone();
+      await startOver();
+    },
   });
+}
+
+/** What the phone itself keeps for an account, outside the app's own storage: Google's
+ * "last used account" and the scheduled reminders. Never throws: leaving always works. */
+export async function leaveNothingOnThePhone(): Promise<void> {
+  await forgetGoogle();
+  await scheduleReminder(null).catch(() => {});
 }
