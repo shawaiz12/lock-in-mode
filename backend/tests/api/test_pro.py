@@ -92,11 +92,16 @@ async def test_everyone_starts_free_with_yearly_first_and_the_trial_on_it_only(
         "pro": False,
         "source": None,
         "ends_at": None,
+        "subscription": None,
         "plans": [
             {"plan": "yearly", "price_usd": 29.99, "trial_days": 14},
             {"plan": "monthly", "price_usd": 4.99, "trial_days": 0},
         ],
+        "buying_open": False,
+        "store_key": None,
         "founding_discount_percent": 50,
+        "founding_member": False,
+        "founding_offer": False,
     }
 
 
@@ -164,6 +169,8 @@ def test_the_grant_command_needs_one_way_and_a_real_length() -> None:
         pro_grant.main([str(uuid.uuid4()), "--days", "0"])
     with pytest.raises(SystemExit):
         pro_grant.main(["not-a-user-id", "--forever"])
+    with pytest.raises(SystemExit):
+        pro_grant.main([str(uuid.uuid4()), "--founding", "--forever"])  # one at a time
 
 
 # --- interest before launch -------------------------------------------------------------
