@@ -1,6 +1,7 @@
 import type { ExerciseProgress, Pro } from '@/api/endpoints';
 
 import {
+  claimByEmail,
   FEATURES,
   launchDetail,
   money,
@@ -10,6 +11,7 @@ import {
   placementFrom,
   priceLine,
   saveLine,
+  subscriptionLine,
   trialSteps,
 } from './words';
 
@@ -57,9 +59,45 @@ it('the outcome in their own numbers: the lift that grew most, or nothing yet', 
 });
 
 it('Settings: free, Pro, or Pro until a day', () => {
-  expect(passLine({ pro: false, ends_at: null })).toBe('Free');
-  expect(passLine({ pro: true, ends_at: null })).toBe('Pro');
-  expect(passLine({ pro: true, ends_at: '2027-01-03T12:00:00Z' })).toBe('Pro · until 3 Jan');
+  expect(passLine({ pro: false, ends_at: null, subscription: null })).toBe('Free');
+  expect(passLine({ pro: true, ends_at: null, subscription: null })).toBe('Pro');
+  expect(passLine({ pro: true, ends_at: '2027-01-03T12:00:00Z', subscription: null })).toBe('Pro · until 3 Jan');
+});
+
+describe('a subscription (ADR 0054)', () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  const sub = (rest: Partial<NonNullable<Pro['subscription']>> = {}) => ({
+    plan: 'yearly' as const,
+    source: 'store' as const,
+    ends_at: '2027-12-22T12:00:00Z',
+    renews: true,
+    payment_failed: false,
+    ...rest,
+  });
+  const line = (s: ReturnType<typeof sub>) => passLine({ pro: true, ends_at: s.ends_at, subscription: s }, now);
+
+  it('Settings says whether it renews, with the year when it’s far off', () => {
+    expect(line(sub())).toBe('Pro · renews 22 Dec 2027');
+    expect(line(sub({ renews: false }))).toBe('Pro · until 22 Dec 2027');
+    expect(line(sub({ source: 'trial', ends_at: '2027-01-05T12:00:00Z' }))).toBe('Free trial · until 5 Jan');
+  });
+
+  it('the Pro screen says what happens next, in every state', () => {
+    const jan = '2027-01-05T12:00:00Z';
+    expect(subscriptionLine(sub(), now)).toBe('Your yearly plan renews on 22 Dec 2027.');
+    expect(subscriptionLine(sub({ source: 'trial', ends_at: jan }), now)).toBe(
+      'Your free trial runs until 5 Jan. Then your yearly plan starts.',
+    );
+    expect(subscriptionLine(sub({ source: 'trial', ends_at: jan, renews: false }), now)).toMatch(/won’t be charged/);
+    expect(subscriptionLine(sub({ renews: false }), now)).toMatch(/^You cancelled\. .*with all your progress\.$/);
+    expect(subscriptionLine(sub({ payment_failed: true }), now)).toMatch(/is trying again/);
+  });
+
+  it('claiming by email brings the account number along', () => {
+    const link = claimByEmail('abc-123');
+    expect(link).toMatch(/^mailto:modelockin18@gmail\.com\?/);
+    expect(decodeURIComponent(link)).toContain('My account number: abc-123');
+  });
 });
 
 it('the button’s second line: the founding offer, or when buying opens', () => {

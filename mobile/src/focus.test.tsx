@@ -26,7 +26,7 @@ import type {
 } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
 import { deviceTimeZone } from '@/state/reminders';
-import { detail, row, workout, wardrobe } from '@/test/fixtures';
+import { detail, row, workout, wardrobe, NO_STORE } from '@/test/fixtures';
 import { resetStorage } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
 import { resetNotifications } from '@/test/notifications';
@@ -144,6 +144,7 @@ const FREE: Pro = {
     { plan: 'monthly', price_usd: 4.99, trial_days: 0 },
   ],
   founding_discount_percent: 50,
+  ...NO_STORE,
 };
 const PICKER: FocusPicker = {
   focus: null,

@@ -16,7 +16,7 @@ import * as endpoints from '@/api/endpoints';
 import { ApiError } from '@/api/problem';
 import { FEEL_KEY, forgetFeel, getFeel } from '@/state/feel';
 import { deviceTimeZone } from '@/state/reminders';
-import { wardrobe } from '@/test/fixtures';
+import { wardrobe, NO_STORE } from '@/test/fixtures';
 import { resetFiles, shared, written } from '@/test/files';
 import { resetStorage, storedItem } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
@@ -398,6 +398,7 @@ it('Home: a colour earned later says when; trying it on offers both ways, plainl
     ends_at: null,
     plans: [{ plan: 'yearly', price_usd: 29.99, trial_days: 14 }],
     founding_discount_percent: 50,
+  ...NO_STORE,
   } as Awaited<ReturnType<typeof api.getPro>>);
   api.getHistory.mockResolvedValue({ exercises: [] } as unknown as Awaited<ReturnType<typeof api.getHistory>>);
   await fireEvent.press(screen.getByText('See Lock In Pro ›'));
