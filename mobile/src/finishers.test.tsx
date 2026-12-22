@@ -75,6 +75,7 @@ jest.mock('@/api/endpoints', () => ({
   getBuddy: jest.fn(),
   getMuscles: jest.fn(),
   getBestsTotal: jest.fn(),
+  getTotals: jest.fn(async () => ({ workouts: 23, sets: 1412, weeks_kept: 9 })),
   getPro: jest.fn(),
   sayProInterest: jest.fn(),
   getHistory: jest.fn(),

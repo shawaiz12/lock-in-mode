@@ -48,6 +48,7 @@ jest.mock('@/api/endpoints', () => ({
   getWeek: jest.fn(),
   getXp: jest.fn(),
   // Home's skill-track card (ADR 0048): none running.
+  getTotals: jest.fn(async () => ({ workouts: 0, sets: 0, weeks_kept: 0 })),
   getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
