@@ -51,6 +51,12 @@
       "favicon": "./assets/web-icon.png",
       "name": "Lock In Mode",
       "backgroundColor": "#000000"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "abaa40c9-a8ab-40fb-a508-e09569bb6f81"
+      }
+    },
+    "owner": "shawaiz18"
   }
 }
