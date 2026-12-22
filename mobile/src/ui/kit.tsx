@@ -539,7 +539,7 @@ const useStyles = makeStyles((p) => ({
   dangerButton: { backgroundColor: '#B3261E', borderBottomColor: '#7A1A14' },
   primaryDown: { borderBottomWidth: 2, marginTop: 4, minHeight: 60 },
   primaryText: { fontFamily: font.heavy, color: p.onButton, fontSize: 19, textAlign: 'center' },
-  primaryDetail: { fontFamily: font.semibold, color: p.onButton, fontSize: 13, marginTop: 2 },
+  primaryDetail: { fontFamily: font.semibold, color: p.onButton, fontSize: 13, marginTop: 2, textAlign: 'center' },
   off: { opacity: 0.4 },
   keyDown: { borderBottomWidth: 2, marginTop: 3 },
   textButton: { fontFamily: font.semibold, color: p.text, fontSize: 16, paddingVertical: space.s },

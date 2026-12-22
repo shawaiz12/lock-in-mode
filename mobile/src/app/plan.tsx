@@ -62,6 +62,7 @@ import {
 import { MuscleMapCard } from '@/ui/muscles';
 import { ResultView } from '@/ui/player';
 import { chunky, font, makeStyles, space } from '@/ui/theme';
+import { SubscriptionCard } from '@/ui/shop';
 import { Hud, LifetimeRow, Tiles, WorldCard } from '@/ui/week';
 
 const REVEAL_STEP_MS = 700;
@@ -201,6 +202,7 @@ function Week({ plan }: { plan: Plan }) {
       <Hud />
       {!online ? <OfflineCard nextPosition={next?.position ?? null} ready={ready === 'ready'} journal={journal} /> : null}
       <JournalCard journal={journal} online={online} syncing={syncing} />
+      <SubscriptionCard />
       <WorldCard waiting={waiting} />
       <Tiles waiting={waiting} />
       <LifetimeRow />

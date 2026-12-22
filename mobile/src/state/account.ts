@@ -13,9 +13,11 @@ import { useMutation } from '@tanstack/react-query';
 
 import { deleteAccount, exportMyData, type LeavingReason } from '@/api/endpoints';
 import { forgetGoogle } from '@/api/google';
-import { scheduleReminder } from '@/state/reminders';
+import { TRIAL_TEXT } from '@/features/pro/trial';
+import { scheduleReminder, scheduleTrialReminder } from '@/state/reminders';
 import { saveJsonFile } from '@/state/save-file';
 import { useStartOver } from '@/state/startup';
+import { forgetUnfinished } from '@/state/store';
 
 export const EXPORT_FILE = 'lock-in-mode-data.json';
 
@@ -41,8 +43,11 @@ export function useDeleteAccount() {
 }
 
 /** What the phone itself keeps for an account, outside the app's own storage: Google's
- * "last used account" and the scheduled reminders. Never throws: leaving always works. */
+ * "last used account" and the scheduled reminders. Never throws: leaving always works.
+ * A subscription isn't on the phone: it stays with Google Play until they cancel it there. */
 export async function leaveNothingOnThePhone(): Promise<void> {
   await forgetGoogle();
   await scheduleReminder(null).catch(() => {});
+  await scheduleTrialReminder(null, TRIAL_TEXT).catch(() => {});
+  forgetUnfinished();
 }

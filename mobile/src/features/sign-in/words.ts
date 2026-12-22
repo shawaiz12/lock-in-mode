@@ -35,6 +35,7 @@ export const SWITCH = {
   title: 'You already have an account',
   body: 'This Google account has its own Lock In Mode account. You can switch to it now.',
   warning: 'The guest progress on this phone stays behind and can’t be added to it.',
+  subscription: 'Your Lock In Pro subscription comes with you.',
   yes: 'Switch to that account',
   no: 'Stay here',
 } as const;
@@ -58,6 +59,10 @@ export function deleteWords(guest: boolean): { body: string; button: string } {
         button: 'Delete my account',
       };
 }
+
+/** Google keeps charging someone who only deletes the account (ADR 0054). */
+export const STILL_CHARGED =
+  'Deleting your account doesn’t cancel Lock In Pro. Cancel it in Google Play first, or Google keeps charging you.';
 
 export const WELCOME_BACK = {
   title: 'Welcome back',

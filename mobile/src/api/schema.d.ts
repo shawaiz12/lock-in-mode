@@ -478,11 +478,33 @@ export interface paths {
         /**
          * Read Pro
          * @description Free or Pro, and what the Pro screen offers: yearly first (with the free trial),
-         *     then monthly, in US dollars (the store shows local prices at launch).
+         *     then monthly, in US dollars (the store shows local prices).
          */
         get: operations["read_pro_api_v1_me_pro_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/pro/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Pro
+         * @description The app just bought or restored something: ask the store now instead of waiting for
+         *     its webhook (ADR 0054). What the app says it bought is never taken as proof.
+         *     503 `store_unavailable`: ask again in a moment, nothing is lost.
+         */
+        post: operations["refresh_pro_api_v1_me_pro_refresh_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2428,14 +2450,13 @@ export interface components {
             price_usd: number;
             /**
              * Trial Days
-             * @description Free days before the first charge (0: no trial).
+             * @description Free days before the first charge (0: no trial, or they've had it).
              */
             trial_days: number;
         };
         /**
          * ProRead
-         * @description What the Pro screen and Settings show. Buying opens at launch (store billing needs
-         *     an app build of its own), so there is no "buy" here yet.
+         * @description What the Pro screen and Settings show.
          */
         ProRead: {
             /**
@@ -2450,23 +2471,71 @@ export interface components {
              * @description When the running pass ends; null: free, or a promo with no end.
              */
             ends_at: string | null;
+            /** @description Their running store subscription; null: none (free, or a promo only). */
+            subscription: components["schemas"]["ProSubscriptionRead"] | null;
             /**
              * Plans
              * @description Yearly first (the default), then monthly.
              */
             plans: components["schemas"]["ProPlanRead"][];
             /**
+             * Buying Open
+             * @description false: the Pro screen says “Coming at launch”.
+             */
+            buying_open: boolean;
+            /**
+             * Store Key
+             * @description RevenueCat's public key for the app, while buying is open.
+             */
+            store_key: string | null;
+            /**
              * Founding Discount Percent
              * @description Founding members (the waitlist) get this % off their first year; 0: none.
              */
             founding_discount_percent: number;
+            /**
+             * Founding Member
+             * @description Their Google email was on the waitlist.
+             */
+            founding_member: boolean;
+            /**
+             * Founding Offer
+             * @description They can still use the discount: a founding member who hasn't paid yet.
+             */
+            founding_offer: boolean;
         };
         /**
          * ProSource
-         * @description Where a Pro pass came from (ADR 0041). Only `promo` is granted before store billing.
+         * @description Where a Pro pass came from (ADR 0041). The store's three come from
+         *     RevenueCat (ADR 0054).
          * @enum {string}
          */
         ProSource: "trial" | "store" | "founding" | "promo";
+        /**
+         * ProSubscriptionRead
+         * @description What they bought in the store, running now.
+         */
+        ProSubscriptionRead: {
+            plan: components["schemas"]["ProPlan"];
+            /** @description trial, founding (discounted first year) or store. */
+            source: components["schemas"]["ProSource"];
+            /**
+             * Ends At
+             * Format: date-time
+             * @description When this period ends: the next charge, or the end.
+             */
+            ends_at: string;
+            /**
+             * Renews
+             * @description false: cancelled, Pro runs to `ends_at` and stops.
+             */
+            renews: boolean;
+            /**
+             * Payment Failed
+             * @description The store couldn't take the payment; it retries.
+             */
+            payment_failed: boolean;
+        };
         /**
          * Problem
          * @description RFC 9457 problem details. Clients branch on `code`.
@@ -4711,6 +4780,46 @@ export interface operations {
         };
     };
     read_pro_api_v1_me_pro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refresh_pro_api_v1_me_pro_refresh_post: {
         parameters: {
             query?: never;
             header?: never;

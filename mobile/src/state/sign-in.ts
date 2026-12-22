@@ -22,6 +22,7 @@ import { WELCOME_BACK } from '@/features/sign-in/words';
 import { leaveNothingOnThePhone } from '@/state/account';
 import { useJournalStore } from '@/state/journal';
 import { keys, refuseIfUnsent, startFresh } from '@/state/startup';
+import { carrySubscription } from '@/state/store';
 
 /** Google's client id when the button can be shown: this app has Google's sign-in AND the
  * server has it switched on. Otherwise null. */
@@ -46,6 +47,8 @@ export function useSignIn(clientId: string | null) {
       if (idToken === null) return { is: 'closed' };
       try {
         queryClient.setQueryData(keys.me, await linkGoogle(idToken));
+        // Their email may be on the waitlist: founding member (ADR 0054).
+        await queryClient.invalidateQueries({ queryKey: keys.pro });
         return { is: 'linked' };
       } catch (error) {
         if (isApiError(error, 'provider_account_in_use')) return { is: 'taken', idToken };
@@ -62,10 +65,14 @@ export function useSwitchAccount() {
   return useMutation({
     mutationFn: async (idToken: string) => {
       refuseIfUnsent(journal);
+      const bringSubscription = await carrySubscription(queryClient);
       const deletionCancelled = await auth.signInWithGoogle(idToken);
       startFresh(queryClient, journal);
       if (deletionCancelled) Alert.alert(WELCOME_BACK.title, WELCOME_BACK.body);
       await queryClient.resetQueries({ queryKey: keys.session });
+      // Not awaited: the account is open already. If it fails, the next opening tries again
+      // (state/store.ts), and "Restore purchases" always works.
+      void bringSubscription().catch(() => {});
     },
   });
 }

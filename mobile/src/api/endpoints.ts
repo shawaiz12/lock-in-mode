@@ -164,6 +164,12 @@ export async function getPro(): Promise<Pro> {
   return unwrap(await api.GET('/api/v1/me/pro'));
 }
 
+/** We just bought or restored something: the server asks the store what's true (ADR 0054).
+ * 503 store_unavailable: nothing is lost, ask again. */
+export async function refreshPro(): Promise<Pro> {
+  return unwrap(await api.POST('/api/v1/me/pro/refresh'));
+}
+
 /** "Get Pro" tapped before buying opens: counted on the server, nothing else (ADR 0041). */
 export async function sayProInterest(plan: ProPlan, placement: ProPlacement): Promise<void> {
   unwrapEmpty(await api.POST('/api/v1/me/pro/interest', { body: { plan, placement } }));

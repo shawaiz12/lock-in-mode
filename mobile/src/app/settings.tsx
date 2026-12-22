@@ -8,7 +8,7 @@
  *                   "Focus block" for the next blocks (ADR 0046)
  *   Phones          move to another phone / I have a code; on the web, install or
  *                   add to Home Screen (ADR 0042)
- *   Pro and progress  free or Pro, and "Your progress" (ADR 0041)
+ *   Pro and progress  free or Pro, managing the subscription (ADR 0054), "Your progress"
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
  *   Your data       "Share usage data", "Download my data", the privacy policy, "Delete account"
@@ -33,13 +33,14 @@ import { settingsValue as tracksValue } from '@/features/tracks/words';
 import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
-import { accountLine, deleteWords, SIGN_OUT } from '@/features/sign-in/words';
+import { accountLine, deleteWords, SIGN_OUT, STILL_CHARGED } from '@/features/sign-in/words';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
 import { useOnline } from '@/state/online';
 import { useMe } from '@/state/reminders';
 import { useGoogleClientId, useSignOut } from '@/state/sign-in';
 import { keys } from '@/state/startup';
+import { MANAGE_URL } from '@/state/store';
 import { homeScreenAskHere, useInstallPrompt } from '@/state/web-app';
 import { HomeScreenSteps } from '@/ui/install';
 import {
@@ -60,6 +61,7 @@ import {
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
 import { BuddySheet, useBuddy } from '@/ui/buddy';
 import { SignInWithGoogle } from '@/ui/google';
+import { FoundingTag } from '@/ui/shop';
 import { WardrobeSheet } from '@/ui/wardrobe';
 import { ReminderRows } from '@/ui/week';
 
@@ -99,6 +101,7 @@ export default function Settings() {
   // Until the account is loaded, the guest words: they promise the least.
   const guest = me.data?.is_guest ?? true;
   const googleOn = useGoogleClientId() !== null;
+  const subscribed = !!pro.data?.subscription;
   const account = accountLine(guest, name, googleOn);
   const sharing = share.isPending ? share.variables : (me.data?.share_usage_data ?? true);
 
@@ -118,6 +121,7 @@ export default function Settings() {
         <View style={styles.grow}>
           <Text style={styles.accountTitle}>{account.title}</Text>
           <Text style={styles.accountLine}>{account.line}</Text>
+          {pro.data?.founding_member ? <FoundingTag /> : null}
         </View>
       </View>
       {guest ? <SignInWithGoogle /> : null}
@@ -202,6 +206,13 @@ export default function Settings() {
           value={pro.data ? passLine(pro.data) : undefined}
           onPress={() => router.push('/lock-in-pro?from=settings' as Href)}
         />
+        {subscribed ? (
+          <Row
+            title="Manage subscription"
+            value={pro.data?.subscription?.renews ? 'Change or cancel' : 'Google Play'}
+            onPress={() => void Linking.openURL(MANAGE_URL)}
+          />
+        ) : null}
         <Row title="Your progress" value="Every lift" onPress={() => router.push('/progress')} last />
       </RowGroup>
 
@@ -259,6 +270,7 @@ export default function Settings() {
       {deleting ? (
         <DeleteSheet
           guest={guest}
+          charged={pro.data?.subscription?.renews ?? false}
           onClose={() => setDeleting(false)}
           onDownload={() => download.mutate()}
           downloading={download.isPending}
@@ -366,11 +378,14 @@ function SignOutSheet({ onClose }: { onClose: () => void }) {
  * offered first, and an optional reason (kept with no link to the person, ADR 0024). */
 function DeleteSheet({
   guest,
+  charged,
   onClose,
   onDownload,
   downloading,
 }: {
   guest: boolean;
+  /** A subscription that will renew: deleting the account doesn't stop it. */
+  charged: boolean;
   onClose: () => void;
   onDownload: () => void;
   downloading: boolean;
@@ -383,6 +398,12 @@ function DeleteSheet({
     <Sheet visible onClose={remove.isPending ? () => {} : onClose}>
       <Title>Delete your account?</Title>
       <Body>{words.body}</Body>
+      {charged ? (
+        <>
+          <Body>{STILL_CHARGED}</Body>
+          <OutlineButton title="Cancel in Google Play first" onPress={() => void Linking.openURL(MANAGE_URL)} />
+        </>
+      ) : null}
       <OutlineButton
         title={downloading ? 'Getting your data ready…' : 'Download my data first'}
         disabled={downloading}

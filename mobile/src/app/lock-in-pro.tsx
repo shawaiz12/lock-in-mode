@@ -7,14 +7,15 @@
  *   yearly (picked, with the free trial) or monthly, and the trial step by step
  *   "Free stays free"
  *
- * Buying needs store billing, which comes with the Android build: until then the button
- * says "Coming at launch" and a tap is only counted (POST /me/pro/interest).
+ * Buying (ADR 0054): once the server opens it, the Android app shows the store's own prices
+ * and Google's checkout (ui/shop.tsx). Until then the button says "Coming at launch" and a
+ * tap is only counted (POST /me/pro/interest). The web and the iPhone say where it's sold.
  * Retention rules (retention-knowledge.md): no countdowns, no fake discounts, no toggles.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { getHistory, getPro, type ProPlan, sayProInterest } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
@@ -24,14 +25,20 @@ import {
   launchDetail,
   outcomeLine,
   passLine,
+  perMonthLine,
   placementFrom,
+  planName,
+  priceLine,
   saveLine,
+  subscriptionLine,
   trialSteps,
 } from '@/features/pro/words';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
+import { MANAGE_URL, storeKey } from '@/state/store';
 import { BackButton, Body, Card, ErrorView, Label, Loading, LockInButton, Screen, TextButton, Title, Tick } from '@/ui/kit';
 import { PlanOption } from '@/ui/progress';
+import { FoundingCard, SoldElsewhere, Steps, useShop } from '@/ui/shop';
 import { chunky, font, makeStyles, space } from '@/ui/theme';
 
 export default function ProScreen() {
@@ -43,6 +50,7 @@ export default function ProScreen() {
   const online = useOnline();
   const [picked, setPicked] = useState<ProPlan>('yearly');
   const interest = useMutation({ mutationFn: () => sayProInterest(picked, placement) });
+  const shop = useShop(pro.data);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/plan'));
 
   const header = (
@@ -59,8 +67,14 @@ export default function ProScreen() {
   const outcome = outcomeLine(history.data?.exercises ?? []);
   const plan = offer.plans.find((p) => p.plan === picked) ?? offer.plans[0];
 
+  const open = storeKey(offer) !== null; // the shop is open, in this app
   const footer = offer.pro ? (
     <LockInButton title="Lock In: back to training" onPress={close} />
+  ) : offer.buying_open ? (
+    <View style={styles.footer}>
+      {open ? shop.footer : null}
+      <TextButton title="Not now" onPress={close} />
+    </View>
   ) : (
     <View style={styles.footer}>
       <LockInButton
@@ -87,7 +101,10 @@ export default function ProScreen() {
       {offer.pro ? (
         <Card>
           <Label>Your plan</Label>
-          <Body>{passLine(offer)}</Body>
+          <Body>{offer.subscription ? subscriptionLine(offer.subscription) : passLine(offer)}</Body>
+          {offer.subscription ? (
+            <TextButton title="Manage subscription ›" onPress={() => void Linking.openURL(MANAGE_URL)} />
+          ) : null}
         </Card>
       ) : null}
 
@@ -110,13 +127,18 @@ export default function ProScreen() {
         ))}
       </View>
 
-      {offer.pro || !plan ? null : (
+      <FoundingCard pro={offer} inPrices={open && shop.founding} />
+      {!offer.pro && offer.buying_open ? open ? shop.plans : <SoldElsewhere /> : null}
+      {offer.pro || offer.buying_open || !plan ? null : (
         <>
           <View style={styles.plans} accessibilityRole="radiogroup">
             {offer.plans.map((p) => (
               <PlanOption
                 key={p.plan}
-                plan={p}
+                name={planName(p.plan)}
+                price={priceLine(p)}
+                detail={perMonthLine(p)}
+                trialDays={p.trial_days}
                 picked={p.plan === picked}
                 save={p.plan === 'yearly' ? saveLine(offer.plans) : null}
                 onPick={() => {
@@ -126,14 +148,7 @@ export default function ProScreen() {
               />
             ))}
           </View>
-          <Card>
-            {trialSteps(plan).map(([when, what]) => (
-              <View key={when} style={styles.step}>
-                <Text style={styles.stepWhen}>{when}</Text>
-                <Text style={styles.stepWhat}>{what}</Text>
-              </View>
-            ))}
-          </Card>
+          <Steps steps={trialSteps(plan)} />
           <Body muted>No commitment, cancel anytime. At launch your store shows the price in your currency.</Body>
           {interest.isSuccess ? <Body>Got it. Buying opens when the app launches, right here.</Body> : null}
           {interest.isError ? <Body>{describeError(interest.error)}</Body> : null}
@@ -167,7 +182,4 @@ const useStyles = makeStyles((p) => ({
   soon: { backgroundColor: p.chip, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   soonText: { fontFamily: font.bold, color: p.chipText, fontSize: 11 },
   plans: { gap: space.s },
-  step: { flexDirection: 'row', gap: 12, paddingVertical: 4 },
-  stepWhen: { fontFamily: font.heavy, color: p.text, fontSize: 15, width: 96 },
-  stepWhat: { fontFamily: font.regular, color: p.text, fontSize: 15, flex: 1 },
 }));
