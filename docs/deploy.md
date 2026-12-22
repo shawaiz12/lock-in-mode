@@ -222,7 +222,8 @@ Run everything from `mobile/`, signed in to your own Expo account.
      `https://lockinmode.org/delete-account` (the website's delete page, ADR 0052). Copy its
      **Client ID**.
 5. **Vercel → Environment Variables:** `GOOGLE_CLIENT_IDS` =
-   `["<the WEB client id>"]` (a JSON list, with the quotes). Then CI → Run workflow.
+   `["<the WEB client id>"]` (the bare id works too; anything else leaves Google sign-in off,
+   it never stops the server). Never the client *secret*. Then CI → Run workflow.
    `curl $API_URL/api/v1/auth/providers` shows the id.
 6. **Run it:** `npx expo start --tunnel` and open the new Lock In Mode app on the phone.
    For Expo Go (iPhone), press `s` in the terminal first.
