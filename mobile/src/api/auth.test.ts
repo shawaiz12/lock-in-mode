@@ -287,3 +287,75 @@ describe('moveIn (ADR 0042)', () => {
     expect(requests.map(path)).toEqual(['/api/v1/auth/move']);
   });
 });
+
+describe('signInWithGoogle (ADR 0051)', () => {
+  it('opens the Google account’s own account and signs the old one out on the server', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth, requests } = setup(store, (request) =>
+      path(request) === '/api/v1/auth/google' ? json(200, pair(8)) : new Response(null, { status: 204 }),
+    );
+
+    expect(await auth.signInWithGoogle('google-says-so')).toBe(false);
+    await Promise.resolve();
+
+    expect(store.saved()?.refreshToken).toBe('refresh-8');
+    expect(requests.map(path)).toEqual(['/api/v1/auth/google', '/api/v1/auth/logout']);
+    expect(await requests[0]?.json()).toEqual({ id_token: 'google-says-so' });
+    expect(await requests[1]?.json()).toEqual({ refresh_token: 'refresh-1' });
+  });
+
+  it('says when it cancelled the account’s deletion', async () => {
+    const { auth } = setup(memoryStore(null), () => json(200, { ...pair(8), deletion_cancelled: true }));
+    expect(await auth.signInWithGoogle('t')).toBe(true);
+  });
+
+  it('keeps the current sign-in when the server refuses the token', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth, requests } = setup(store, () => json(401, { code: 'invalid_id_token' }));
+
+    await expect(auth.signInWithGoogle('forged')).rejects.toBeInstanceOf(ApiError);
+
+    expect(store.saved()).toEqual(tokens(1));
+    expect(requests).toHaveLength(1);
+  });
+});
+
+describe('signOut (ADR 0051)', () => {
+  it('forgets the sign-in here and ends it on the server', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth, requests } = setup(store, () => new Response(null, { status: 204 }));
+
+    await auth.signOut();
+
+    expect(store.saved()).toBeNull();
+    expect(requests.map(path)).toEqual(['/api/v1/auth/logout']);
+    expect(await requests[0]?.json()).toEqual({ refresh_token: 'refresh-1' });
+  });
+
+  it('works even when the server can’t be told', async () => {
+    const store = memoryStore(tokens(1));
+    const { auth } = setup(store, () => Promise.reject(new TypeError('Network request failed')));
+    await auth.signOut();
+    expect(store.saved()).toBeNull();
+  });
+
+  it('waits for a refresh under way, so it can’t sign them back in', async () => {
+    const store = memoryStore(tokens(1, REFRESH_EARLY_MS - 1));
+    let answer: (response: Response) => void = () => {};
+    const { auth, requests } = setup(store, (request) =>
+      path(request) === '/api/v1/auth/refresh'
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : new Response(null, { status: 204 }),
+    );
+    const call = auth.authedFetch(new Request(`${BASE}/api/v1/me`)).catch(() => {});
+    while (requests.length === 0) await Promise.resolve();
+
+    const leaving = auth.signOut();
+    answer(json(200, pair(2)));
+    await Promise.all([leaving, call]);
+
+    expect(store.saved()).toBeNull();
+    const logout = requests.find((request) => path(request) === '/api/v1/auth/logout');
+    expect(await logout?.json()).toEqual({ refresh_token: 'refresh-2' }); // the live one
+  });
+});
