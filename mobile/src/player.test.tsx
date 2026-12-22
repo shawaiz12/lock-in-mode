@@ -39,6 +39,7 @@ jest.mock('@/api/endpoints', () => ({
   sayWhereItHurts: jest.fn(),
   startNextBlock: jest.fn(),
   // Home's skill-track card (ADR 0048): none running.
+  getTotals: jest.fn(async () => ({ workouts: 0, sets: 0, weeks_kept: 0 })),
   getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
 }));
 
@@ -429,4 +430,37 @@ it('shows how each move is done: its demo, or "coming soon" that opens the steps
   await fireEvent.press(screen.getByTestId('demo-coming-soon'));
   expect(await find('1. Start in position.')).toBeOnTheScreen();
   expect(screen.getByText('Common mistake')).toBeOnTheScreen();
+});
+
+// --- lifetime totals on the finish screen (ADR 0053) -------------------------------------------
+
+async function finishWith(lifetime: SessionResult['lifetime']) {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 1 })] }));
+  api.finishSession.mockResolvedValue(result({ lifetime }));
+  await openPlayer();
+  await tap(await find('✓ 8 reps'));
+  await tap(await find('Just right'));
+  expect(await find('Locked in.')).toBeOnTheScreen();
+}
+
+it('the finish screen counts every workout so far, quietly, and Home’s row is read again', async () => {
+  api.getTotals.mockClear();
+  await finishWith({ workout_number: 23, milestone: false });
+  expect(await find('23 workouts locked in so far.')).toBeOnTheScreen();
+  expect(screen.queryByText('All time')).toBeNull();
+  expect(api.getTotals.mock.calls.length).toBeGreaterThan(1);
+});
+
+it('a round number gets the gold card, said once, with no confetti', async () => {
+  await finishWith({ workout_number: 100, milestone: true });
+  expect(await find('Nobody can take that back. It only goes up from here.')).toBeOnTheScreen();
+  expect(screen.getAllByText('100 workouts locked in.')).toHaveLength(1);
+  expect(screen.queryByText(/so far/)).toBeNull();
+  expect(screen.queryByTestId('confetti', { includeHiddenElements: true })).toBeNull();
+});
+
+it('nothing ticked: no count', async () => {
+  await finishWith(null);
+  await wait(3000);
+  expect(screen.queryByText(/locked in so far|first workout is locked/)).toBeNull();
 });

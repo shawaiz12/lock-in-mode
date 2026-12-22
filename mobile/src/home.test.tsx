@@ -47,6 +47,7 @@ jest.mock('@/api/endpoints', () => ({
   getXp: jest.fn(),
   getMuscles: jest.fn(),
   getBestsTotal: jest.fn(),
+  getTotals: jest.fn(async () => ({ workouts: 23, sets: 1412, weeks_kept: 9 })),
   saveDisplayName: jest.fn(),
   exportMyData: jest.fn(),
   deleteAccount: jest.fn(),
@@ -527,4 +528,24 @@ it('Settings: "Keep my account" closes without deleting', async () => {
 
   expect(api.deleteAccount).not.toHaveBeenCalled();
   expect(screen.getByText('Sound and feel')).toBeOnTheScreen();
+});
+
+// --- all time (ADR 0053) ---------------------------------------------------------------------
+
+it('Home: the all-time row counts workouts, sets and weeks, and opens Your progress', async () => {
+  api.getTotals.mockResolvedValue({ workouts: 23, sets: 1412, weeks_kept: 9 });
+  await renderRouter('./src/app');
+
+  const row = await findLabel('All time: 23 workouts, 1,412 sets, 9 weeks kept');
+  expect(screen.getByText('1,412')).toBeOnTheScreen();
+  await fireEvent.press(row);
+  await wait(300);
+  expect(screen).toHavePathname('/progress');
+});
+
+it('Home: no row of zeros before the first workout', async () => {
+  api.getTotals.mockResolvedValue({ workouts: 0, sets: 0, weeks_kept: 0 });
+  await renderRouter('./src/app');
+  await findLabel('9 new bests');
+  expect(screen.queryByText('All time')).toBeNull();
 });

@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from lock_in_mode_api.models.enums import Feedback, MovementSlot, ProgressChange
 from lock_in_mode_api.schemas.buddy import BuddyMoment
 from lock_in_mode_api.schemas.exercise import ExerciseRef
+from lock_in_mode_api.schemas.totals import LifetimeMoment
 from lock_in_mode_api.schemas.tracks import TrackMoment
 from lock_in_mode_api.schemas.user import SignInOffer
 from lock_in_mode_api.schemas.week import WeekRead
@@ -172,6 +173,10 @@ class SessionResult(SessionRead):
         default=False,
         description="Their first trained workout and not Pro: show the skippable Pro card "
         "(ADR 0041). Never before workout 1.",
+    )
+    lifetime: LifetimeMoment | None = Field(
+        default=None,
+        description="Which workout this was, of all so far (ADR 0053). null: nothing ticked.",
     )
     buddy: BuddyMoment | None = Field(
         default=None,

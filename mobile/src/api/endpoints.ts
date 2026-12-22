@@ -30,6 +30,7 @@ export type Me = Schemas['UserRead'];
 export type MeUpdate = Schemas['UserUpdate'];
 export type Reminder = Schemas['Reminder'];
 export type Week = Schemas['WeekRead'];
+export type Totals = components['schemas']['TotalsRead'];
 export type Buddy = Schemas['BuddyRead'];
 export type BuddyChoice = Schemas['Buddy'];
 export type NewBest = Schemas['NewBest'];
@@ -146,6 +147,11 @@ export async function getMuscles(): Promise<Muscles> {
 /** Every new best so far, for the "new bests" tile (ADR 0036). */
 export async function getBestsTotal(): Promise<number> {
   return unwrap(await api.GET('/api/v1/me/bests')).total;
+}
+
+/** Lifetime totals (ADR 0053): workouts, sets and weeks kept. They only go up. */
+export async function getTotals(): Promise<Totals> {
+  return unwrap(await api.GET('/api/v1/me/totals'));
 }
 
 /** A one-time code that signs another phone into this account (ADR 0042). */

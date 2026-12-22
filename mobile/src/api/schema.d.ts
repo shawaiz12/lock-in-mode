@@ -284,6 +284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Totals
+         * @description Lifetime totals on Home (ADR 0053): workouts, sets and weeks kept. They only go up.
+         */
+        get: operations["read_totals_api_v1_me_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/export": {
         parameters: {
             query?: never;
@@ -2081,6 +2101,22 @@ export interface components {
          */
         LevelUpReason: "good_weeks" | "strength_marks";
         /**
+         * LifetimeMoment
+         * @description Which workout this was, of all they've ever done.
+         */
+        LifetimeMoment: {
+            /**
+             * Workout Number
+             * @description 1 = their first trained workout.
+             */
+            workout_number: number;
+            /**
+             * Milestone
+             * @description A round number (10, 25, 50, then every 50).
+             */
+            milestone: boolean;
+        };
+        /**
          * Location
          * @enum {string}
          */
@@ -2763,6 +2799,8 @@ export interface components {
              * @default false
              */
             offer_pro?: boolean;
+            /** @description Which workout this was, of all so far (ADR 0053). null: nothing ticked. */
+            lifetime?: components["schemas"]["LifetimeMoment"] | null;
             /** @description The buddy's moment (ADR 0039). null: the buddy is switched off, the profile is missing, or nothing was ticked. */
             buddy?: components["schemas"]["BuddyMoment"] | null;
         };
@@ -3086,6 +3124,27 @@ export interface components {
              * @default false
              */
             deletion_cancelled?: boolean;
+        };
+        /**
+         * TotalsRead
+         * @description Everything so far. Finished workouts only, so a number is never taken back.
+         */
+        TotalsRead: {
+            /**
+             * Workouts
+             * @description Trained workouts: finished with a ticked set.
+             */
+            workouts: number;
+            /**
+             * Sets
+             * @description Sets ticked in finished workouts.
+             */
+            sets: number;
+            /**
+             * Weeks Kept
+             * @description Kept weeks in total, not in a row (the buddy grows with the same number).
+             */
+            weeks_kept: number;
         };
         /**
          * TrackMoment
@@ -4195,6 +4254,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestsRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_totals_api_v1_me_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotalsRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

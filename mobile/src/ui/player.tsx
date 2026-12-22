@@ -29,6 +29,7 @@ import {
 import type { Item, Station } from '@/features/player/steps';
 import { coachLine, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
 import { OFFER_ELSEWHERE, OFFER_LINE, SAVED_LINE } from '@/features/sign-in/words';
+import { lifetimeLine, MILESTONE_LINE } from '@/features/totals/words';
 import { momentLines, playerPill, TRACK_NAMES } from '@/features/tracks/words';
 import { keptNowLine, newBestLine } from '@/features/week/words';
 import { CAPPED_LINE, levelLine, levelShare, thousands, xpItemLine } from '@/features/xp/words';
@@ -638,6 +639,17 @@ function Headline({ result, bests }: { result: SessionResult; bests: NonNullable
       </FadeIn>,
     );
   }
+  if (result.lifetime?.milestone) {
+    steps.push(
+      <FadeIn key="lifetime">
+        <Card style={styles.goldCard}>
+          <Label>All time</Label>
+          <Title>{lifetimeLine(result.lifetime)}</Title>
+          <Body muted>{MILESTONE_LINE}</Body>
+        </Card>
+      </FadeIn>,
+    );
+  }
   if (kept) {
     steps.push(
       <FadeIn key="week">
@@ -747,6 +759,7 @@ export function ResultView({
       <Body muted>
         {result.sets.length} {result.sets.length === 1 ? 'set' : 'sets'} logged.
       </Body>
+      {result.lifetime && !result.lifetime.milestone ? <Body muted>{lifetimeLine(result.lifetime)}</Body> : null}
 
       {(result.tracks ?? []).map((moment) => (
         <Card key={moment.track}>

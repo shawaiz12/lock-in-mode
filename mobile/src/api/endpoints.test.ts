@@ -3,6 +3,7 @@ import {
   deleteAccount,
   deleteSet,
   getBestsTotal,
+  getTotals,
   getMuscles,
   signPact,
   finishSession,
@@ -201,6 +202,12 @@ describe('the workout player', () => {
 });
 
 describe('the redesign’s calls (ADR 0036)', () => {
+  it('reads the lifetime totals (ADR 0053)', async () => {
+    client.GET.mockResolvedValueOnce(ok({ workouts: 23, sets: 1412, weeks_kept: 9 }) as never);
+    expect(await getTotals()).toEqual({ workouts: 23, sets: 1412, weeks_kept: 9 });
+    expect(client.GET).toHaveBeenCalledWith('/api/v1/me/totals');
+  });
+
   it('reads the muscle map and the bests count', async () => {
     client.GET.mockResolvedValueOnce(ok({ groups: [] }) as never);
     client.GET.mockResolvedValueOnce(ok({ total: 9 }) as never);

@@ -1,11 +1,17 @@
+import logging
+import re
 import ssl
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import URL
+
+logger = logging.getLogger(__name__)
+
+GOOGLE_CLIENT_ID = re.compile(r"[\w-]+\.apps\.googleusercontent\.com")
 
 
 class Settings(BaseSettings):
@@ -57,10 +63,11 @@ class Settings(BaseSettings):
 
     # Sign in with Google / Apple (ADR 0005). Empty means that provider is switched off,
     # so the API runs fine before the mobile app exists.
-    # GOOGLE_CLIENT_IDS is a JSON list of the client ids a token may be made for. The WEB
-    # client's id comes first: the app asks Google with it (GET /auth/providers, ADR 0051),
-    # and Google then makes tokens for that id on Android too.
-    google_client_ids: list[str] = []
+    # GOOGLE_CLIENT_IDS: the client ids a token may be made for. The WEB client's id comes
+    # first: the app asks Google with it (GET /auth/providers, ADR 0051), and Google then
+    # makes tokens for that id on Android too. NoDecode: read by `_client_ids` below, not as
+    # strict JSON. On 2026-12-22 the site went down right after this setting was added.
+    google_client_ids: Annotated[list[str], NoDecode] = []
     apple_bundle_id: str | None = None
 
     # Redis (rate limiting now; caching and Celery later). A URL, because hosted Redis
@@ -121,6 +128,20 @@ class Settings(BaseSettings):
     # one account may make per hour (each new one replaces the last).
     move_code_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     move_codes_per_hour: int = Field(default=10, ge=1)
+
+    @field_validator("google_client_ids", mode="before")
+    @classmethod
+    def _client_ids(cls, value: object) -> object:
+        """Pick the ids out of whatever was pasted: a JSON list, one bare id, commas, curly
+        quotes. Google sign-in is optional, so a wrong value switches it off and never
+        stops the server. Only real client ids get through: the first one is public, and a
+        client secret pasted here by mistake must not be."""
+        if not isinstance(value, str):
+            return value
+        ids = GOOGLE_CLIENT_ID.findall(value)
+        if value.strip(" []") and not ids:
+            logger.warning("GOOGLE_CLIENT_IDS holds no Google client id: Google sign-in is off")
+        return ids
 
     @field_validator("jwt_secret")
     @classmethod

@@ -54,6 +54,8 @@ export const keys = {
   buddy: ['me', 'buddy'] as const,
   /** The "new bests" count (GET /me/bests). */
   bests: ['me', 'bests'] as const,
+  /** Lifetime totals (GET /me/totals, ADR 0053). */
+  totals: ['me', 'totals'] as const,
   /** Free or Pro, and the offer (GET /me/pro, ADR 0041). */
   pro: ['me', 'pro'] as const,
   /** Focus blocks (GET /me/focus, ADR 0046): the picker and the saved focus. */
