@@ -131,17 +131,42 @@ export function createAuth(deps: AuthDeps) {
     return deps.fetch(withToken(retry, fresh.accessToken));
   }
 
-  /** Move this device into another account with a move code (ADR 0042). The account it
-   * was signed into is signed out on the server (best effort: a guest nobody can open is
-   * erased by the cleanup). Throws the API's problem (invalid_move_code...) and keeps the
-   * current sign-in if the code doesn't work. */
-  async function moveIn(code: string): Promise<void> {
-    const response = await post('/api/v1/auth/move', { code });
+  /** Sign this device into another account. The one it was signed into is signed out on
+   * the server (best effort: a guest nobody can open is erased by the cleanup). Throws the
+   * API's problem and keeps the current sign-in if the server says no. */
+  async function switchTo(path: string, body: object): Promise<TokenPair> {
+    const response = await post(path, body);
     if (!response.ok) throw await problemFrom(response);
     const previous = await current();
-    await save((await response.json()) as TokenPair);
+    const pair = (await response.json()) as TokenPair;
+    await save(pair);
     if (previous) {
-      // Not awaited: the move is done whatever happens to this.
+      // Not awaited: the switch is done whatever happens to this.
+      post('/api/v1/auth/logout', { refresh_token: previous.refreshToken }).catch(() => {});
+    }
+    return pair;
+  }
+
+  /** Move this device into another account with a move code (ADR 0042). */
+  async function moveIn(code: string): Promise<void> {
+    await switchTo('/api/v1/auth/move', { code });
+  }
+
+  /** Open the account that belongs to a Google account (ADR 0051). Returns true when this
+   * sign-in cancelled that account's deletion (ADR 0024). To KEEP what's on this phone,
+   * link instead (POST /me/link/google). */
+  async function signInWithGoogle(idToken: string): Promise<boolean> {
+    const pair = await switchTo('/api/v1/auth/google', { id_token: idToken });
+    return pair.deletion_cancelled === true;
+  }
+
+  /** Sign out: end this sign-in on the server (best effort) and forget it here. */
+  async function signOut(): Promise<void> {
+    // A refresh under way would save a new sign-in after we forgot the old one.
+    await refreshing?.catch(() => {});
+    const previous = await current();
+    await forget();
+    if (previous) {
       post('/api/v1/auth/logout', { refresh_token: previous.refreshToken }).catch(() => {});
     }
   }
@@ -160,7 +185,7 @@ export function createAuth(deps: AuthDeps) {
     };
   }
 
-  return { ensureSignedIn, authedFetch, moveIn, forget, onSignedOut };
+  return { ensureSignedIn, authedFetch, moveIn, signInWithGoogle, signOut, forget, onSignedOut };
 }
 
 export type Auth = ReturnType<typeof createAuth>;

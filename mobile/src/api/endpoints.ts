@@ -96,6 +96,17 @@ export async function updateMe(changes: Partial<MeUpdate>): Promise<Me> {
   return unwrap(await api.PATCH('/api/v1/me', { body: changes }));
 }
 
+/** Google's client id for this server, or null: Google sign-in is off (ADR 0051). */
+export async function getGoogleClientId(): Promise<string | null> {
+  return unwrap(await api.GET('/api/v1/auth/providers')).google_client_id;
+}
+
+/** Save this account to a Google account (ADR 0006, 0051): same account, same progress.
+ * 409 `provider_account_in_use`: that Google account already has a Lock In Mode account. */
+export async function linkGoogle(idToken: string): Promise<Me> {
+  return unwrap(await api.POST('/api/v1/me/link/google', { body: { id_token: idToken } }));
+}
+
 /** This week's ring and the weekly streak (ADR 0034). */
 export async function getWeek(): Promise<Week> {
   return unwrap(await api.GET('/api/v1/me/week'));

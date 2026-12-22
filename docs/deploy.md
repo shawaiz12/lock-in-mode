@@ -137,7 +137,7 @@ Test the backup: Actions → **Database backup → Run workflow**. The log shows
 
 ## 5. Check the real-IP setting
 Sign-ins are limited to 20 a minute per caller, and made-up `X-Forwarded-For` values must
-not get around it (these calls create nothing: Google sign-in is off):
+not get around it (these calls create nothing: the token isn't real):
 ```bash
 for i in $(seq 1 21); do
   curl -s -o /dev/null -w "%{http_code} " -X POST "$API_URL/api/v1/auth/google" \
@@ -202,6 +202,36 @@ To try a build locally: from `mobile/`, `npm run web:build`, then from `backend/
 `uv run uvicorn lock_in_mode_api.main:app --port 8000` and open
 http://localhost:8000/app/ (Chrome's device toolbar to look like a phone). Delete
 `backend/web_app/` afterwards if you like: it's never committed.
+
+## 9. The Android build and Google sign-in (ADR 0051)
+Run everything from `mobile/`, signed in to your own Expo account.
+
+1. **Connect the project (once):** `npx eas-cli@latest login`, then `npx eas-cli@latest init`.
+   It writes the project's id into `app.json`: commit that.
+2. **Build:** `npx eas-cli@latest build --platform android --profile development`. Say yes to
+   "Generate a new Android Keystore". EAS keeps it. Open the link on the phone to install.
+3. **The build's fingerprint:** `npx eas-cli@latest credentials --platform android` →
+   `development` → copy the **SHA1 Fingerprint**.
+4. **Google Cloud** (console.cloud.google.com, a project named Lock In Mode) → *Google Auth
+   Platform*:
+   - **Branding**: the app's name and your email. **Audience**: External; while it says
+     "Testing", add each tester's Gmail address under *Test users*.
+   - **Clients → Create client → Android**: package `org.lockinmode.app` and the SHA-1.
+     Nothing to copy: it only has to exist.
+   - **Clients → Create client → Web application**: no addresses to fill in. Copy its
+     **Client ID**.
+5. **Vercel → Environment Variables:** `GOOGLE_CLIENT_IDS` =
+   `["<the WEB client id>"]` (a JSON list, with the quotes). Then CI → Run workflow.
+   `curl $API_URL/api/v1/auth/providers` shows the id.
+6. **Run it:** `npx expo start --tunnel` and open the new Lock In Mode app on the phone.
+   For Expo Go (iPhone), press `s` in the terminal first.
+
+The picker opens but nothing happens after choosing an account? The SHA-1 or the package in
+the **Android** client is wrong. No button at all? `GOOGLE_CLIENT_IDS` isn't live yet, or the
+app is running in Expo Go. Google Play signs the store version with its OWN key: when the app
+is there, add a second Android client with the SHA-1 from Play Console → App signing.
+
+A new build is needed only when a native package changes. Everything else reloads as before.
 
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container

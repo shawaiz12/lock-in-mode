@@ -1,0 +1,24 @@
+# What `eas build` never uploads (ADR 0051). EAS packs the whole repository, and with this
+# file it stops reading the .gitignore files: so everything secret or generated is here too.
+# (.git and node_modules are always left out.)
+.env
+.env.*
+!.env.example
+waitlist*.csv
+
+# The phone app needs only mobile/
+/art
+/backend
+/docs
+/.github
+
+# Generated
+/mobile/android
+/mobile/ios
+/mobile/.expo
+/mobile/dist
+/mobile/web-build
+.venv
+__pycache__
+*.log
+.DS_Store

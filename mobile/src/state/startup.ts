@@ -28,7 +28,7 @@ import { useEffect } from 'react';
 
 import { auth } from '@/api/client';
 import { getProfileOrNull, type Profile } from '@/api/endpoints';
-import { ApiError, SignedOutError } from '@/api/problem';
+import { ApiError, SignedOutError, UnsentWorkoutError } from '@/api/problem';
 import { useJournalStore } from '@/state/journal';
 import { useOnline } from '@/state/online';
 import { CACHE_KEY, OFFLINE_MS } from '@/state/persist';
@@ -44,6 +44,8 @@ export const keys = {
   me: ['me'] as const,
   /** The Lock In level and XP (GET /me/xp). */
   xp: ['me', 'xp'] as const,
+  /** Google's client id, or null (GET /auth/providers, ADR 0051). */
+  googleClientId: ['google-client-id'] as const,
   /** This week's ring and the streak (GET /me/week). */
   week: ['me', 'week'] as const,
   /** The muscle map (GET /me/muscles). */
@@ -142,12 +144,10 @@ export function useStartOver(): () => Promise<void> {
   };
 }
 
-/** A workout that hasn't reached the server yet would be left behind by a move. */
-export class UnsentWorkoutError extends Error {
-  constructor() {
-    super('A workout on this phone hasn’t been sent yet. Connect, let it send, then try again.');
-    this.name = 'UnsentWorkoutError';
-  }
+/** Leaving an account (a move, another Google account, signing out) waits for this. */
+export function refuseIfUnsent(journal: Pick<ReturnType<typeof useJournalStore>, 'snapshot'>): void {
+  const waiting = journal.snapshot().journal;
+  if (waiting && !waiting.done) throw new UnsentWorkoutError();
 }
 
 /** Use a move code (ADR 0042): this phone becomes the other account, and everything saved
@@ -158,8 +158,7 @@ export function useMoveIn() {
   const journal = useJournalStore();
   return useMutation({
     mutationFn: async (code: string) => {
-      const waiting = journal.snapshot().journal;
-      if (waiting && !waiting.done) throw new UnsentWorkoutError();
+      refuseIfUnsent(journal);
       await auth.moveIn(code);
       startFresh(queryClient, journal);
       // The sign-in check runs again with the new tokens: profile, then the right screen.

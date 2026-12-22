@@ -57,7 +57,9 @@ class Settings(BaseSettings):
 
     # Sign in with Google / Apple (ADR 0005). Empty means that provider is switched off,
     # so the API runs fine before the mobile app exists.
-    # GOOGLE_CLIENT_IDS is a JSON list, one id per app build: '["<android>", "<ios>"]'
+    # GOOGLE_CLIENT_IDS is a JSON list of the client ids a token may be made for. The WEB
+    # client's id comes first: the app asks Google with it (GET /auth/providers, ADR 0051),
+    # and Google then makes tokens for that id on Android too.
     google_client_ids: list[str] = []
     apple_bundle_id: str | None = None
 

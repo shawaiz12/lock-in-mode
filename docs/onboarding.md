@@ -79,6 +79,11 @@ after that only moving up changes it (`level_is_automatic`). Not while a workout
 phone is waiting to send, not offline. A buddy that has trained keeps the body it started
 with when the goal changes.
 
+### Google sign-in on Android (ADR 0051)
+Onboarding's first screen has it below the question, for someone back on a new phone: their
+account opens at once. Someone new who taps it is saved and carries on with the questions.
+After that it's in Settings and on the finish screen's offer. Never in the way of workout 1.
+
 ## Sign-in prompts after that
 - At milestones only: first level-up, 3-day streak, trying to join a squad (squads need an
   account).

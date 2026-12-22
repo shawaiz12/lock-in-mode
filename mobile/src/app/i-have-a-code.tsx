@@ -13,7 +13,7 @@ import { TextInput, View } from 'react-native';
 import { describeError, isApiError } from '@/api/problem';
 import { isWholeCode, tidyCode } from '@/features/move/words';
 import { useOnline } from '@/state/online';
-import { UnsentWorkoutError, useMoveIn } from '@/state/startup';
+import { useMoveIn } from '@/state/startup';
 import { BackButton, Body, Card, Label, LockInButton, Screen, Title } from '@/ui/kit';
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
 
@@ -71,7 +71,6 @@ export default function HaveACodeScreen() {
 }
 
 function moveError(error: unknown): string {
-  if (error instanceof UnsentWorkoutError) return error.message;
   if (isApiError(error, 'invalid_move_code')) {
     return 'That code didn’t work. Codes work once, for 10 minutes: make a new one and try again.';
   }

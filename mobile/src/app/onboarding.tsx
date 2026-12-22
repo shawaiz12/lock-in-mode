@@ -28,8 +28,11 @@ import {
   STEPS,
   toProfileWrite,
 } from '@/features/onboarding/flow';
+import { SAVED_LINE } from '@/features/sign-in/words';
+import { useMe } from '@/state/reminders';
 import { keys } from '@/state/startup';
 import { AnswerChoices } from '@/ui/answers';
+import { SignInWithGoogle } from '@/ui/google';
 import { Body, Card, Label, LockInButton, Screen, StepHeader, TextButton, Tick, Title } from '@/ui/kit';
 import { makeStyles, space } from '@/ui/theme';
 
@@ -95,13 +98,25 @@ export default function Onboarding() {
       <AnswerChoices step={step} answers={answers} onChange={setAnswers} onPick={pick} busy={save.isPending} />
       {step === 'goal' ? (
         // ADR 0042: someone moving from the web app (or another phone) keeps their account.
-        <TextButton title="Already training with us? I have a code" onPress={() => router.push('/i-have-a-code')} />
+        <>
+          <TextButton title="Already training with us? I have a code" onPress={() => router.push('/i-have-a-code')} />
+          {/* ADR 0051: a new phone or a reinstall. Below the question, never before it. */}
+          <Returning />
+        </>
       ) : null}
 
       {save.isPending && !footer ? <Body muted>Saving your answers…</Body> : null}
       {save.isError ? <Body>{describeError(save.error)}</Body> : null}
     </Screen>
   );
+}
+
+/** Back on a new phone: Google opens their account at once. A Google account that's new here
+ * is simply saved to this one, and the questions carry on. */
+function Returning() {
+  const me = useMe();
+  if (me.data?.is_guest === false) return <Body muted>{SAVED_LINE}</Body>;
+  return <SignInWithGoogle nothingToLose />;
 }
 
 const useStyles = makeStyles(() => ({

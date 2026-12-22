@@ -12,6 +12,7 @@
       "supportsTablet": false
     },
     "android": {
+      "package": "org.lockinmode.app",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",

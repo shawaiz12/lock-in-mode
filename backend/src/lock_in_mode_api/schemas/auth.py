@@ -19,6 +19,15 @@ class TokenPair(BaseModel):
     )
 
 
+class SignInProvidersRead(BaseModel):
+    """Which sign-ins this server accepts (ADR 0051), so the app only shows buttons that
+    work. The ids are public: they name our app to Google, they don't open anything."""
+
+    google_client_id: str | None = Field(
+        description="The web client id the app asks Google with; null: Google sign-in is off."
+    )
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 
