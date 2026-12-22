@@ -11,7 +11,7 @@
  *   Pro and progress  free or Pro, and "Your progress" (ADR 0041)
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
- *   Your data       "Share usage data", "Download my data", "Delete account"
+ *   Your data       "Share usage data", "Download my data", the privacy policy, "Delete account"
  *
  * The account card holds "Sign in with Google" for a guest (ADR 0051). "Sign out" shows only
  * for a Google account on an app that can sign back in: a guest who signed out could never
@@ -20,7 +20,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Linking, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { getFocus, getOrCreatePlan, getPro, getTracks, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
@@ -62,6 +62,9 @@ import { BuddySheet, useBuddy } from '@/ui/buddy';
 import { SignInWithGoogle } from '@/ui/google';
 import { WardrobeSheet } from '@/ui/wardrobe';
 import { ReminderRows } from '@/ui/week';
+
+/** Google Play wants the policy inside the app too (ADR 0052). */
+const PRIVACY_URL = 'https://lockinmode.org/privacy';
 
 export default function Settings() {
   const styles = useStyles();
@@ -229,6 +232,7 @@ export default function Settings() {
         {!guest && googleOn ? (
           <Row title="Sign out" value="Asks first" onPress={() => setLeaving(true)} />
         ) : null}
+        <Row title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} />
         <Row
           title="Delete account"
           value="Asks first"

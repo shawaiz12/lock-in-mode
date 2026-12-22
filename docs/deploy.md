@@ -218,7 +218,8 @@ Run everything from `mobile/`, signed in to your own Expo account.
      "Testing", add each tester's Gmail address under *Test users*.
    - **Clients → Create client → Android**: package `org.lockinmode.app` and the SHA-1.
      Nothing to copy: it only has to exist.
-   - **Clients → Create client → Web application**: no addresses to fill in. Copy its
+   - **Clients → Create client → Web application**: under *Authorised redirect URIs* add
+     `https://lockinmode.org/delete-account` (the website's delete page, ADR 0052). Copy its
      **Client ID**.
 5. **Vercel → Environment Variables:** `GOOGLE_CLIENT_IDS` =
    `["<the WEB client id>"]` (a JSON list, with the quotes). Then CI → Run workflow.
@@ -232,6 +233,17 @@ app is running in Expo Go. Google Play signs the store version with its OWN key:
 is there, add a second Android client with the SHA-1 from Play Console → App signing.
 
 A new build is needed only when a native package changes. Everything else reloads as before.
+
+## 10. What Google Play asks for (ADR 0052)
+- **Privacy policy:** `https://lockinmode.org/privacy`. **Delete account URL:**
+  `https://lockinmode.org/delete-account`. Both show `CONTACT_EMAIL` (default
+  modelockin18@gmail.com).
+- The policy must stay true. A new kind of data, a new company that handles it, or billing
+  changes `web/privacy.html` AND `PRIVACY_UPDATED` in `web/site.py`, in the same commit. A new
+  database table fails `test_privacy.py` until it's considered.
+- **A deletion email arrives:** send them to the delete page if they used Google. For a guest,
+  delete by hand only when it's certain which account is theirs; never guess. A waitlist
+  address: only when the email comes from that address.
 
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container

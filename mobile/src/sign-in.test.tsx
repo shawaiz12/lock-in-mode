@@ -9,7 +9,7 @@
  */
 import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { auth } from '@/api/client';
 import type {
@@ -544,4 +544,11 @@ it('deleting a Google account says 30 days, and Google is forgotten here too', a
   await wait(300);
   expect(api.deleteAccount).toHaveBeenCalled();
   expect(google.forgotten).toBe(1);
+});
+
+it('Settings opens the privacy policy (Google Play wants it in the app)', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await openSettings();
+  await tap('Privacy policy');
+  expect(open).toHaveBeenCalledWith('https://lockinmode.org/privacy');
 });

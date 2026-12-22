@@ -24,6 +24,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import ColumnElement, Row, delete, exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from lock_in_mode_api.core.db import SessionLocal
 from lock_in_mode_api.models import AccountDeletionReason, RefreshToken, User
@@ -185,6 +186,21 @@ async def schedule_deletion(
     await session.commit()
     assert delete_after is not None  # just set above
     return delete_after
+
+
+async def schedule_deletion_for(
+    session: AsyncSession, column: InstrumentedAttribute[str | None], sub: str
+) -> datetime | None:
+    """The website's delete (ADR 0052): the account behind a verified Google/Apple id, or
+    None. One already waiting keeps its date: asking twice never makes it wait longer."""
+    await erase_due_now(session, only=column == sub)
+    user = await session.scalar(select(User).where(column == sub).with_for_update())
+    if user is None:
+        await session.commit()
+        return None
+    if user.delete_after is not None:
+        return user.delete_after
+    return await schedule_deletion(session, user, None)
 
 
 async def cancel_deletion(session: AsyncSession, user_id: uuid.UUID) -> bool:

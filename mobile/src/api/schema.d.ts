@@ -86,6 +86,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google/delete-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account With Google
+         * @description Delete an account from the website, without the app (ADR 0052; Google Play asks for
+         *     it). Google says whose account it is. Same as deleting in the app (ADR 0024): signed out
+         *     everywhere now, erased after 30 days, signing in cancels. Asking again keeps the first
+         *     date. 404 `account_not_found`: nothing to delete, and nothing is created.
+         */
+        post: operations["delete_account_with_google_api_v1_auth_google_delete_account_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/apple": {
         parameters: {
             query?: never;
@@ -1867,6 +1890,19 @@ export interface components {
          * @enum {string}
          */
         Goal: "build_muscle" | "strength" | "lose_fat" | "stamina" | "stay_active";
+        /**
+         * GoogleDeletionRequest
+         * @description The website's "delete my account" (ADR 0052).
+         */
+        GoogleDeletionRequest: {
+            /** Id Token */
+            id_token: string;
+            /**
+             * Nonce
+             * @description The raw nonce. The page sent its SHA-256 hex digest to Google.
+             */
+            nonce: string;
+        };
         /** HistoryPoint */
         HistoryPoint: {
             /**
@@ -3692,6 +3728,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_account_with_google_api_v1_auth_google_delete_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletion"];
                 };
             };
             /** @description Request body or parameters are invalid */

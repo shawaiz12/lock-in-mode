@@ -3,13 +3,27 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from redis.asyncio import Redis
 
-from lock_in_mode_api.api.deps import AppleIdentity, ClientPlatform, DbSession, GoogleIdentity
-from lock_in_mode_api.api.errors import InvalidMoveCode, InvalidRefreshToken, MoveUnavailable
+from lock_in_mode_api.api.deps import (
+    AppleIdentity,
+    ClientPlatform,
+    DbSession,
+    GoogleDeletionIdentity,
+    GoogleIdentity,
+)
+from lock_in_mode_api.api.errors import (
+    AccountNotFound,
+    InvalidMoveCode,
+    InvalidRefreshToken,
+    MoveUnavailable,
+)
 from lock_in_mode_api.api.rate_limit import rate_limit
 from lock_in_mode_api.core.config import settings
 from lock_in_mode_api.core.redis import get_redis
+from lock_in_mode_api.models import User
 from lock_in_mode_api.schemas.auth import RefreshRequest, SignInProvidersRead, TokenPair
 from lock_in_mode_api.schemas.move import MoveRedeem
+from lock_in_mode_api.schemas.user import AccountDeletion
+from lock_in_mode_api.services import account as account_service
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services.auth import Provider
@@ -63,6 +77,26 @@ async def sign_in_with_google(identity: GoogleIdentity, session: DbSession) -> T
     Guests who want to keep their progress call `POST /me/link/google` first (ADR 0006).
     """
     return await auth_service.sign_in_with_provider(session, Provider.GOOGLE, identity.sub)
+
+
+@router.post(
+    "/google/delete-account",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit("google_delete"))],
+)
+async def delete_account_with_google(
+    identity: GoogleDeletionIdentity, session: DbSession
+) -> AccountDeletion:
+    """Delete an account from the website, without the app (ADR 0052; Google Play asks for
+    it). Google says whose account it is. Same as deleting in the app (ADR 0024): signed out
+    everywhere now, erased after 30 days, signing in cancels. Asking again keeps the first
+    date. 404 `account_not_found`: nothing to delete, and nothing is created."""
+    delete_after = await account_service.schedule_deletion_for(
+        session, User.google_sub, identity.sub
+    )
+    if delete_after is None:
+        raise AccountNotFound("This Google account has no Lock In Mode account")
+    return AccountDeletion(delete_after=delete_after)
 
 
 @router.post("/apple", dependencies=[Depends(rate_limit("apple"))])
