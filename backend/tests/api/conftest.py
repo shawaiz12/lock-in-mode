@@ -67,8 +67,8 @@ def google_id_token() -> MakeIdToken:
         GOOGLE_ISSUERS, GOOGLE_CLIENT_ID
     )
 
-    def make(sub: str = "google-user-1") -> str:
-        return _sign(GOOGLE_ISSUERS[0], GOOGLE_CLIENT_ID, sub)
+    def make(sub: str = "google-user-1", **claims: Any) -> str:
+        return _sign(GOOGLE_ISSUERS[0], GOOGLE_CLIENT_ID, sub, **claims)
 
     return make
 
