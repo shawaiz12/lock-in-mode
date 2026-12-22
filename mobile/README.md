@@ -30,6 +30,11 @@ You need Node.js 22 (LTS) and the **Expo Go** app on the phone.
      logged in once on the computer: `npx expo login` (the same free account as Expo Go),
      check with `npx expo whoami`.
 
+### Android: our own build instead of Expo Go
+Google sign-in (and buying Pro, later) needs native code that Expo Go doesn't have. On Android,
+use the development build: [docs/deploy.md §9](../docs/deploy.md). Expo Go still runs everything
+else: press `s` in the terminal to switch between the two.
+
 ### Which API?
 `EXPO_PUBLIC_API_URL` in `mobile/.env`:
 - **The hosted API** ([docs/deploy.md](../docs/deploy.md)):
