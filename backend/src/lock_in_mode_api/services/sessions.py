@@ -55,6 +55,7 @@ from lock_in_mode_api.services import events, sign_in_offer
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import progress as progress_service
+from lock_in_mode_api.services import totals as totals_service
 from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
@@ -330,6 +331,7 @@ async def finish_session(
         offer_pro=offer_pro,
         buddy=await buddy_service.moment(session, user_id, finished.finished_at),
         tracks=closed.tracks,
+        lifetime=await totals_service.moment(session, user_id, finished.finished_at),
     )
 
 

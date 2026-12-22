@@ -42,6 +42,7 @@ from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.split import CustomSplitWrite, SplitCheckRead, SplitRead, SplitWrite
+from lock_in_mode_api.schemas.totals import TotalsRead
 from lock_in_mode_api.schemas.tracks import TracksRead, TrackWrite
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
 from lock_in_mode_api.schemas.week import WeekRead
@@ -59,6 +60,7 @@ from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
 from lock_in_mode_api.services import split as split_service
+from lock_in_mode_api.services import totals as totals_service
 from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
@@ -109,6 +111,12 @@ async def read_muscles(user: CurrentUser, session: DbSession) -> MusclesRead:
 async def read_bests(user: CurrentUser, session: DbSession) -> BestsRead:
     """The "new bests" tile on Home (ADR 0036): every new best so far."""
     return await muscle_service.read_bests(session, user.id)
+
+
+@router.get("/totals")
+async def read_totals(user: CurrentUser, session: DbSession) -> TotalsRead:
+    """Lifetime totals on Home (ADR 0053): workouts, sets and weeks kept. They only go up."""
+    return await totals_service.read_totals(session, user.id)
 
 
 @router.patch("")
