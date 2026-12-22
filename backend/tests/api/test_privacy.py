@@ -128,7 +128,7 @@ async def test_the_policy_says_what_google_play_asks_for(client: AsyncClient) ->
 
     assert "<h1>Privacy policy</h1>" in page
     assert site.PRIVACY_UPDATED in page
-    for company in ("Vercel", "Supabase", "Upstash", "GitHub", "Google"):
+    for company in ("Vercel", "Supabase", "Upstash", "GitHub", "Google", "RevenueCat"):
         assert f"<strong>{company}</strong>" in page
     assert 'href="/delete-account"' in page
     assert "erased after 30 days" in page
@@ -142,6 +142,12 @@ async def test_the_delete_page_offers_a_way_without_the_app(client: AsyncClient)
     assert "subject=Delete%20my%20account" in page
     assert "erased after 30 days" in page
     assert "What is deleted" in page
+
+
+@pytest.mark.parametrize("path", ["/privacy", "/delete-account"])
+async def test_both_say_that_deleting_doesnt_cancel_pro(client: AsyncClient, path: str) -> None:
+    """Google keeps charging someone who only deletes the account (ADR 0054)."""
+    assert "doesn&rsquo;t cancel" in (await client.get(path)).text
 
 
 async def test_the_home_page_links_both(client: AsyncClient) -> None:
