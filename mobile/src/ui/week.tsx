@@ -5,6 +5,7 @@
  *   WorldCard       where the buddy lives (ADR 0038); it says what's next, never what's lost
  *   WeekTile        "This week" ring: "1 of 3 workouts"
  *   BestsTile       every new best so far
+ *   LifetimeRow     workouts, sets and weeks kept, all time (ADR 0053)
  *   ReminderOffer   on workout 1's finish screen: a reminder with a time already picked
  *   ReminderRows    in Settings: change or turn off the reminder, and a sound check
  *   ReminderSheet   pick the time (half-hour steps) and the days
@@ -18,9 +19,10 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { getBestsTotal, getOrCreatePlan, getWeek, getXp, type Reminder, type Week } from '@/api/endpoints';
+import { getBestsTotal, getOrCreatePlan, getTotals, getWeek, getXp, type Reminder, type Week } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { artKey, figureLabel, moodFor, moodLine } from '@/features/buddy/words';
+import { totalsLabel, totalsParts } from '@/features/totals/words';
 import {
   bubbleLine,
   type ClockTime,
@@ -281,6 +283,33 @@ export function BestsTile() {
       <Text style={styles.tileNumber}>{bests.data === undefined ? '–' : total}</Text>
       <Text style={styles.tileSmallText}>{bestsWord(total)}</Text>
       <Text style={styles.tileLink}>Progress ›</Text>
+    </Pressable>
+  );
+}
+
+/** All time: numbers that only go up (ADR 0053). One slim line, and nothing at all before
+ * the first workout: a row of zeros says nothing. A workout still on this phone joins once
+ * it's sent (unlike the ring): its workout, sets and week arrive together. */
+export function LifetimeRow() {
+  const styles = useStyles();
+  const totals = useQuery({ queryKey: keys.totals, queryFn: getTotals });
+  const shown = totals.data;
+  if (!shown || shown.workouts === 0) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={totalsLabel(shown)}
+      accessibilityHint="Opens your progress"
+      onPress={() => router.push('/progress')}
+      style={({ pressed }) => [styles.lifetime, pressed && styles.tileDown]}
+    >
+      <Label>All time</Label>
+      {totalsParts(shown).map(([value, word]) => (
+        <View key={word} style={styles.lifetimePart}>
+          <Text style={styles.lifetimeNumber}>{value}</Text>
+          <Text style={styles.lifetimeWord}>{word}</Text>
+        </View>
+      ))}
     </Pressable>
   );
 }
@@ -567,6 +596,22 @@ const useStyles = makeStyles((p) => ({
   tileNumber: { fontFamily: font.heavy, color: p.goldText, fontSize: 30 },
   tileSmallText: { fontFamily: font.bold, color: p.muted, fontSize: 12, marginTop: 4 },
   tileLink: { fontFamily: font.bold, color: p.brand, fontSize: 12, marginTop: 4 },
+  lifetime: {
+    ...chunky,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: 48,
+    backgroundColor: p.card,
+    borderColor: p.edge,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  lifetimePart: { alignItems: 'center', flexShrink: 1 },
+  lifetimeNumber: { fontFamily: font.heavy, color: p.text, fontSize: 17 },
+  lifetimeWord: { fontFamily: font.bold, color: p.muted, fontSize: 12, textAlign: 'center' },
   tileDown: { borderBottomWidth: 2, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginVertical: 8 },
   time: { fontFamily: font.heavy, color: p.text, fontSize: 30 },

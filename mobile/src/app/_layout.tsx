@@ -126,6 +126,7 @@ function refresh(queryClient: QueryClient, before: Journal | null, after: Journa
     void queryClient.invalidateQueries({ queryKey: keys.xp });
     void queryClient.invalidateQueries({ queryKey: keys.muscles });
     void queryClient.invalidateQueries({ queryKey: keys.bests });
+    void queryClient.invalidateQueries({ queryKey: keys.totals });
     void queryClient.invalidateQueries({ queryKey: keys.buddy });
     void queryClient.invalidateQueries({ queryKey: keys.history }); // and each lift, the blocks
     void queryClient.invalidateQueries({ queryKey: keys.tracks }); // a step may be earned

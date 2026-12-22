@@ -62,7 +62,7 @@ import {
 import { MuscleMapCard } from '@/ui/muscles';
 import { ResultView } from '@/ui/player';
 import { chunky, font, makeStyles, space } from '@/ui/theme';
-import { Hud, Tiles, WorldCard } from '@/ui/week';
+import { Hud, LifetimeRow, Tiles, WorldCard } from '@/ui/week';
 
 const REVEAL_STEP_MS = 700;
 
@@ -203,6 +203,7 @@ function Week({ plan }: { plan: Plan }) {
       <JournalCard journal={journal} online={online} syncing={syncing} />
       <WorldCard waiting={waiting} />
       <Tiles waiting={waiting} />
+      <LifetimeRow />
       <MuscleMapCard />
       <TracksCard />
 
