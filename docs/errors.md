@@ -27,6 +27,7 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`pro_required`](#pro_required) | 403 | This is part of Lock In Pro and the user is on the free plan | Open the Pro screen |
 | [`not_found`](#not_found) | 404 | No such endpoint or resource | Bug in the app |
 | [`profile_not_found`](#profile_not_found) | 404 | The user hasn't finished onboarding | Show onboarding |
+| [`account_not_found`](#account_not_found) | 404 | No account belongs to this Google account (the website's delete page) | Say so; nothing was deleted |
 | [`plan_not_found`](#plan_not_found) | 404 | The user has no plan yet | Call `POST /plans` (after the safety screen) |
 | [`block_complete`](#block_complete) | 404 | Every workout of the block is done or skipped | Show "Block complete!", then `POST /plans` |
 | [`exercise_not_trained`](#exercise_not_trained) | 404 | A lift's history for an exercise with no logged sets | Go back to the progress list |
@@ -98,6 +99,11 @@ No endpoint at this path, or the requested resource doesn't exist.
 `PUT /api/v1/me/profile`. Not a bug: on app start, this is how the app knows
 to show onboarding instead of the home screen
 ([ADR 0012](decisions/0012-onboarding-and-profile-v2.md)).
+
+## account_not_found
+`POST /api/v1/auth/google/delete-account` with a Google account that never signed in to
+Lock In Mode, or whose account is already erased
+([ADR 0052](decisions/0052-privacy-and-delete-account-pages.md)). Nothing is created.
 
 ## plan_not_found
 `GET /api/v1/plans/current` (or `/plans/current/next`) before the user has a plan. Not a
