@@ -281,3 +281,8 @@ async def pro_interest(
 async def account_moved(session: AsyncSession, user_id: uuid.UUID, platform: str | None) -> None:
     """A move code signed another device into this account (ADR 0042)."""
     await _record(session, user_id, EventName.ACCOUNT_MOVED, {"platform": platform})
+
+
+async def finishers_set(session: AsyncSession, user_id: uuid.UUID, days: dict[str, str]) -> None:
+    """Their finishers saved (ADR 0050): which days and moves people pick."""
+    await _record(session, user_id, EventName.FINISHERS_SET, {"days": days})

@@ -170,8 +170,8 @@ def test_every_head_still_trained_in_the_week() -> None:
 def test_an_area_on_more_days_gets_a_share_each_day() -> None:
     """Weekly, not daily: chest twice = about 1.5 chest days split in two (8 moves, 4 a
     day), the flat press both days, every chest slot in the week."""
-    twice = split_rules.templates([(A.CHEST,), (A.CHEST,)])
-    once = split_rules.templates([(A.CHEST,)])
+    twice = split_rules.templates([(A.CHEST,), (A.CHEST,)], EXP_DEPTH)
+    once = split_rules.templates([(A.CHEST,)], EXP_DEPTH)
     assert [len(t or ()) - 1 for t in twice] == [4, 4]  # minus the core slot
     assert len(once[0] or ()) - 1 == 5
     assert all((t or ())[0].movement == CHEST_PRESS.movement for t in twice)  # flat press daily
@@ -273,14 +273,31 @@ def test_their_split_builds_a_whole_block() -> None:
 # --- ADR 0049: depth, biceps and triceps apart, no push-ups or pull-ups as gym lifts ---------
 
 
-def _day(day: tuple[SplitArea, ...]) -> Template:
+EXP_DEPTH = split_rules.base_depth(Goal.BUILD_MUSCLE, FitnessLevel.EXPERIENCED)
+
+
+def _day(day: tuple[SplitArea, ...], base: split_rules.Depth = EXP_DEPTH) -> Template:
     """One day of the area(s) on its own in the week, the core slot left out."""
-    return split_rules.day_template(day, {a: (0, 1) for a in day})[:-1]
+    return split_rules.day_template(day, {a: (0, 1) for a in day}, base)[:-1]
 
 
-def test_every_level_gets_five_big_and_three_small_moves() -> None:
-    """His call (ADR 0049): the same for every level. 5 moves for a big muscle, 3 for
-    triceps or biceps; 4 sets on a big muscle's first move, 3 on every other."""
+def test_a_deep_day_by_goal_and_level() -> None:
+    """ADR 0050 (his call: flexible by intensity): strength 4 + 2 (heavier, longer
+    rests); muscle: beginner 4 + 2, some experience 5 + 2, experienced 5 + 3."""
+    want = {
+        (Goal.STRENGTH, FitnessLevel.EXPERIENCED): (4, 2),
+        (Goal.STRENGTH, FitnessLevel.BEGINNER): (4, 2),
+        (Goal.BUILD_MUSCLE, FitnessLevel.BEGINNER): (4, 2),
+        (Goal.BUILD_MUSCLE, SOME): (5, 2),
+        (Goal.BUILD_MUSCLE, FitnessLevel.EXPERIENCED): (5, 3),
+    }
+    for (goal, level), (big, small) in want.items():
+        base = split_rules.base_depth(goal, level)
+        assert len(_day((A.CHEST,), base)) == big, (goal, level)
+        assert len(_day((A.BACK, A.BICEPS), base)) == big + small, (goal, level)
+
+
+def test_four_sets_on_the_first_big_move_three_on_the_rest() -> None:
     for area in (A.CHEST, A.BACK, A.SHOULDERS):
         assert [s.sets for s in _day((area,))] == [4, 3, 3, 3, 3], area
     for area in (A.BICEPS, A.TRICEPS):
@@ -304,28 +321,29 @@ def test_fewer_moves_each_when_big_muscles_share_the_day() -> None:
     assert counts((A.BACK, A.BICEPS)) == [5, 3]
     assert counts((A.CHEST, A.BACK, A.SHOULDERS, A.TRICEPS, A.BICEPS)) == [2, 2, 2, 2, 2]
     assert counts((A.TRICEPS, A.BICEPS)) == [3, 3]
+    some = split_rules.base_depth(Goal.BUILD_MUSCLE, SOME)
+    assert len(_day((A.TRICEPS, A.BICEPS), some)) == 6  # an arms day: 3 each at any level  # noqa: PLR2004
     # The first big move still gets 4 sets on a crowded day.
     assert [s.sets for s in _day((A.CHEST, A.SHOULDERS, A.TRICEPS))[:3]] == [4, 3, 3]
+    # A smaller deep day never grows when shared: strength stays at 3 + 3 + 2, 2 each.
+    strength = split_rules.base_depth(Goal.STRENGTH, SOME)
+    assert len(_day((A.CHEST, A.TRICEPS), strength)) == 4 + 2  # noqa: PLR2004
+    assert len(_day((A.CHEST, A.SHOULDERS, A.TRICEPS), strength)) == 3 + 3 + 2  # noqa: PLR2004
 
 
 def _movements(area: SplitArea) -> set[str]:
     return {s.movement for s in split_rules.AREA_SLOTS[area]}
 
 
-def test_beginners_get_the_same_moves_and_sets_only_lighter() -> None:
-    """Every level: same moves, same sets. Beginners keep 3 reps in the tank (RIR 3)."""
-    found = {}
-    for level in FitnessLevel:
-        full = replace(GYM5, level=level, days_per_week=2, minutes_per_session=None)
-        answers = own(full, (A.CHEST, A.TRICEPS), (A.LEGS, A.BACK, A.SHOULDERS, A.BICEPS))
-        week = build_block(answers, choose_routine(answers, own_split=True), LIBRARY, 1)[0]
-        found[level] = [(len(w.exercises), [e.sets for e in w.exercises]) for w in week]
-        if level == FitnessLevel.BEGINNER:
-            assert all(e.reps_in_reserve == 3 for w in week for e in w.exercises)  # noqa: PLR2004
-    beginner, some = found[FitnessLevel.BEGINNER], found[SOME]
-    assert beginner[0][0] >= 8  # chest 5 + triceps 3  # noqa: PLR2004
-    assert [n for n, _ in beginner] == [n for n, _ in found[FitnessLevel.EXPERIENCED]]
-    assert beginner[0][1][:8] == some[0][1][:8] == [4, 3, 3, 3, 3, 3, 3, 3]
+def test_beginners_get_the_same_sets_only_lighter() -> None:
+    """Every level: 4 sets on the first big move, 3 after. Beginners keep 3 reps in the
+    tank (RIR 3) and get 4 + 2 moves on a deep day."""
+    full = replace(GYM5, level=FitnessLevel.BEGINNER, days_per_week=2, minutes_per_session=None)
+    answers = own(full, (A.CHEST, A.TRICEPS), (A.LEGS, A.BACK, A.SHOULDERS, A.BICEPS))
+    week = build_block(answers, choose_routine(answers, own_split=True), LIBRARY, 1)[0]
+    assert all(e.reps_in_reserve == 3 for w in week for e in w.exercises)  # noqa: PLR2004
+    chest = [e.sets for e in week[0].exercises]
+    assert chest[:6] == [4, 3, 3, 3, 3, 3]  # chest 4 + triceps 2
 
 
 def test_low_intensity_keeps_its_two_sets() -> None:

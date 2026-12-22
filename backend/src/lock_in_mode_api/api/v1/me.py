@@ -16,6 +16,7 @@ from lock_in_mode_api.api.deps import (
 )
 from lock_in_mode_api.api.errors import (
     ExerciseNotTrained,
+    FinisherNotAvailable,
     FocusDoesntFit,
     LevelIsAutomatic,
     MoveUnavailable,
@@ -33,6 +34,7 @@ from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason, SkillTrack
 from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
+from lock_in_mode_api.schemas.finishers import FinishersRead, FinishersWrite
 from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.move import MoveCodeRead
@@ -48,6 +50,7 @@ from lock_in_mode_api.services import account as account_service
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
+from lock_in_mode_api.services import finishers as finisher_service
 from lock_in_mode_api.services import focus as focus_service
 from lock_in_mode_api.services import history as history_service
 from lock_in_mode_api.services import move as move_service
@@ -379,6 +382,28 @@ async def save_custom_split(user: ProUser, body: CustomSplitWrite, session: DbSe
     except split_service.SplitCheckFailedError as exc:
         raise SplitCheckFailed(exc.text) from exc
     except profile_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.get("/finishers")
+async def read_finishers(user: CurrentUser, session: DbSession) -> FinishersRead:
+    """Build-your-own finishers (ADR 0050): each strength day of their week, the moves they
+    can pick and their picks. Free to look at; saving is Pro."""
+    try:
+        return await finisher_service.read_finishers(session, user.id)
+    except finisher_service.ProfileNotFoundError as exc:
+        raise ProfileNotFound("Finish onboarding first") from exc
+
+
+@router.put("/finishers")
+async def save_finishers(user: ProUser, body: FinishersWrite, session: DbSession) -> FinishersRead:
+    """Save their finishers (Pro): the workouts still to do get them. 409
+    `finisher_not_available` for a day not in their week or a move they can't pick."""
+    try:
+        return await finisher_service.save(session, user.id, body.days)
+    except finisher_service.FinisherNotAvailableError as exc:
+        raise FinisherNotAvailable("That finisher doesn't fit that day") from exc
+    except finisher_service.ProfileNotFoundError as exc:
         raise ProfileNotFound("Finish onboarding first") from exc
 
 

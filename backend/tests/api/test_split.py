@@ -343,12 +343,12 @@ async def test_saving_with_a_new_time_keeps_the_days_whole(
     assert got.json()["minutes_per_session"] == fits_in
     profile = (await client.get("/api/v1/me/profile", headers=guest)).json()
     assert profile["minutes_per_session"] == fits_in
-    # The chest day: 5 chest moves and 3 triceps, none cut.
+    # The chest day (some experience): 5 chest moves and 2 triceps, none cut.
     plan = await _plan(client, guest)
     workout_id = next(w["id"] for w in plan["workouts"] if w["title"] == "Chest and triceps")
     detail = (await client.get(f"/api/v1/workouts/{workout_id}", headers=guest)).json()
     main = detail["main"]
-    assert len(main) >= 8 and all(e["sets"] >= 3 for e in main)  # noqa: PLR2004
+    assert len(main) >= 7 and all(e["sets"] >= 3 for e in main)  # noqa: PLR2004
 
     # Left out: the time stays as it is.
     again = await client.put(f"{SPLIT}/custom", json={"days": HIS}, headers=guest)
@@ -373,3 +373,24 @@ async def test_a_ready_made_split_with_a_new_time(client: AsyncClient, guest: He
         SPLIT, json={"split": "bro_split", "minutes_per_session": 75}, headers=guest
     )
     assert retimed.json()["minutes_per_session"] == 75  # noqa: PLR2004
+
+
+async def test_day_lengths_count_their_finishers(
+    client: AsyncClient, guest: Headers, db_session: AsyncSession
+) -> None:
+    """ADR 0050: a finisher they picked is in the day's minutes (while Pro)."""
+    await _his_days(client, guest)
+    user_id = await _user_id(client, guest)
+    await pro.grant_promo(db_session, user_id, 60)
+    free = {"days": HIS, "minutes_per_session": None}
+
+    def chest(body: Json) -> int:
+        return int(next(d["minutes"] for d in body["week"] if d["title"] == "Chest and triceps"))
+
+    before = chest((await client.post(f"{SPLIT}/check", json=free, headers=guest)).json())
+    profile = await db_session.get(Profile, user_id)
+    assert profile is not None
+    profile.finishers = {"chest+triceps": "push-up"}
+    await db_session.flush()
+    after = chest((await client.post(f"{SPLIT}/check", json=free, headers=guest)).json())
+    assert after > before

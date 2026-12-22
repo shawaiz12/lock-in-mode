@@ -76,6 +76,7 @@ it('what isn’t built yet says so; what is: deeper progress, the wardrobe, focu
     'A bigger freeze bank',
     'Your own split',
     'Skill tracks',
+    'Your own finishers',
   ]);
   expect(FEATURES.filter((f) => !f.ready).map((f) => f.title)).toEqual([]);
   // No fear or loss in the words (the extra-freezes flag, ADR 0041).

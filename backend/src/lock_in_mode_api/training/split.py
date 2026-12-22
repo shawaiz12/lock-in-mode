@@ -12,9 +12,10 @@ The plan check BLOCKS only three things (his picks, 2026-12-17):
 - more hard days than their cap (3 for beginners and low-intensity users, ADR 0022).
 Everything else is a friendly tip.
 
-Depth (ADR 0049, his call, every level the same): by how many big areas (legs, chest,
-back, shoulders) share the day: one, 5 moves (+3 for triceps or biceps); two, 3 each (+2);
-three or more, 2 each (+2). 4 sets on a big area's first move, 3 on every other.
+Depth (ADR 0049, 0050): a deep day (one big area) gets 4-5 moves for it and 2-3 for
+triceps or biceps, by goal and level (strength 4 + 2; muscle: beginner 4 + 2, some
+experience 5 + 2, experienced 5 + 3); two big areas, 3 each (+2); three or more, 2 each
+(+2). 4 sets on a big area's first move, 3 on every other, every level.
 Beginners lift lighter (3 reps in the tank), not less. An area on 2+ days gets about
 1.5 days' worth a week, shared out, its first move every day.
 """
@@ -25,6 +26,7 @@ from dataclasses import dataclass, replace
 
 from lock_in_mode_api.models.enums import (
     FitnessLevel,
+    Goal,
     MovementSlot,
     MuscleHead,
     RoutineKind,
@@ -55,14 +57,20 @@ AREA_NAMES: dict[SplitArea, str] = {
 }
 LEGACY_ARMS = "arms"  # saved before ADR 0049: biceps and triceps
 BIG_AREAS = frozenset({A.LEGS, A.CHEST, A.BACK, A.SHOULDERS})
-# Moves an area gets on its one day a week, by how many big areas share the day (his call,
-# ADR 0049): one big muscle (+ arms) is a deep day, 5 moves; two share it, 3 each; three or
-# more (an upper day, whole body), 2 each. Triceps or biceps: 3 next to one big muscle (or
-# alone), else 2.
-BIG_DEPTH = {1: 5, 2: 3}  # big areas on the day -> moves each; more: CROWDED_BIG_DEPTH
-CROWDED_BIG_DEPTH = 2
-SMALL_DEPTH = 3
-SMALL_DEPTH_CROWDED = 2
+# Moves an area gets on its one day a week (ADR 0050, his call: flexible, by intensity).
+# The goal and level set a deep day (one big muscle, + arms): strength lifts heavier with
+# longer rests, so fewer moves; muscle grows with the level. Big areas sharing a day get
+# fewer each (ADR 0049): two, 3 each and arms 2; three or more, 2 each and arms 2.
+type Depth = tuple[int, int]  # (moves a big area, moves triceps or biceps)
+STRENGTH_DEPTH: Depth = (4, 2)
+MUSCLE_DEPTH: dict[FitnessLevel, Depth] = {
+    FitnessLevel.BEGINNER: (4, 2),
+    FitnessLevel.SOME_EXPERIENCE: (5, 2),
+    FitnessLevel.EXPERIENCED: (5, 3),
+}
+SHARED_DEPTH: dict[int, Depth] = {2: (3, 2)}  # big areas on the day -> the most each
+CROWDED_DEPTH: Depth = (2, 2)  # three or more big areas
+ARMS_DAY_DEPTH = 3  # a day of only triceps and biceps: 3 each, at every goal and level
 LEAD_SETS = 4  # a big area's first move
 MOVE_SETS = 3  # every other move: never fewer, even when time is short
 REPEAT_SHARE = 1.5  # an area on 2+ days: about 1.5 days' worth a week, split between them
@@ -165,21 +173,28 @@ def hard_muscles(day: Day) -> frozenset[str]:
     return frozenset().union(*(AREA_MUSCLES[a] for a in day)) if day else frozenset()
 
 
-def depth(area: SplitArea, day: Day) -> int:
+def base_depth(goal: Goal, level: FitnessLevel) -> Depth:
+    """A deep day's moves (one big muscle): strength 4 + 2, muscle by level."""
+    return STRENGTH_DEPTH if goal == Goal.STRENGTH else MUSCLE_DEPTH[level]
+
+
+def depth(area: SplitArea, day: Day, base: Depth) -> int:
     """Moves `area` gets on `day` (trained once a week): fewer when big areas share it."""
     bigs = sum(1 for a in day if a in BIG_AREAS)
-    if area not in BIG_AREAS:
-        return SMALL_DEPTH if bigs <= 1 else SMALL_DEPTH_CROWDED
-    return BIG_DEPTH.get(bigs, CROWDED_BIG_DEPTH)
+    if bigs == 0:
+        return ARMS_DAY_DEPTH
+    # Shared days are never deeper than any goal's deep day, so no min() is needed.
+    big, small = base if bigs == 1 else SHARED_DEPTH.get(bigs, CROWDED_DEPTH)
+    return big if area in BIG_AREAS else small
 
 
-def _area_slots(area: SplitArea, day: Day, occurrence: int, count: int) -> list[Slot]:
+def _area_slots(area: SplitArea, day: Day, occurrence: int, count: int, base: Depth) -> list[Slot]:
     """The slots one day gets of an area trained on `count` days (this is the
     `occurrence`-th). One day: its depth on `day`. More days: about 1.5 days' worth a week, shared
     out (at least 2 a day), rotating so every head comes up in the week. The first move
     has LEAD_SETS on a big area, every other MOVE_SETS. Always in priority order."""
     slots = AREA_SLOTS[area]
-    full = min(len(slots), depth(area, day))
+    full = min(len(slots), depth(area, day, base))
     if count <= 1:
         chosen = list(slots[:full])
     else:
@@ -193,11 +208,11 @@ def _area_slots(area: SplitArea, day: Day, occurrence: int, count: int) -> list[
     return [replace(slot, sets=lead if i == 0 else MOVE_SETS) for i, slot in enumerate(chosen)]
 
 
-def day_template(day: Day, occurrences: dict[SplitArea, tuple[int, int]]) -> Template:
+def day_template(day: Day, occurrences: dict[SplitArea, tuple[int, int]], base: Depth) -> Template:
     """One day's slots. `occurrences[area]` = (this day's turn, days in the week with it).
     Done area by area (big first, arms last); dropped round-robin when time is short, so
     each area keeps its first move longest (`keep`)."""
-    per_area = [_area_slots(area, day, *occurrences[area]) for area in day]
+    per_area = [_area_slots(area, day, *occurrences[area], base) for area in day]
     keep: dict[tuple[int, int], int] = {}
     rank = 0
     for depth in range(max((len(s) for s in per_area), default=0)):
@@ -216,7 +231,7 @@ def day_template(day: Day, occurrences: dict[SplitArea, tuple[int, int]]) -> Tem
     return (*ordered, *(replace(x, keep=rank + i) for i, x in enumerate([*extras, CORE])))
 
 
-def templates(days: Sequence[Day]) -> list[Template | None]:
+def templates(days: Sequence[Day], base: Depth) -> list[Template | None]:
     """Every day's slots, in the order given (None: an easy day)."""
     counts = {area: sum(1 for d in days if area in d) for area in AREA_ORDER}
     turns = dict.fromkeys(AREA_ORDER, 0)
@@ -228,7 +243,7 @@ def templates(days: Sequence[Day]) -> list[Template | None]:
         occurrences = {area: (turns[area], counts[area]) for area in day}
         for area in day:
             turns[area] += 1
-        found.append(day_template(day, occurrences))
+        found.append(day_template(day, occurrences, base))
     return found
 
 

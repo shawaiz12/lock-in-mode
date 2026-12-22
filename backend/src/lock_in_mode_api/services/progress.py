@@ -220,6 +220,7 @@ async def _rest_of_plan(
             PlannedWorkoutExercise.part == WorkoutPart.MAIN,
             PlannedWorkoutExercise.reps_in_reserve.is_not(None),
             PlannedWorkoutExercise.is_test.is_(False),
+            PlannedWorkoutExercise.is_burnout.is_(False),
         )
         .options(selectinload(PlannedWorkoutExercise.exercise))
         .order_by(PlannedWorkout.position, PlannedWorkoutExercise.position)

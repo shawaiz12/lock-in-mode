@@ -60,6 +60,7 @@ export const keys = {
   split: ['me', 'split'] as const,
   /** Skill tracks (GET /me/tracks, ADR 0048). */
   tracks: ['me', 'tracks'] as const,
+  finishers: ['me', 'finishers'] as const,
   /** Deeper progress (ADR 0041): the list, then one lift and the blocks under it. */
   history: ['me', 'history'] as const,
   liftHistory: (id: string) => ['me', 'history', 'lift', id] as const,

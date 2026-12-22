@@ -1,4 +1,5 @@
 /** Short labels for the player screen. Pure (words.test.ts). */
+import { coachLine as finisherLine } from '@/features/finishers/words';
 import type { Item, Layout, Part, Station } from './steps';
 
 const PARTS: Record<Part, string> = {
@@ -32,6 +33,7 @@ export function coachLine(item: Item): string {
     return 'Strength test: pick a weight you could lift about 3 more times.';
   }
   if (row.is_test) return 'Strength test: this sets your starting point.';
+  if (row.is_burnout) return finisherLine(row.reps_in_reserve, item.kind === 'open_hold');
   if (row.reps_in_reserve !== null && item.kind === 'reps') {
     const left = row.reps_in_reserve;
     return `Stop when you could still do ${left} more good ${left === 1 ? 'rep' : 'reps'}.`;

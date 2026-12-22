@@ -46,6 +46,11 @@ class PlannedExerciseRead(BaseModel):
     skill_track: SkillTrack | None = Field(
         default=None, description="A skill track's practice sets (ADR 0048). null: the plan."
     )
+    is_burnout: bool = Field(
+        default=False,
+        description="A finisher they picked (ADR 0050): as many good reps (or seconds) as "
+        "they can, stopping `reps_in_reserve` short.",
+    )
     is_test: bool = Field(
         description="First-workout strength test: as many good reps as you can, stop with "
         "2 left (bodyweight), or pick a weight you can lift with 3 left (weights)."

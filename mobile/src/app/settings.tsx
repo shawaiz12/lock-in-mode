@@ -4,7 +4,7 @@
  *   You             the account, the optional name, who they train with (ADR 0038)
  *   Your plan       "Change my answers": goal, where, days, time, sore areas (ADR 0043);
  *                   "Your split": switch or build your own (ADR 0047);
- *                   "Skill tracks" (ADR 0048);
+ *                   "Skill tracks" (ADR 0048); "Finishers" (ADR 0050);
  *                   "Focus block" for the next blocks (ADR 0046)
  *   Phones          move to another phone / I have a code; on the web, install or
  *                   add to Home Screen (ADR 0042)
@@ -146,6 +146,7 @@ export default function Settings() {
           value={tracksValue(tracks.data)}
           onPress={() => router.push('/skill-tracks' as Href)}
         />
+        <Row title="Finishers" onPress={() => router.push('/my-finishers' as Href)} />
         <Row
           title="Focus block"
           value={settingsValue(focus.data)}

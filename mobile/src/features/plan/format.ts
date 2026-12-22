@@ -42,9 +42,11 @@ export function formatSeconds(total: number): string {
 
 /** What to do, in one line: "3 × 8–12 · 20 kg", "4 × 30 s", "Test: as many good reps as you can". */
 export function formatTarget(exercise: PlannedExercise): string {
-  const { sets, reps_min, reps_max, seconds, weight_kg, is_test } = exercise;
+  const { sets, reps_min, reps_max, seconds, weight_kg, is_test, is_burnout } = exercise;
   let what: string;
-  if (is_test && reps_min === null && seconds === null) {
+  if (is_burnout && reps_min === null && seconds === null) {
+    what = `Finisher: ${sets} ${sets === 1 ? 'set' : 'sets'}, as many as you can`;
+  } else if (is_test && reps_min === null && seconds === null) {
     what = 'Test: as many good reps as you can, stop with 2 left';
   } else if (seconds !== null) {
     what = `${sets} × ${formatSeconds(seconds)}`;
