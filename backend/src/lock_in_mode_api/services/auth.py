@@ -22,7 +22,7 @@ from lock_in_mode_api.core.security import (
 )
 from lock_in_mode_api.models import RefreshToken, User
 from lock_in_mode_api.schemas.auth import TokenPair
-from lock_in_mode_api.services import account, events
+from lock_in_mode_api.services import account, events, founding
 
 
 class InvalidRefreshTokenError(Exception):
@@ -160,7 +160,9 @@ async def sign_out(session: AsyncSession, raw_refresh_token: str) -> None:
         await session.commit()
 
 
-async def sign_in_with_provider(session: AsyncSession, provider: Provider, sub: str) -> TokenPair:
+async def sign_in_with_provider(
+    session: AsyncSession, provider: Provider, sub: str, email: str | None = None
+) -> TokenPair:
     """Sign in with a verified Google/Apple account, creating the user the first time.
 
     Always signs into the account that owns `sub`. A guest who wants to keep their
@@ -169,6 +171,8 @@ async def sign_in_with_provider(session: AsyncSession, provider: Provider, sub: 
     An account waiting to be deleted (ADR 0024): within its 30 days, signing in cancels
     the deletion (`deletion_cancelled`); after them it's erased first, even if the
     hourly cleanup hasn't run, and a brand-new account is created.
+
+    `email` (verified by the provider) is only compared with the waitlist (ADR 0054).
     """
     column = _sub_column(provider)
     await account.erase_due_now(session, only=column == sub)
@@ -186,6 +190,7 @@ async def sign_in_with_provider(session: AsyncSession, provider: Provider, sub: 
     else:
         await events.signed_up(session, user_id, _name(provider))
 
+    await founding.check(session, user_id, email)
     cancelled = await account.cancel_deletion(session, user_id)
     if cancelled:
         await events.deletion_cancelled(session, user_id)
@@ -196,15 +201,21 @@ async def sign_in_with_provider(session: AsyncSession, provider: Provider, sub: 
     return tokens.model_copy(update={"deletion_cancelled": cancelled})
 
 
-async def link_provider(session: AsyncSession, user: User, provider: Provider, sub: str) -> User:
+async def link_provider(
+    session: AsyncSession, user: User, provider: Provider, sub: str, email: str | None = None
+) -> User:
     """Attach a verified Google/Apple account to `user` (ADR 0006).
 
     For a guest this saves their progress: same user id, so their tokens keep working.
+    Linking the same account again changes nothing, except that `email` is compared with the
+    waitlist again (ADR 0054): that's how someone already signed in claims the founding offer.
     """
     column = _sub_column(provider)
     current_sub: str | None = getattr(user, column.key)
-    if current_sub == sub:
-        return user  # already linked: a retried request succeeds again
+    if current_sub == sub:  # already linked: a retried request succeeds again
+        await founding.check(session, user.id, email)
+        await session.commit()
+        return user
     if current_sub is not None:
         raise ProviderAlreadyLinkedError
 
@@ -218,6 +229,7 @@ async def link_provider(session: AsyncSession, user: User, provider: Provider, s
         if was_guest:  # a guest saving their progress (a second provider isn't a new link)
             await session.flush()  # the UPDATE first: a taken sub fails here
             await events.account_linked(session, user.id, _name(provider))
+        await founding.check(session, user.id, email)
         await session.commit()
     except IntegrityError as exc:
         # No "is it taken?" query first: two requests could both pass that check.

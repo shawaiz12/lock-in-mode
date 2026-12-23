@@ -12,10 +12,9 @@
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import type { BlockTrend, ExerciseHistory, Pro } from '@/api/endpoints';
+import type { BlockTrend, ExerciseHistory } from '@/api/endpoints';
 import { barHeights, dots, linePath } from '@/features/history/chart';
 import { dayLabel, valueText } from '@/features/history/words';
-import { perMonthLine, planName, priceLine } from '@/features/pro/words';
 import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
 
 const HEIGHT = 200;
@@ -184,30 +183,37 @@ export function ExampleChart() {
 
 /** One plan, picked like a radio button: the yearly one shows the trial and its saving. */
 export function PlanOption({
-  plan,
+  name,
+  price,
+  detail,
+  trialDays,
   picked,
   save,
   onPick,
 }: {
-  plan: Pro['plans'][number];
+  name: string;
+  /** "$29.99 a year", or the store's own price. */
+  price: string;
+  /** A smaller extra: "$2.50 a month". */
+  detail?: string | null;
+  trialDays: number;
   picked: boolean;
   save: string | null;
   onPick: () => void;
 }) {
   const styles = useStyles();
-  const monthly = perMonthLine(plan);
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: picked }}
-      accessibilityLabel={`${planName(plan.plan)}, ${priceLine(plan)}${plan.trial_days ? `, ${plan.trial_days} days free` : ''}`}
+      accessibilityLabel={`${name}, ${price}${trialDays ? `, ${trialDays} days free` : ''}`}
       onPress={onPick}
       style={({ pressed }) => [styles.plan, picked && styles.planPicked, pressed && styles.planDown]}
     >
       <View style={[styles.radio, picked && styles.radioOn]}>{picked ? <View style={styles.radioDot} /> : null}</View>
       <View style={styles.grow}>
         <View style={styles.planTop}>
-          <Text style={styles.planName}>{planName(plan.plan)}</Text>
+          <Text style={styles.planName}>{name}</Text>
           {save ? (
             <View style={styles.saveTag}>
               <Text style={styles.saveText}>{save}</Text>
@@ -215,10 +221,10 @@ export function PlanOption({
           ) : null}
         </View>
         <Text style={styles.planPrice}>
-          {priceLine(plan)}
-          {monthly ? ` · ${monthly}` : ''}
+          {price}
+          {detail ? ` · ${detail}` : ''}
         </Text>
-        {plan.trial_days ? <Text style={styles.planTrial}>{plan.trial_days} days free</Text> : null}
+        {trialDays ? <Text style={styles.planTrial}>{trialDays} days free</Text> : null}
       </View>
     </Pressable>
   );

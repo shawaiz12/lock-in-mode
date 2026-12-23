@@ -35,7 +35,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import AccountDeletionReason, Event, User, XpEvent
-from lock_in_mode_api.models.enums import EventName, XpSource
+from lock_in_mode_api.models.enums import EventName, ProSource, XpSource
 
 RETENTION_WEEKS = (1, 2, 4, 8)
 LIFECYCLE_WEEKS = 8
@@ -323,6 +323,12 @@ async def _counts(session: AsyncSession, since: datetime) -> dict[str, int]:
         "Lock In level-ups": await count(EventName.LEVEL_UP),
         "Pro offered (workout 1)": await count(EventName.PRO_OFFERED),
         "Get Pro taps (before launch)": await count(EventName.PRO_INTEREST),
+        "Pro trials started": await count(
+            EventName.PRO_STARTED, Event.props["source"].as_string() == ProSource.TRIAL.value
+        ),
+        "First payments": await count(
+            EventName.PRO_STARTED, Event.props["source"].as_string() != ProSource.TRIAL.value
+        ),
     }
 
 

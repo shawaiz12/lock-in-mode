@@ -4,8 +4,8 @@ Free stays free: nothing that was free before Pro asks this module anything. Onl
 Pro adds (deeper progress so far; the wardrobe and new program styles later) checks it,
 through the `ProUser` dependency (api/deps.py).
 
-Buying opens with store billing (a later stage). Until then the only passes are promos
-given with `python -m lock_in_mode_api.pro_grant`, and "Get Pro" records interest.
+Passes come from the store (services/store.py, ADR 0054) or by hand as promos
+(`python -m lock_in_mode_api.pro_grant`). While buying is closed, "Get Pro" records interest.
 """
 
 import uuid
@@ -15,9 +15,9 @@ from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.core.config import settings
-from lock_in_mode_api.models import ProPass
+from lock_in_mode_api.models import ProPass, User
 from lock_in_mode_api.models.enums import ProPlacement, ProPlan, ProSource
-from lock_in_mode_api.schemas.pro import ProPlanRead, ProRead
+from lock_in_mode_api.schemas.pro import ProPlanRead, ProRead, ProSubscriptionRead
 from lock_in_mode_api.services import events
 
 
@@ -44,23 +44,64 @@ async def is_pro(session: AsyncSession, user_id: uuid.UUID) -> bool:
     return await running_pass(session, user_id) is not None
 
 
+async def _subscription(session: AsyncSession, user_id: uuid.UUID) -> ProPass | None:
+    """What they bought, running now (a promo can run at the same time and last longer)."""
+    return await session.scalar(
+        select(ProPass)
+        .where(_running(user_id), ProPass.store_product.is_not(None))
+        .order_by(ProPass.ends_at.desc())
+        .limit(1)
+    )
+
+
 async def read_pro(session: AsyncSession, user_id: uuid.UUID) -> ProRead:
     found = await running_pass(session, user_id)
+    bought = await _subscription(session, user_id)
+    # What they've had from the store before: a trial is once, and the founding price is for
+    # the first year they pay for (a trial that ended without paying doesn't use it up).
+    had = set(
+        await session.scalars(
+            select(ProPass.source)
+            .where(ProPass.user_id == user_id, ProPass.store_product.is_not(None))
+            .distinct()
+        )
+    )
+    founding = (
+        await session.scalar(select(User.founding_member_at).where(User.id == user_id)) is not None
+    )
+    percent = settings.waitlist_founding_discount_percent
+    ready = settings.buying_ready
     return ProRead(
         pro=found is not None,
         source=None if found is None else found.source,
         ends_at=None if found is None else found.ends_at,
+        subscription=None if bought is None else _sold(bought),
         plans=[
             ProPlanRead(
                 plan=ProPlan.YEARLY,
                 price_usd=settings.pro_yearly_price_usd,
-                trial_days=settings.pro_trial_days,
+                trial_days=0 if had else settings.pro_trial_days,
             ),
             ProPlanRead(
                 plan=ProPlan.MONTHLY, price_usd=settings.pro_monthly_price_usd, trial_days=0
             ),
         ],
-        founding_discount_percent=settings.waitlist_founding_discount_percent,
+        buying_open=ready,
+        store_key=settings.revenuecat_public_key if ready else None,
+        founding_discount_percent=percent,
+        founding_member=founding,
+        founding_offer=founding and percent > 0 and had <= {ProSource.TRIAL},
+    )
+
+
+def _sold(found: ProPass) -> ProSubscriptionRead:
+    assert found.store_product is not None and found.ends_at is not None
+    return ProSubscriptionRead(
+        plan=ProPlan(found.store_product.rpartition(":")[2]),
+        source=found.source,
+        ends_at=found.ends_at,
+        renews=bool(found.renews),
+        payment_failed=bool(found.payment_failed),
     )
 
 

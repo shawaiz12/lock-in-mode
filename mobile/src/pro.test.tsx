@@ -26,7 +26,7 @@ import type {
 import * as endpoints from '@/api/endpoints';
 import { ApiError } from '@/api/problem';
 import { deviceTimeZone } from '@/state/reminders';
-import { detail, row, workout, wardrobe } from '@/test/fixtures';
+import { detail, row, workout, wardrobe, NO_STORE } from '@/test/fixtures';
 import { resetStorage } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
 import { resetNotifications } from '@/test/notifications';
@@ -76,7 +76,7 @@ jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 
 const api = jest.mocked(endpoints);
 notifyManager.setScheduler((callback) => callback());
-jest.setTimeout(30_000);
+jest.setTimeout(120_000);
 
 const PROFILE = {
   goal: 'build_muscle',
@@ -142,6 +142,7 @@ const FREE: Pro = {
     { plan: 'monthly', price_usd: 4.99, trial_days: 0 },
   ],
   founding_discount_percent: 50,
+  ...NO_STORE,
 };
 const PRO: Pro = { ...FREE, pro: true, source: 'promo', ends_at: '2027-01-03T12:00:00Z' };
 

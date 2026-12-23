@@ -3,7 +3,7 @@
  * test sets it, and scheduled reminders kept in a list to check.
  */
 type Permission = { granted: boolean; canAskAgain: boolean };
-type Scheduled = { content: unknown; trigger: Record<string, unknown> };
+type Scheduled = { identifier: string; content: unknown; trigger: Record<string, unknown> };
 
 let permission: Permission = { granted: false, canAskAgain: true };
 let answer = true; // what the person taps when asked
@@ -18,7 +18,7 @@ export function resetNotifications(options: { granted?: boolean; canAskAgain?: b
 }
 
 export const AndroidImportance = { DEFAULT: 5 };
-export const SchedulableTriggerInputTypes = { WEEKLY: 'weekly', DAILY: 'daily' };
+export const SchedulableTriggerInputTypes = { WEEKLY: 'weekly', DAILY: 'daily', DATE: 'date' };
 
 export function setNotificationHandler(): void {}
 export async function setNotificationChannelAsync(): Promise<null> {
@@ -32,12 +32,17 @@ export async function requestPermissionsAsync(): Promise<Permission> {
   permission = { granted: answer, canAskAgain: false };
   return permission;
 }
-export async function scheduleNotificationAsync(request: Scheduled): Promise<string> {
-  scheduled.push(request);
-  return String(scheduled.length);
+let made = 0;
+export async function scheduleNotificationAsync(
+  request: Omit<Scheduled, 'identifier'> & { identifier?: string },
+): Promise<string> {
+  const identifier = request.identifier ?? `made-up-${(made += 1)}`;
+  scheduled.push({ ...request, identifier });
+  return identifier;
 }
-export async function cancelAllScheduledNotificationsAsync(): Promise<void> {
-  scheduled.length = 0;
+export async function cancelScheduledNotificationAsync(identifier: string): Promise<void> {
+  const at = scheduled.findIndex((n) => n.identifier === identifier);
+  if (at >= 0) scheduled.splice(at, 1);
 }
 export async function getAllScheduledNotificationsAsync(): Promise<Scheduled[]> {
   return [...scheduled];

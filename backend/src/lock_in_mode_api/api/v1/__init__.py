@@ -12,6 +12,7 @@ from lock_in_mode_api.api.v1 import (
     sessions,
     swaps,
     waitlist,
+    webhooks,
 )
 from lock_in_mode_api.schemas.problem import Problem, ValidationProblem
 
@@ -41,3 +42,4 @@ router.include_router(sessions.router)
 router.include_router(swaps.router)
 router.include_router(comeback.router)
 router.include_router(waitlist.router)
+router.include_router(webhooks.router)

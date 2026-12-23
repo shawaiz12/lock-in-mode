@@ -25,11 +25,12 @@
 
   <h2>What we store in the app</h2>
   <ul>
-    <li><strong>Your account.</strong> A random account number, your time zone, and a name if you type one. If you sign in with Google, Google&rsquo;s number for your account. Your Google name, email address and photo are not saved on our servers. On your phone, Google sign-in keeps your last used Google account until you sign out.</li>
+    <li><strong>Your account.</strong> A random account number, your time zone, and a name if you type one. If you sign in with Google, Google&rsquo;s number for your account. Your Google name, email address and photo are not saved on our servers. We compare the email address with our waitlist, and save only whether it was on it. On your phone, Google sign-in keeps your last used Google account until you sign out.</li>
     <li><strong>Your answers.</strong> Goal, experience, where you train, equipment, days and minutes, and any body areas you ask us to train around.</li>
     <li><strong>Your safety check.</strong> Only whether your plan should stay at low intensity. The answers themselves (about your heart, chest pain, pregnancy, surgery or injury) are not saved.</li>
     <li><strong>Your training.</strong> Plans, workouts, sets, reps, weights, times, how a workout felt, and exercises you swapped because they hurt, with the body area if you tap one.</li>
     <li><strong>Your progress and settings.</strong> Streak, XP, bests, your buddy, your reminder, and whether you have Lock In Pro.</li>
+    <li><strong>Buying Lock In Pro.</strong> Which plan you have, when it started and ends, whether it renews, and whether a payment failed. Google Play takes the payment: we never see your card or bank details.</li>
     <li><strong>Usage data.</strong> Which steps you reach, like &ldquo;finished workout 3&rdquo;, and whether you use Android, iPhone or the web. Never your health answers. Switch it off in Settings &rarr; Share usage data: that also erases what was saved.</li>
   </ul>
   <p>Some of this is about your health and body. We use it only to build your plan and show your progress.</p>
@@ -49,7 +50,8 @@
     <li><strong>Supabase</strong> hosts the database (Mumbai, India).</li>
     <li><strong>Upstash</strong> holds short-lived security counters and phone-move codes (Mumbai, India).</li>
     <li><strong>GitHub</strong> keeps our encrypted backups.</li>
-    <li><strong>Google</strong> confirms who you are, if you choose to sign in with Google.</li>
+    <li><strong>Google</strong> confirms who you are, if you choose to sign in with Google. If you buy Lock In Pro, Google Play takes the payment and runs the subscription.</li>
+    <li><strong>RevenueCat</strong> (United States) tells us what you bought. It gets your random account number, your purchase, your country, and basic details about your phone and app version, once you open the page that sells Pro. Never your name, your email address or your training.</li>
   </ul>
   <p>So your data may be stored outside your country. Your internet address (IP) reaches these services when you use the app. We use it to stop abuse, and don&rsquo;t save it with your account. We may also share data if the law requires it.</p>
 
@@ -61,11 +63,13 @@
     <li><strong>Google accounts:</strong> until you delete the account.</li>
     <li><strong>Guest accounts:</strong> until you delete them, or about $guest_days days after you last used the app.</li>
     <li><strong>Waitlist:</strong> until you leave the list or ask us to remove you.</li>
+    <li><strong>Purchases:</strong> Google Play and RevenueCat keep their own records of what was bought, also after you delete your account here. Ours go with your account. Write to us and we&rsquo;ll have RevenueCat delete theirs.</li>
     <li><strong>Backups:</strong> 30 days. Something you delete is gone from the backups 30 days later.</li>
   </ul>
 
   <h2 id="delete">Deleting your data</h2>
   <p>In the app: <strong>Settings &rarr; Delete account</strong>. Without the app: <a href="/delete-account">delete my account</a>. A guest account is erased at once. A Google account is closed at once and erased after $grace days, so you can change your mind.</p>
+  <p><strong>Deleting your account doesn&rsquo;t cancel Lock In Pro.</strong> Cancel it in Google Play first (Payments &amp; subscriptions &rarr; Subscriptions), or Google keeps charging you.</p>
   <p>If you tell us why you&rsquo;re leaving, we keep that reason and the date, with nothing that links it to you.</p>
 
   <h2>Your choices</h2>

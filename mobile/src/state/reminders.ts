@@ -7,6 +7,8 @@
  *   it up again by itself (`useAccountSync`).
  * - One notification per planned day, never more ("protect the channel": a reminder
  *   people learn to ignore is worse than none). Easy to change or turn off in Settings.
+ * - One more, for someone in a free trial: two days before the first charge (ADR 0054). It
+ *   has its own fixed id, so changing the training reminder never removes it.
  * - Asking for permission happens when they tap "Remind me", right after a win (workout
  *   1's finish screen), never on first launch.
  * - The time zone goes to the account too, so the week runs Monday to Sunday on their
@@ -17,7 +19,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AndroidImportance,
-  cancelAllScheduledNotificationsAsync,
+  cancelScheduledNotificationAsync,
   getAllScheduledNotificationsAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
@@ -35,6 +37,7 @@ import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
 
 const CHANNEL = 'reminders';
+const TRIAL_ID = 'trial-ends';
 
 /** One line that speaks to the feeling, not to the app (no "we miss you", no guilt). */
 export const REMINDER_TEXT = { title: 'Lock In Mode: on', body: 'Your next workout is ready. One tap and you’re in.' };
@@ -79,10 +82,15 @@ export async function allowNotifications(): Promise<boolean> {
   return (await requestPermissionsAsync()).granted;
 }
 
-/** Replaces whatever was scheduled with this reminder (null: none). */
+/** The training reminders the phone has now (not the trial's). */
+async function trainingReminders() {
+  return (await getAllScheduledNotificationsAsync()).filter((n) => n.identifier !== TRIAL_ID);
+}
+
+/** Replaces the training reminder that was scheduled with this one (null: none). */
 export async function scheduleReminder(reminder: Reminder | null): Promise<void> {
   if (!CAN_REMIND) return;
-  await cancelAllScheduledNotificationsAsync();
+  for (const old of await trainingReminders()) await cancelScheduledNotificationAsync(old.identifier);
   if (!reminder) return;
   const { hour, minute } = parseTime(reminder.at);
   for (const day of reminder.days) {
@@ -97,6 +105,18 @@ export async function scheduleReminder(reminder: Reminder | null): Promise<void>
       },
     });
   }
+}
+
+/** "Your free trial ends in 2 days", once, on the phone (null: none). Replaces the last one. */
+export async function scheduleTrialReminder(at: Date | null, text: { title: string; body: string }): Promise<void> {
+  if (!CAN_REMIND) return;
+  await cancelScheduledNotificationAsync(TRIAL_ID);
+  if (!at) return;
+  await scheduleNotificationAsync({
+    identifier: TRIAL_ID,
+    content: text,
+    trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
+  });
 }
 
 /** The account (GET /me), kept on the phone like the plan. */
@@ -154,9 +174,9 @@ export function useAccountSync(me: Me | undefined) {
     const [at = '', days = ''] = reminderKey.split('/');
     const reminder: Reminder | null = reminderKey === 'none' ? null : { at, days: days.split(',').map(Number) };
     void (async () => {
-      const scheduled = await getAllScheduledNotificationsAsync();
+      const scheduled = await trainingReminders();
       if (reminder === null) {
-        if (scheduled.length > 0) await cancelAllScheduledNotificationsAsync();
+        if (scheduled.length > 0) await scheduleReminder(null);
         return;
       }
       const granted = (await getPermissionsAsync()).granted;

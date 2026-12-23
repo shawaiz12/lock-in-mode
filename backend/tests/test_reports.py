@@ -60,6 +60,8 @@ async def report(db_session: AsyncSession) -> reports.Report:
     await a.add(1.3, E.PRO_OFFERED, placement="first_workout")
     await a.add(1.4, E.PRO_INTEREST, plan="yearly", placement="first_workout")
     await a.add(9, E.PRO_INTEREST, plan="monthly", placement="settings")
+    await a.add(10, E.PRO_STARTED, plan="yearly", source="trial")
+    await a.add(24, E.PRO_STARTED, plan="yearly", source="founding")
     b = await _user(db_session, now, 30)  # one workout, in week 1
     await b.add(0.1, E.ONBOARDING_DONE)
     await b.add(2, E.WORKOUT_FINISHED, number=1)
@@ -131,6 +133,8 @@ def test_other_counts_and_reasons(report: reports.Report) -> None:
         "Lock In level-ups": 1,
         "Pro offered (workout 1)": 1,
         "Get Pro taps (before launch)": 2,
+        "Pro trials started": 1,
+        "First payments": 1,
     }
     assert report.reasons == {"privacy": 2, "no_time": 1}
 

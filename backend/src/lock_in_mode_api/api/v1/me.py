@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Annotated, Any
 
@@ -13,6 +14,7 @@ from lock_in_mode_api.api.deps import (
     DbSession,
     GoogleIdentity,
     ProUser,
+    Store,
 )
 from lock_in_mode_api.api.errors import (
     ExerciseNotTrained,
@@ -26,11 +28,14 @@ from lock_in_mode_api.api.errors import (
     ProviderAlreadyLinked,
     SplitCheckFailed,
     SplitNotAvailable,
+    StoreUnavailable,
     TooManyTracks,
     TrackNotAvailable,
 )
-from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit
+from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit, rate_limit
+from lock_in_mode_api.core.identity import VerifiedIdentity
 from lock_in_mode_api.core.redis import get_redis
+from lock_in_mode_api.core.revenuecat import StoreUnavailableError
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason, SkillTrack
 from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
@@ -60,11 +65,14 @@ from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
 from lock_in_mode_api.services import split as split_service
+from lock_in_mode_api.services import store as store_service
 from lock_in_mode_api.services import totals as totals_service
 from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.services import xp as xp_service
 from lock_in_mode_api.services.auth import Provider
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -305,9 +313,28 @@ async def make_move_code(
 
 
 @router.get("/pro")
-async def read_pro(user: CurrentUser, session: DbSession) -> ProRead:
+async def read_pro(user: CurrentUser, session: DbSession, store: Store) -> ProRead:
     """Free or Pro, and what the Pro screen offers: yearly first (with the free trial),
-    then monthly, in US dollars (the store shows local prices at launch)."""
+    then monthly, in US dollars (the store shows local prices)."""
+    if store is not None and await store_service.renewal_due(session, user.id):
+        try:
+            await store_service.sync(session, store, user.id)
+        except StoreUnavailableError:
+            logger.warning("Couldn't check a renewal: RevenueCat didn't answer", exc_info=True)
+    return await pro_service.read_pro(session, user.id)
+
+
+@router.post("/pro/refresh", dependencies=[Depends(rate_limit("pro_refresh"))])
+async def refresh_pro(user: CurrentUser, session: DbSession, store: Store) -> ProRead:
+    """The app just bought or restored something: ask the store now instead of waiting for
+    its webhook (ADR 0054). What the app says it bought is never taken as proof.
+    503 `store_unavailable`: ask again in a moment, nothing is lost."""
+    if store is None:
+        raise StoreUnavailable("Buying Pro isn't open yet")
+    try:
+        await store_service.sync(session, store, user.id)
+    except StoreUnavailableError as exc:
+        raise StoreUnavailable("Please try again in a minute") from exc
     return await pro_service.read_pro(session, user.id)
 
 
@@ -487,20 +514,22 @@ async def link_google(user: CurrentUser, identity: GoogleIdentity, session: DbSe
     409 means the Google account already belongs to someone else: the app should warn
     that this device's guest progress won't come along, then call `POST /auth/google`.
     """
-    return await _link(session, user, Provider.GOOGLE, identity.sub, "Google")
+    return await _link(session, user, Provider.GOOGLE, identity, "Google")
 
 
 @router.post("/link/apple")
 async def link_apple(user: CurrentUser, identity: AppleIdentity, session: DbSession) -> UserRead:
     """Attach an Apple account to the signed-in user. Same rules as `/me/link/google`."""
-    return await _link(session, user, Provider.APPLE, identity.sub, "Apple")
+    return await _link(session, user, Provider.APPLE, identity, "Apple")
 
 
 async def _link(
-    session: AsyncSession, user: User, provider: Provider, sub: str, name: str
+    session: AsyncSession, user: User, provider: Provider, identity: VerifiedIdentity, name: str
 ) -> UserRead:
     try:
-        user = await auth_service.link_provider(session, user, provider, sub)
+        user = await auth_service.link_provider(
+            session, user, provider, identity.sub, identity.email
+        )
     except auth_service.ProviderAccountInUseError as exc:
         raise ProviderAccountInUse(f"This {name} account already belongs to another user") from exc
     except auth_service.ProviderAlreadyLinkedError as exc:

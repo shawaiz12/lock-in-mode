@@ -79,12 +79,63 @@ export function launchDetail(pro: Pick<Pro, 'founding_discount_percent'>): strin
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Settings' row value: "Free", "Pro", "Pro · until 3 Jan". */
-export function passLine(pro: Pick<Pro, 'pro' | 'ends_at'>): string {
+const NEARLY_A_YEAR_MS = 300 * 24 * 60 * 60 * 1000;
+
+/** "3 Jan", or "3 Jan 2028" when it's so far off that the year isn't obvious (a yearly
+ * plan's next charge). */
+export function dayMonth(iso: string, now: Date = new Date()): string {
+  const day = new Date(iso);
+  const year = day.getTime() - now.getTime() > NEARLY_A_YEAR_MS ? ` ${day.getFullYear()}` : '';
+  return `${day.getDate()} ${MONTHS[day.getMonth()]}${year}`;
+}
+
+/** Settings' row value: "Free", "Pro", "Pro · until 3 Jan" (it stops then), "Pro · renews
+ * 3 Jan", "Free trial · until 3 Jan". */
+export function passLine(pro: Pick<Pro, 'pro' | 'ends_at' | 'subscription'>, now: Date = new Date()): string {
   if (!pro.pro) return 'Free';
   if (!pro.ends_at) return 'Pro';
-  const end = new Date(pro.ends_at);
-  return `Pro · until ${end.getDate()} ${MONTHS[end.getMonth()]}`;
+  const day = dayMonth(pro.ends_at, now);
+  const sub = pro.subscription;
+  if (sub?.source === 'trial') return `Free trial · until ${day}`;
+  return sub?.renews ? `Pro · renews ${day}` : `Pro · until ${day}`;
+}
+
+/** What they bought, in one plain sentence for the Pro screen. */
+export function subscriptionLine(sub: NonNullable<Pro['subscription']>, now: Date = new Date()): string {
+  const day = dayMonth(sub.ends_at, now);
+  if (sub.payment_failed) {
+    return `Google Play couldn’t take your payment and is trying again. Pro stays on until ${day}.`;
+  }
+  if (sub.source === 'trial') {
+    return sub.renews
+      ? `Your free trial runs until ${day}. Then your ${sub.plan} plan starts.`
+      : `Your free trial runs until ${day}. You cancelled, so you won’t be charged.`;
+  }
+  return sub.renews
+    ? `Your ${sub.plan} plan renews on ${day}.`
+    : `You cancelled. Pro runs until ${day}, then you’re back on free with all your progress.`;
+}
+
+/** Founding members (ADR 0054): the words around the 50% the waitlist was promised. */
+export const FOUNDING = {
+  tag: 'Founding member',
+  thanks: 'You locked in before anyone else. Thank you.',
+  inPrices: (percent: number) => `Your ${percent}% off the first year is in the prices below.`,
+  waiting: (percent: number) => `Your ${percent}% off the first year is saved for the day buying opens.`,
+  ask: 'Joined the waitlist?',
+  how: (percent: number) =>
+    `Sign in with the Google account you joined with, and ${percent}% off your first year is yours.`,
+  check: (percent: number) =>
+    `Pick the Google account you’re signed in with, and we’ll look for its email on the waitlist: ${percent}% off your first year.`,
+  notFound: 'That Google account’s email isn’t on the waitlist. Joined with another email? Write to us from it.',
+  write: 'Write to us ›',
+} as const;
+
+/** An email from the address they joined with, with the account number already in it. */
+export function claimByEmail(userId: string): string {
+  const subject = encodeURIComponent('Founding member');
+  const body = encodeURIComponent(`I joined the waitlist with this email address.\nMy account number: ${userId}\n`);
+  return `mailto:modelockin18@gmail.com?subject=${subject}&body=${body}`;
 }
 
 /** The outcome in their own numbers: the lift that grew most, "Push-up: 8 → 14 reps".

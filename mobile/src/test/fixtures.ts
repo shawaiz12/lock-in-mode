@@ -113,3 +113,12 @@ export function wardrobe(kept = 0, pro = false): Buddy['wardrobe'] {
     ],
   };
 }
+
+/** GET /me/pro before buying opens, for someone who isn't a founding member (ADR 0054). */
+export const NO_STORE = {
+  subscription: null,
+  buying_open: false,
+  store_key: null,
+  founding_member: false,
+  founding_offer: false,
+};

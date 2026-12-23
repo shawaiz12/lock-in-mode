@@ -180,13 +180,16 @@ to change the defaults: `WAITLIST_FOUNDING_DISCOUNT_PERCENT` (50), `WAITLIST_TOP
 GitHub and delete it when you're done.
 
 ## 7. Giving Lock In Pro by hand (ADR 0041)
-Until store billing ships, Pro comes only from promo passes. Find the person's id (`id` in
+Promo passes, for testers and creators (buying is §11). Find the person's id (`id` in
 `GET /me`, or `account.id` in their "Download my data" file). With the Supabase values in
 your `.env` (session pooler, port 5432), from `backend/`:
 
     uv run python -m lock_in_mode_api.pro_grant <user id> --days 30   # or --forever
     uv run python -m lock_in_mode_api.pro_grant <user id> --end       # end their promos
+    uv run python -m lock_in_mode_api.pro_grant <user id> --founding  # founding member (ADR 0054)
 
+`--founding` is for someone who joined the waitlist with an address that isn't their Google
+one. Do it only when their email comes FROM that address and it's on the waitlist.
 They see it the next time the app loads it (pull Settings, or reopen the app). Prices on
 the Pro screen come from `PRO_MONTHLY_PRICE_USD` (4.99), `PRO_YEARLY_PRICE_USD` (29.99) and
 `PRO_TRIAL_DAYS` (14) in Vercel's environment variables, only if you change the defaults.
@@ -219,8 +222,9 @@ Run everything from `mobile/`, signed in to your own Expo account.
    - **Clients → Create client → Android**: package `org.lockinmode.app` and the SHA-1.
      Nothing to copy: it only has to exist.
    - **Clients → Create client → Web application**: under *Authorised redirect URIs* add
-     `https://lockinmode.org/delete-account` (the website's delete page, ADR 0052). Copy its
-     **Client ID**.
+     BOTH `https://www.lockinmode.org/delete-account` and
+     `https://lockinmode.org/delete-account` (the website's delete page, ADR 0052; the site
+     sends people to the www address). Copy its **Client ID**.
 5. **Vercel → Environment Variables:** `GOOGLE_CLIENT_IDS` =
    `["<the WEB client id>"]` (the bare id works too; anything else leaves Google sign-in off,
    it never stops the server). Never the client *secret*. Then CI → Run workflow.
@@ -245,6 +249,65 @@ A new build is needed only when a native package changes. Everything else reload
 - **A deletion email arrives:** send them to the delete page if they used Google. For a guest,
   delete by hand only when it's certain which account is theirs; never guess. A waitlist
   address: only when the email comes from that address.
+
+## 11. Selling Lock In Pro (ADR 0054)
+Google Play sells it, RevenueCat tells our server. Nothing is for sale until
+`PRO_BUYING_OPEN=true` AND both keys are set, so all of this can be prepared early. You need
+the verified Play account (§10) and one build uploaded to a testing track first: Google
+doesn't know the app before that.
+
+1. **Play Console → payments profile:** set up the merchant account (your bank account), or
+   subscriptions can't be created.
+2. **Play Console → Monetize with Play → Products → Subscriptions.** The ids can never be
+   changed, and the server knows exactly these:
+
+   | What | Id | Price | Eligibility | Tags |
+   |---|---|---|---|---|
+   | Subscription | `lock_in_pro` | | | |
+   | Base plan | `yearly` | $29.99, Pakistan Rs 1,999; auto-renewing | | |
+   | Base plan | `monthly` | $4.99, Pakistan Rs 299; auto-renewing | | |
+   | Offer on `yearly` | `trial` | 14 days free | New customers: never had this subscription | |
+   | Offer on `yearly` | `founding-trial` | 14 days free, then 1 year at 50% | Developer determined | `founding`, `rc-ignore-offer` |
+   | Offer on `yearly` | `founding` | 1 year at 50% | Developer determined | `founding`, `rc-ignore-offer` |
+   | Offer on `monthly` | `founding-monthly` | 12 months at 50% | Developer determined | `founding`, `rc-ignore-offer` |
+
+   Activate every base plan and offer. Grace period: 7 days. The tag `founding` matters:
+   without it everyone would be offered half price.
+3. **RevenueCat** (app.revenuecat.com, free account): a project "Lock In Mode", a Play Store
+   app with package `org.lockinmode.app`, and Google's service account key
+   (their guide: *Google Play service credentials*; it can take 36 hours to start working).
+   - **Products:** import both base plans. **Offerings:** one called `default`, current, with
+     the packages *Annual* (`yearly`) and *Monthly* (`monthly`).
+   - **Project settings → restore behaviour:** "Transfer to new App User ID" (the default).
+   - **API keys:** the app's public key (`goog_...`) and a new **secret** key for API **v1**
+     (`sk_...`).
+   - **Integrations → Webhooks:** `https://lock-in-mode-api.vercel.app/api/v1/webhooks/revenuecat`,
+     and an Authorization header value you make up
+     (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`).
+4. **Vercel → Environment Variables** (the last two are secrets: never in chat, never in git):
+
+   | Name | Value |
+   |---|---|
+   | `REVENUECAT_PUBLIC_KEY` | `goog_...` |
+   | `REVENUECAT_SECRET_KEY` | `sk_...` |
+   | `REVENUECAT_WEBHOOK_AUTH` | the same words as in the webhook's Authorization header |
+   | `REVENUECAT_SANDBOX` | `true` while testing, removed at launch |
+   | `PRO_BUYING_OPEN` | `true` last, once the rest works |
+
+   Then CI → Run workflow. A wrong value keeps buying closed and is named in Vercel's logs; it
+   never stops the server.
+5. **Test it** with a real phone, the app installed from the testing track, and the tester's
+   Gmail under Play Console → Settings → *License testing* (they pay nothing, and a year lasts
+   about half an hour). Buy, cancel in Google Play, let it renew, restore on a second account.
+   RevenueCat → Webhooks → *Send test event* must answer 200.
+6. **Before the first real sale:** Vercel Pro (the free plan is for non-commercial use), remove
+   `REVENUECAT_SANDBOX`, set `WAITLIST_FOUNDING_UNTIL` to launch day (like
+   `2027-02-01T00:00:00+05:00`), and in Play's data safety form add *Purchase history*
+   (collected, required, app functionality) and *Approximate location*.
+
+RevenueCat not answering: everyone keeps the Pro they have, and a missed renewal is looked up
+when the person opens the app. Someone says "I paid and I'm not Pro": search their account
+number in RevenueCat, then have them tap Restore purchases on the Pro screen.
 
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container
