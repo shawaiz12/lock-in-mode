@@ -5,7 +5,7 @@
  * Offline (ADR 0033): shows the copy saved on the phone; starts only a recent one.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { type Href, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -81,6 +81,8 @@ export default function WorkoutPreview() {
         onPress={() => router.push(`/workout/${w.id}/play`)}
       />
     );
+  } else if (w.status === 'done') {
+    footer = <LockInButton title="See what you did" onPress={() => router.push(`/my-workouts/${w.id}` as Href)} />;
   }
   const sections: [string, PlannedExercise[]][] = [
     ['Warm-up', w.warm_up],
