@@ -531,6 +531,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/this-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read This Week
+         * @description "This week is different" (ADR 0055, free): how many workouts still fit this week and,
+         *     for each number, the weeks they could be. 404 `block_complete` between blocks.
+         */
+        get: operations["read_this_week_api_v1_me_this_week_get"];
+        /**
+         * Change This Week
+         * @description Change what's left of this week to the workouts they can do. Their answers and the rest
+         *     of the block stay as they are. 409 `session_in_progress` while a workout is open, 409
+         *     `week_doesnt_fit` when the week can't hold them or the split isn't an option.
+         */
+        put: operations["change_this_week_api_v1_me_this_week_put"];
+        post?: never;
+        /**
+         * Undo This Week
+         * @description Back to the normal week, until a workout of the changed one is started (then 409
+         *     `week_started`; it can still be changed again).
+         */
+        delete: operations["undo_this_week_api_v1_me_this_week_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/focus": {
         parameters: {
             query?: never;
@@ -1874,6 +1906,12 @@ export interface components {
             };
         };
         /**
+         * FitSplit
+         * @description The shape of one fitted week (ADR 0055): a routine's, or what's left to train.
+         * @enum {string}
+         */
+        FitSplit: "whats_left" | "full_body" | "upper_lower" | "push_pull_legs" | "upper_lower_ppl" | "bro_split" | "strength_and_cardio" | "circuits_and_cardio";
+        /**
          * FitnessLevel
          * @description Set from training history, never self-rating (ADR 0012).
          *
@@ -1882,6 +1920,23 @@ export interface components {
          * @enum {string}
          */
         FitnessLevel: "beginner" | "some_experience" | "experienced";
+        /**
+         * FittedWeekRead
+         * @description The week the next workout is in was changed for one week (ADR 0055).
+         */
+        FittedWeekRead: {
+            /**
+             * Week
+             * @description Which week of the block.
+             */
+            week: number;
+            /**
+             * Workouts
+             * @description Workouts it was built with.
+             */
+            workouts: number;
+            split: components["schemas"]["FitSplit"];
+        };
         /**
          * Focus
          * @description A focus block (ADR 0046, Pro): the same routine plus extra weekly sets for one area.
@@ -2337,6 +2392,8 @@ export interface components {
             comeback: components["schemas"]["ComebackRead"] | null;
             /** @description Only when the block is complete and a move up is earned (ADR 0022). */
             level_up: components["schemas"]["LevelUpRead"] | null;
+            /** @description The next workout's week was changed to fit (PUT /me/this-week). null: as planned. */
+            fitted_week: components["schemas"]["FittedWeekRead"] | null;
             /** Workouts */
             workouts: components["schemas"]["WorkoutSummary"][];
         };
@@ -3167,6 +3224,57 @@ export interface components {
              */
             swapped_at: string;
         };
+        /** ThisWeekRead */
+        ThisWeekRead: {
+            /**
+             * Week Start
+             * Format: date
+             * @description Monday of the week this is about.
+             */
+            week_start: string;
+            /**
+             * Next Week
+             * @description No room left this calendar week (trained today, a Sunday): this is about the week that starts next.
+             */
+            next_week: boolean;
+            /**
+             * Done
+             * @description Workouts already trained in that week.
+             */
+            done: number;
+            /**
+             * Planned
+             * @description Workouts planned in that week now, `done` included.
+             */
+            planned: number;
+            /**
+             * Usual
+             * @description Their days a week, untouched by any of this.
+             */
+            usual: number;
+            /** @description What the week was changed to. null: as planned. */
+            split: components["schemas"]["FitSplit"] | null;
+            /**
+             * Can Undo
+             * @description Changed, and none of its workouts started: DELETE brings the normal week back.
+             */
+            can_undo: boolean;
+            /**
+             * Choices
+             * @description For each number of workouts that still fits, what they could be.
+             */
+            choices: components["schemas"]["WeekChoice"][];
+        };
+        /** ThisWeekWrite */
+        ThisWeekWrite: {
+            /**
+             * Workouts
+             * @description Workouts from now on this week.
+             */
+            workouts: number;
+            /** @description null: the recommended one. */
+            split?: components["schemas"]["FitSplit"] | null;
+        };
         /**
          * TokenPair
          * @description What every successful sign-in or refresh returns.
@@ -3474,6 +3582,31 @@ export interface components {
             /** Unlocked */
             unlocked: boolean;
         };
+        /** WeekChoice */
+        WeekChoice: {
+            /**
+             * Workouts
+             * @description Workouts from now to the end of the week.
+             */
+            workouts: number;
+            /**
+             * Options
+             * @description The recommended one first.
+             */
+            options: components["schemas"]["WeekOption"][];
+        };
+        /**
+         * WeekOption
+         * @description One way to spend those workouts.
+         */
+        WeekOption: {
+            split: components["schemas"]["FitSplit"];
+            /**
+             * Sessions
+             * @description In the order the queue would serve them.
+             */
+            sessions: components["schemas"]["WeekSession"][];
+        };
         /**
          * WeekRead
          * @description 'This week: 2 of 3' and '5-week streak'. Weeks run Monday to Sunday in the phone's
@@ -3493,7 +3626,7 @@ export interface components {
             done: number;
             /**
              * Planned
-             * @description Workouts planned a week (the profile's days).
+             * @description Workouts planned this week: the profile's days, or what they changed this week to (ADR 0055).
              */
             planned: number | null;
             /**
@@ -3528,6 +3661,13 @@ export interface components {
              * @description How last week ended ("frozen": a freeze saved it). null: no weeks yet.
              */
             last_week: ("kept" | "frozen" | "missed") | null;
+        };
+        /** WeekSession */
+        WeekSession: {
+            /** Title */
+            title: string;
+            /** Minutes */
+            minutes: number;
         };
         /** WhereItHurts */
         WhereItHurts: {
@@ -3607,7 +3747,7 @@ export interface components {
          * @description Where a planned workout is in the queue (ADR 0017). The next one = first pending.
          * @enum {string}
          */
-        WorkoutStatus: "pending" | "done" | "skipped" | "replaced_by_recovery" | "replaced_by_break";
+        WorkoutStatus: "pending" | "done" | "skipped" | "replaced_by_recovery" | "replaced_by_break" | "replaced_by_fit";
         /**
          * WorkoutSummary
          * @description One workout in the queue, enough for a list or the home screen card.
@@ -4878,6 +5018,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_this_week_api_v1_me_this_week_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThisWeekRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_this_week_api_v1_me_this_week_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisWeekWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_this_week_api_v1_me_this_week_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRead"];
+                };
             };
             /** @description Request body or parameters are invalid */
             422: {

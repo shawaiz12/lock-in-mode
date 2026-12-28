@@ -14,7 +14,7 @@
  * reason to open the app on a rest day. Gold means rewards only (streak, XP, bests).
  */
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
@@ -22,6 +22,7 @@ import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { getBestsTotal, getOrCreatePlan, getTotals, getWeek, getXp, type Reminder, type Week } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { artKey, figureLabel, moodFor, moodLine } from '@/features/buddy/words';
+import { tileLink } from '@/features/this-week/words';
 import { totalsLabel, totalsParts } from '@/features/totals/words';
 import {
   bubbleLine,
@@ -47,6 +48,7 @@ import {
   Card,
   Choice,
   Gap,
+  GearIcon,
   IconButton,
   Label,
   LockInButton,
@@ -106,15 +108,7 @@ export function Hud() {
         <Text style={styles.streakNumber}>{week.data?.streak ?? 0}</Text>
       </View>
       <IconButton label="Settings" onPress={() => router.push('/settings')}>
-        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-          <Circle cx={12} cy={12} r={3} stroke={palette.muted} strokeWidth={2.2} />
-          <Path
-            d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"
-            stroke={palette.muted}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-          />
-        </Svg>
+        <GearIcon />
       </IconButton>
     </View>
   );
@@ -228,18 +222,27 @@ function Figure() {
 const R = 25;
 const ROUND = 2 * Math.PI * R;
 
-/** `waiting`: workouts finished on this phone and not sent yet (offline, ADR 0033). */
+/** `waiting`: workouts finished on this phone and not sent yet (offline, ADR 0033). A tap
+ * opens "This week": fewer or more workouts, just this once (ADR 0055). */
 export function WeekTile({ waiting = 0 }: { waiting?: number }) {
   const styles = useStyles();
   const palette = usePalette();
   const week = useQuery({ queryKey: keys.week, queryFn: getWeek });
+  // Home's own plan, read only: was this week changed (ADR 0055)?
+  const plan = useQuery({ queryKey: keys.plan, queryFn: getOrCreatePlan, enabled: false });
   if (!week.data) return <View style={[styles.tile, styles.tileWide]} />;
   const shown = { ...week.data, done: week.data.done + waiting };
   const of = Math.max(shown.planned ?? shown.keep_at, 1);
   const share = Math.min(shown.done / of, 1);
   const label = ringLabel(shown);
   return (
-    <View style={[styles.tile, styles.tileWide]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`This week: ${label}`}
+      accessibilityHint="Opens this week, to change how many workouts fit"
+      onPress={() => router.push('/this-week' as Href)}
+      style={({ pressed }) => [styles.tile, styles.tileWide, pressed && styles.tileDown]}
+    >
       <Svg width={58} height={58} viewBox="0 0 64 64" accessibilityLabel={label}>
         <Circle cx={32} cy={32} r={R} fill="none" stroke={palette.track} strokeWidth={10} />
         {share > 0 ? (
@@ -262,8 +265,9 @@ export function WeekTile({ waiting = 0 }: { waiting?: number }) {
       <View style={styles.grow}>
         <Label>This week</Label>
         <Text style={styles.tileLine}>{label}</Text>
+        <Text style={styles.tileLink}>{tileLink(plan.data?.plan.fitted_week)}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

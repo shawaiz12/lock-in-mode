@@ -35,6 +35,7 @@ import {
 } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { nextBlockLink, planFocusLine } from '@/features/focus/words';
+import { weekLabel } from '@/features/this-week/words';
 import { progressLine, TRACK_NAMES } from '@/features/tracks/words';
 import { hasProgress, type Journal } from '@/features/offline/journal';
 import { groupByWeek, routineLabel, statusLabel } from '@/features/plan/format';
@@ -244,7 +245,7 @@ function Week({ plan }: { plan: Plan }) {
 
       {groupByWeek(plan.workouts).map((group) => (
         <View key={group.week} style={styles.week}>
-          <Label>Week {group.week}</Label>
+          <Label>{weekLabel(group.week, plan.fitted_week)}</Label>
           {group.workouts.map((workout) => (
             <WorkoutRow key={workout.id} workout={workout} isNext={workout.id === next?.id} />
           ))}
@@ -470,7 +471,8 @@ function Choices({ plan }: { plan: Plan }) {
           <View style={styles.pair}>
             <View style={styles.half}>
               <Choice
-                label="Push pull legs (recommended)"
+                label="Push pull legs"
+                hint="Recommended"
                 selected={!data.prefers_bro_split}
                 onPress={() => change.mutate({ prefers_bro_split: false })}
               />

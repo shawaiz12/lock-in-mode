@@ -62,6 +62,8 @@ export const keys = {
   focus: ['me', 'focus'] as const,
   /** Picking a split (GET /me/split, ADR 0047). */
   split: ['me', 'split'] as const,
+  /** Changing this week (GET /me/this-week, ADR 0055). */
+  thisWeek: ['me', 'this-week'] as const,
   /** Skill tracks (GET /me/tracks, ADR 0048). */
   tracks: ['me', 'tracks'] as const,
   finishers: ['me', 'finishers'] as const,

@@ -51,6 +51,7 @@ export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
 export type Focus = Schemas['Focus'];
 export type SplitRead = Schemas['SplitRead'];
+export type ThisWeek = Schemas['ThisWeekRead'];
 export type SplitCheck = Schemas['SplitCheckRead'];
 export type SplitArea = Schemas['SplitArea'];
 export type RoutineKind = Schemas['RoutineKind'];
@@ -187,6 +188,19 @@ export async function pickFocus(focus: Focus | null): Promise<FocusPicker> {
 }
 
 /** Picking a split (ADR 0047): this block's routine, the ready-made options, their own. */
+export async function getThisWeek(): Promise<ThisWeek> {
+  return unwrap(await api.GET('/api/v1/me/this-week'));
+}
+
+/** What's left of this week becomes `workouts` workouts of this split. The block's new shape. */
+export async function changeThisWeek(workouts: number, split: Schemas['FitSplit']): Promise<Plan> {
+  return unwrap(await api.PUT('/api/v1/me/this-week', { body: { workouts, split } }));
+}
+
+export async function undoThisWeek(): Promise<Plan> {
+  return unwrap(await api.DELETE('/api/v1/me/this-week'));
+}
+
 export async function getSplit(): Promise<SplitRead> {
   return unwrap(await api.GET('/api/v1/me/split'));
 }
