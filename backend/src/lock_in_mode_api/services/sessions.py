@@ -239,6 +239,11 @@ async def _close(
     `finished_at`: the phone's time for a workout finished offline (ADR 0033), kept
     after its start and its last ticked set.
     """
+    # Read while it's still open: how many sets each exercise really asked for today.
+    # Progress or a comeback can make it more or fewer than the plan's own number.
+    asked = await plan_service.asked_sets(
+        session, workout_session.user_id, workout_session.planned_workout_id
+    )
     if finished_at is None:
         now = datetime.now(UTC)
     else:
@@ -257,12 +262,17 @@ async def _close(
     workout.status_changed_at = now
     plan_id, week = workout.plan_id, workout.week
     main = [row for row in workout.exercises if row.part == WorkoutPart.MAIN]
-    sets_planned = sum(row.sets for row in workout.exercises if not row.swapped_out)
+    sets_planned = sum(asked[row.id] for row in workout.exercises if not row.swapped_out)
     await session.flush()  # this feedback counts in the streak and the week below
 
     await events.workout_finished(session, workout_session, workout.kind)
     outcome = await progress_service.after_finish(session, workout_session, workout, main)
     placements = await _place_from_test(session, workout_session, main)
+    # Kept with the workout from here on (ADR 0056): a set past this number is one they
+    # added. After the progression above, which works from the plan's own number.
+    for row in workout.exercises:
+        row.sets = asked[row.id]
+    await session.flush()
     # Skill tracks (ADR 0048): a step earned brings the next step's sets into the block.
     moments = await track_service.after_finish(session, workout_session, main)
     if placements or outcome.rungs_changed or moments:

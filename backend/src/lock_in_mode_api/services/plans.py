@@ -499,6 +499,9 @@ async def last_results(
     """The most recent logged set of each exercise, from any workout: the app pre-fills
     the next set with it ("last time: 20 kg x 10"). One query: DISTINCT ON keeps the
     first row per exercise in the ORDER BY, i.e. the newest.
+
+    Extra sets (ADR 0056) are left out: a light one to finish must not become the weight
+    offered next time.
     """
     if not exercise_ids:
         return {}
@@ -515,6 +518,7 @@ async def last_results(
         .where(
             WorkoutSession.user_id == user_id,
             PlannedWorkoutExercise.exercise_id.in_(exercise_ids),
+            SetLog.set_number <= PlannedWorkoutExercise.sets,
         )
         .ext(distinct_on(PlannedWorkoutExercise.exercise_id))
         .order_by(
@@ -569,6 +573,18 @@ async def _detail(
         finisher=parts[WorkoutPart.FINISHER],
         cool_down=parts[WorkoutPart.COOL_DOWN],
     )
+
+
+async def asked_sets(
+    session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID
+) -> dict[uuid.UUID, int]:
+    """How many sets each exercise of an unfinished workout asks for, exactly as the app
+    shows them: {planned exercise id: sets}."""
+    workout = await get_workout(session, user_id, workout_id)
+    return {
+        e.id: e.sets
+        for e in (*workout.warm_up, *workout.main, *workout.finisher, *workout.cool_down)
+    }
 
 
 async def load_workout(

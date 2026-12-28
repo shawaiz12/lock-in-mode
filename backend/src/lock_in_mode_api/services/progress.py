@@ -274,13 +274,16 @@ async def after_finish(
         if row.exercise_id in stepped:
             continue
         target = targets.get(row.exercise_id)
+        served = plan_service.served(row, workout, target)
         item = _Item(
             exercise=row.exercise,
             move=ladders.move(row.exercise, circuit),
-            served=plan_service.served(row, workout, target),
+            served=served,
             target=target,
             weight=None,
-            logged=by_row.get(row.id, {}),
+            # Only the sets asked for (ADR 0056): a lighter extra set would otherwise
+            # become "the lightest weight they logged" and pull the next one down.
+            logged={n: s for n, s in by_row.get(row.id, {}).items() if n <= served.sets},
         )
         step = after_workout(item.move, target, item.served, item.logged, feedback)
         step = _with_streak(item, step, streak)

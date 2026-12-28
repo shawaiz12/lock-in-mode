@@ -20,6 +20,11 @@ export function setLabel(item: Item, station: Pick<Station, 'layout'>): string {
   if (item.kind === 'practice') {
     return `Warm-up set ${item.set} of ${item.exercise.practice_sets}`;
   }
+  if (item.extra) {
+    const nth = item.set - item.sets;
+    const word = ROUNDS.has(station.layout) ? 'Extra round' : 'Extra set';
+    return nth > 1 ? `${word} ${nth}` : word;
+  }
   if (ROUNDS.has(station.layout)) return `Round ${item.round} of ${item.rounds}`;
   if (item.sets <= 1) return '';
   return `Set ${item.set} of ${item.sets}`;
@@ -47,6 +52,10 @@ export function upNext(item: Item, station: Pick<Station, 'layout'>): string {
   const label = setLabel(item, station);
   return `Up next: ${item.exercise.exercise.name}${label ? ` · ${label.toLowerCase()}` : ''}`;
 }
+
+/** Next to "add a set" in a lighter week (recovery, or back after a break): said once,
+ * never in the way (ADR 0056). */
+export const LIGHTER_WEEK_LINE = 'This week is lighter on purpose. The planned sets are enough.';
 
 /** Safety line, always on screen while training (brief 3.1). */
 export const SAFETY_LINE = 'Stop if you feel sharp pain, dizziness or chest pain.';

@@ -195,6 +195,8 @@ function Navigator() {
         <Stack.Screen name="build-my-split" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="skill-tracks" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="my-finishers" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="my-workouts/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="my-workouts/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="progress/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen

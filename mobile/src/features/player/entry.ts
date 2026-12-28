@@ -85,6 +85,13 @@ export function prefill(item: Item, weighted: boolean): Entry {
   }
 }
 
+/** An extra set (ADR 0056) starts from the set just done: that's what they're lifting now.
+ * Without one (nothing ticked before it), from the plan like any other. */
+export function prefillExtra(item: Item, weighted: boolean, before: Entry | undefined): Entry {
+  if (item.kind !== 'reps' || before === undefined || before.reps === null) return prefill(item, weighted);
+  return { reps: before.reps, weight_kg: before.weight_kg, seconds: null };
+}
+
 /** Can this be ticked as it is? Open test reps need a count; everything else is ready.
  * Weight is never required: "no weight yet" is allowed (ab wheel, bodyweight days). */
 export function isReady(item: Item, entry: Entry): boolean {

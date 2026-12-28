@@ -47,6 +47,11 @@ export type ProPlacement = Schemas['ProPlacement'];
 export type History = Schemas['HistoryRead'];
 export type ExerciseProgress = Schemas['ExerciseProgress'];
 export type ExerciseHistory = Schemas['ExerciseHistory'];
+export type PastWorkout = Schemas['PastWorkout'];
+export type PastWorkouts = Schemas['PastWorkouts'];
+export type PastWorkoutDetail = Schemas['PastWorkoutDetail'];
+export type PastExercise = Schemas['PastExercise'];
+export type PastSet = Schemas['PastSet'];
 export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
 export type Focus = Schemas['Focus'];
@@ -259,6 +264,37 @@ export async function stopTrack(track: SkillTrack): Promise<TracksRead> {
 /** Every exercise trained so far, first top set → best (free, ADR 0041). */
 export async function getHistory(): Promise<History> {
   return unwrap(await api.GET('/api/v1/me/history'));
+}
+
+/** Every past workout, newest first, a page at a time (free, ADR 0056). */
+export async function getPastWorkouts(before: string | null, limit = 20): Promise<PastWorkouts> {
+  return unwrap(
+    await api.GET('/api/v1/me/workouts', { params: { query: { limit, ...(before ? { before } : {}) } } }),
+  );
+}
+
+/** One past workout, set by set. 404 past_workout_not_found: nothing was ticked in it. */
+export async function getPastWorkout(workoutId: string): Promise<PastWorkoutDetail> {
+  return unwrap(await api.GET('/api/v1/me/workouts/{workout_id}', { params: { path: { workout_id: workoutId } } }));
+}
+
+/** Fix a wrong number in a finished workout. Answers the workout as it is now. */
+export async function fixPastSet(
+  where: { workoutId: string; plannedExerciseId: string; setNumber: number },
+  body: Schemas['PastSetFix'],
+): Promise<PastWorkoutDetail> {
+  return unwrap(
+    await api.PUT('/api/v1/me/workouts/{workout_id}/sets/{planned_exercise_id}/{set_number}', {
+      params: {
+        path: {
+          workout_id: where.workoutId,
+          planned_exercise_id: where.plannedExerciseId,
+          set_number: where.setNumber,
+        },
+      },
+      body,
+    }),
+  );
 }
 
 /** One lift over time (Pro). 403 pro_required when free; 404 exercise_not_trained. */

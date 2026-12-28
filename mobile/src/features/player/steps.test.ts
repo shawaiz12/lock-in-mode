@@ -1,6 +1,17 @@
 import { notTimed, row, timed, workout } from '@/test/fixtures';
 
-import { buildStations, CIRCUIT_ROUND_REST, isDone, loggedKeys, nextPosition, progress } from './steps';
+import {
+  addedWord,
+  buildStations,
+  canAddSet,
+  CIRCUIT_ROUND_REST,
+  extraSets,
+  isDone,
+  loggedKeys,
+  MAX_EXTRA,
+  nextPosition,
+  progress,
+} from './steps';
 
 /** "<name> s<set> r<rest>" per item: the whole order of a station in one readable line. */
 const plan = (items: { exercise: { exercise: { name: string } }; set: number; restAfter: number; kind: string }[]) =>
@@ -244,5 +255,85 @@ describe('where you are', () => {
     ]);
 
     expect(progress(stations, logged)).toEqual({ done: 2, total: 5 });
+  });
+});
+
+describe('extra sets (ADR 0056)', () => {
+  const none = new Set<string>();
+  const extra = (counts: Record<string, number>) => new Map(Object.entries(counts));
+
+  it('adds a set at the end; the planned ones keep their numbers, and rest comes before it', () => {
+    const w = workout({ main: [row('a', 'Bench', { sets: 2, rest_seconds: 120 })] });
+    const [bench] = buildStations(w, notTimed, extra({ a: 1 }));
+    expect(plan(bench!.items)).toEqual(['Bench s1 r120', 'Bench s2 r120', 'Bench s3 r0']);
+    expect(bench!.items.map((it) => [it.key, it.sets, it.extra])).toEqual([
+      ['a/1', 2, false],
+      ['a/2', 2, false],
+      ['a/3', 2, true],
+    ]);
+  });
+
+  it('a pair and a circuit get a whole round', () => {
+    const pair = workout({
+      main: [row('a', 'Row', { sets: 1, rest_seconds: 90 }), row('b', 'Press', { sets: 1, rest_seconds: 90 })],
+    });
+    const [superset] = buildStations(pair, notTimed, extra({ a: 1, b: 1 }));
+    expect(plan(superset!.items)).toEqual(['Row s1 r0', 'Press s1 r90', 'Row s2 r0', 'Press s2 r0']);
+    expect(superset!.items[3]).toMatchObject({ extra: true, round: 2, rounds: 1 });
+
+    const [circuit] = buildStations({ ...pair, format: 'circuit' }, notTimed, extra({ a: 1, b: 1 }));
+    expect(circuit!.items.map((it) => [it.key, it.rounds, it.extra])).toEqual([
+      ['a/1', 1, false],
+      ['b/1', 1, false],
+      ['a/2', 1, true],
+      ['b/2', 1, true],
+    ]);
+    expect(circuit!.items[1]!.restAfter).toBe(90); // a minute at least between the rounds
+  });
+
+  it('adding to an exercise done earlier goes back to it, then on from there', () => {
+    const w = workout({ main: [row('a', 'Bench', { sets: 1, group: 0 }), row('b', 'Row', { sets: 1, group: 1 })] });
+    const stations = buildStations(w, notTimed, extra({ a: 1 }));
+    expect(nextPosition(stations, new Set(['a/1']), none, none)).toEqual({ station: 0, item: 1 });
+    expect(nextPosition(stations, new Set(['a/1', 'a/2']), none, none)).toEqual({ station: 1, item: 0 });
+  });
+
+  it('one added and left never makes a finished workout look half done', () => {
+    const w = workout({ main: [row('a', 'Bench', { sets: 1 })] });
+    const stations = buildStations(w, notTimed, extra({ a: 1 }));
+    expect(progress(stations, new Set(['a/1']))).toEqual({ done: 1, total: 1 });
+    expect(progress(stations, new Set(['a/1', 'a/2']))).toEqual({ done: 2, total: 2 });
+  });
+
+  it('ticked extra sets come back from what is logged: tomorrow, or on another phone', () => {
+    const w = workout({ main: [row('a', 'Bench', { sets: 2 }), row('b', 'Row', { sets: 2, swapped_out: true })] });
+    expect(extraSets(w, new Set(['a/1', 'a/2', 'a/4', 'b/3']), new Map())).toEqual(extra({ a: 2 }));
+    expect(extraSets(w, new Set(['a/3']), extra({ a: 2 }))).toEqual(extra({ a: 2 }));
+    expect(extraSets(w, new Set(['a/1']), extra({ a: 0 }))).toEqual(new Map());
+  });
+
+  it('only strength work: not warm-ups, cardio, HIIT, the strength test or a finisher', () => {
+    const may = (parts: Parameters<typeof workout>[0], had = new Map<string, number>()) => {
+      const w = workout(parts);
+      return buildStations(w, notTimed, had).map((s) => canAddSet(w, s, had));
+    };
+    const a = row('a', 'Bench');
+    expect(may({ warm_up: [timed('w', 'March')], main: [a], finisher: [timed('f', 'Burpee')], cool_down: [timed('c', 'Stretch')] })).toEqual([false, true, false, false]);
+    expect(may({ main: [timed('p', 'Plank', { reps_in_reserve: 2 })] })).toEqual([true]);
+    expect(may({ format: 'circuit', main: [a, row('b', 'Row')] })).toEqual([true]);
+    expect(may({ format: 'continuous', main: [timed('r', 'Run')] })).toEqual([false]);
+    expect(may({ format: 'flow', main: [timed('m', 'Cat cow')] })).toEqual([false]);
+    expect(may({ format: 'intervals', main: [timed('h', 'High knees')] })).toEqual([false]);
+    expect(may({ main: [row('a', 'Push-up', { is_test: true })] })).toEqual([false]);
+    expect(may({ main: [row('a', 'Push-up', { is_burnout: true })] })).toEqual([false]);
+    // Never without end, and never past the API's 20.
+    expect(may({ main: [a] }, extra({ a: MAX_EXTRA - 1 }))).toEqual([true]);
+    expect(may({ main: [a] }, extra({ a: MAX_EXTRA }))).toEqual([false]);
+    expect(may({ main: [row('a', 'Bench', { sets: 18 })] }, extra({ a: 2 }))).toEqual([false]);
+  });
+
+  it('says "set" for one exercise and "round" for several', () => {
+    expect(addedWord({ exercises: [row('a', 'Bench')] })).toBe('set');
+    expect(addedWord({ exercises: [row('a', 'Bench'), row('b', 'Row')] })).toBe('round');
   });
 });

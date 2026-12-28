@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
@@ -23,6 +23,7 @@ from lock_in_mode_api.api.errors import (
     FocusDoesntFit,
     LevelIsAutomatic,
     MoveUnavailable,
+    PastWorkoutNotFound,
     PlanNotFound,
     ProfileNotFound,
     ProRequired,
@@ -49,6 +50,7 @@ from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
+from lock_in_mode_api.schemas.past_workouts import PastSetFix, PastWorkoutDetail, PastWorkouts
 from lock_in_mode_api.schemas.plan import PlanRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
@@ -68,6 +70,7 @@ from lock_in_mode_api.services import focus as focus_service
 from lock_in_mode_api.services import history as history_service
 from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services import muscles as muscle_service
+from lock_in_mode_api.services import past_workouts as past_workout_service
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
@@ -554,6 +557,57 @@ async def read_block_trends(user: ProUser, session: DbSession) -> BlocksRead:
     """How each training block compares (Pro): workouts, sets, reps, kg moved, holds and
     new bests per block. 403 `pro_required` when free."""
     return await history_service.read_blocks(session, user.id)
+
+
+# --- every past workout (ADR 0056) ----------------------------------------------------
+
+
+@router.get("/workouts")
+async def read_past_workouts(
+    user: CurrentUser,
+    session: DbSession,
+    before: Annotated[uuid.UUID | None, Query(description="`next` of the page before.")] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> PastWorkouts:
+    """Every finished workout with a ticked set, newest first, a page at a time. Free."""
+    try:
+        return await past_workout_service.read_page(session, user.id, before, limit)
+    except past_workout_service.PastWorkoutNotFoundError as exc:
+        raise PastWorkoutNotFound("`before` isn't one of your finished workouts") from exc
+
+
+@router.get("/workouts/{workout_id}")
+async def read_past_workout(
+    user: CurrentUser, workout_id: uuid.UUID, session: DbSession
+) -> PastWorkoutDetail:
+    """One past workout, set by set, with the bests made in it. Free.
+    404 `past_workout_not_found`: not finished, nothing ticked, or not theirs."""
+    try:
+        return await past_workout_service.read_one(session, user.id, workout_id)
+    except past_workout_service.PastWorkoutNotFoundError as exc:
+        raise PastWorkoutNotFound("No finished workout with this id") from exc
+
+
+@router.put("/workouts/{workout_id}/sets/{planned_exercise_id}/{set_number}")
+async def fix_past_set(
+    user: CurrentUser,
+    workout_id: uuid.UUID,
+    planned_exercise_id: uuid.UUID,
+    set_number: Annotated[int, Path(ge=1, le=20)],
+    body: PastSetFix,
+    session: DbSession,
+) -> PastWorkoutDetail:
+    """Fix a wrong number in a finished workout. Bests, graphs, totals and the next
+    suggested weight follow; XP, the level and the streak stay as earned.
+    404 `past_workout_not_found` for a set that wasn't ticked: this never adds one."""
+    try:
+        return await past_workout_service.fix_set(
+            session, user.id, workout_id, planned_exercise_id, set_number, body
+        )
+    except past_workout_service.PastWorkoutNotFoundError as exc:
+        raise PastWorkoutNotFound("No finished workout with this id") from exc
+    except past_workout_service.SetNotLoggedError as exc:
+        raise PastWorkoutNotFound("That set wasn't ticked in this workout") from exc
 
 
 # --- linking a guest to Google / Apple (ADR 0006) ------------------------------------

@@ -71,6 +71,10 @@ export const keys = {
   history: ['me', 'history'] as const,
   liftHistory: (id: string) => ['me', 'history', 'lift', id] as const,
   blocks: ['me', 'history', 'blocks'] as const,
+  /** Every past workout (ADR 0056), under `history` so a finished workout refreshes them. */
+  pastWorkouts: ['me', 'history', 'workouts'] as const,
+  latestWorkouts: ['me', 'history', 'workouts', 'latest'] as const,
+  pastWorkout: (id: string) => ['me', 'history', 'workout', id] as const,
   /** The workout in progress on the server, if any (GET /sessions/current). */
   openSession: ['workout-session', 'open'] as const,
   exercise: (id: string) => ['exercise', id] as const,

@@ -465,3 +465,164 @@ it('nothing ticked: no count', async () => {
   await wait(3000);
   expect(screen.queryByText(/locked in so far|first workout is locked/)).toBeNull();
 });
+
+// --- extra sets (ADR 0056) ---------------------------------------------------------------
+
+const TWO = workout({
+  main: [
+    row('a', 'Dumbbell bench press', { sets: 1, rest_seconds: 60, weight_kg: 40, group: 0 }),
+    row('b', 'Push-up', { sets: 1, rest_seconds: 60, group: 1 }),
+  ],
+});
+
+it('one more set while resting: back to that exercise, from the numbers just lifted, then on', async () => {
+  setUp(TWO);
+  await openPlayer();
+  await find('Tap a number to change it');
+  await tap(screen.getAllByLabelText('Change the numbers')[0]!);
+  await fireEvent.press(screen.getByLabelText('More weight'));
+  await tap('Save');
+  await tap(await find('✓ 8 reps · 42.5 kg'));
+
+  expect(await find('Up next: Push-up')).toBeOnTheScreen();
+  expect(screen.getByText('+ Add a set')).toBeOnTheScreen(); // for the push-up below
+  await tap('+ One more set of Dumbbell bench press');
+  expect(await find('Up next: Dumbbell bench press · extra set')).toBeOnTheScreen();
+  await tap('Skip rest');
+  await tap(await find('✓ 8 reps · 42.5 kg'));
+
+  expect(api.logSet).toHaveBeenLastCalledWith(
+    { sessionId: 's1', plannedExerciseId: 'a', setNumber: 2 },
+    { reps: 8, weight_kg: 42.5, seconds: null, logged_at: AT },
+  );
+  expect(await find('Up next: Push-up')).toBeOnTheScreen();
+  expect(screen.getByText('2 of 3 sets')).toBeOnTheScreen();
+});
+
+it('a set added by mistake can be taken away again, a ticked one only unticked', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 2, rest_seconds: 0 })] }));
+  await openPlayer();
+  await tap(await find('+ Add a set'));
+  await tap(await find('+ Add a set'));
+  await tap(await find('Extra set'));
+  await find('Save');
+  expect(screen.queryByText('Remove this set')).toBeNull(); // not the last one: no gaps
+  await tap('Cancel');
+  await tap(await find('Extra set 2'));
+  await tap(await find('Remove this set'));
+  await wait(100);
+  expect(screen.queryByText('Extra set 2')).toBeNull();
+  await tap(await find('Extra set'));
+  await tap(await find('Remove this set'));
+  await wait(100);
+  expect(screen.queryByText('Extra set')).toBeNull();
+  expect(screen.getByText('0 of 2 sets')).toBeOnTheScreen();
+
+  // A planned set can't be removed.
+  await tap(screen.getAllByText('Set 2 of 2')[0]!);
+  await find('Save');
+  expect(screen.queryByText('Remove this set')).toBeNull();
+  await tap('Cancel');
+});
+
+it('after everything is done there is still time for one more', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 1 })] }));
+  await openPlayer();
+  await tap(await find('✓ 8 reps'));
+  expect(await find('Workout done')).toBeOnTheScreen();
+  await tap('+ Add a set');
+  await tap(await find('+ One more set of Push-up'));
+  await tap(await find('✓ 8 reps'));
+  expect(api.logSet).toHaveBeenLastCalledWith(
+    { sessionId: 's1', plannedExerciseId: 'a', setNumber: 2 },
+    { reps: 8, weight_kg: null, seconds: null, logged_at: AT },
+  );
+  expect(await find('Workout done')).toBeOnTheScreen();
+});
+
+it('from "More": a set of something done earlier, not of what was skipped', async () => {
+  setUp(
+    workout({
+      main: [
+        row('a', 'Dumbbell bench press', { sets: 1, rest_seconds: 0, group: 0 }),
+        row('b', 'Push-up', { sets: 1, rest_seconds: 0, group: 1 }),
+        row('c', 'Squat', { sets: 1, rest_seconds: 0, group: 2 }),
+      ],
+    }),
+  );
+  await openPlayer();
+  await tap(await find('More'));
+  expect(screen.queryByText('Add a set to something you did')).toBeNull(); // nothing done yet
+  await tap('Skip this exercise');
+  await tap(await find('✓ 8 reps'));
+  await find('Squat');
+  await tap('More');
+  await tap(await find('Add a set to something you did'));
+  expect(await find('+ One more set of Push-up')).toBeOnTheScreen();
+  expect(screen.queryByText('+ One more set of Dumbbell bench press')).toBeNull();
+  await tap('+ One more set of Push-up');
+  expect((await find('Extra set'))).toBeOnTheScreen();
+});
+
+it('an extra set done offline waits on the phone and is sent with the rest', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 1 })] }));
+  await openPlayer();
+  await tap(await find('+ Add a set'));
+  api.logSet.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await tap(await find('✓ 8 reps'));
+  await tap(await find('Skip rest'));
+  await tap(await find('✓ 8 reps'));
+  await tap(await find('Just right'));
+  expect(await find('Locked in.')).toBeOnTheScreen();
+  const numbers = api.logSet.mock.calls.map(([where]) => where.setNumber);
+  expect(numbers).toEqual([1, 1, 2]);
+});
+
+it('continues with the extra sets done before', async () => {
+  const done = (id: string, n: number) => ({ planned_exercise_id: id, set_number: n, reps: 8, weight_kg: null, seconds: null });
+  setUp(TWO, session([done('a', 1), done('a', 2)]));
+  await renderRouter('./src/app');
+  await tap(await find('Lock In: continue workout 1'));
+  expect(await find('Push-up')).toBeOnTheScreen();
+  expect(screen.getByText('2 of 3 sets')).toBeOnTheScreen();
+});
+
+it.each([
+  ['a recovery week', { recovery: true }],
+  ['back after a break', { comeback_week: 1 }],
+])('%s: says once that the planned sets are enough, and still lets them', async (_, parts) => {
+  setUp(workout({ ...parts, main: [row('a', 'Push-up', { sets: 2 })] }));
+  await openPlayer();
+  expect(await find('+ Add a set')).toBeOnTheScreen();
+  expect(screen.getByText('This week is lighter on purpose. The planned sets are enough.')).toBeOnTheScreen();
+});
+
+it('an ordinary week says nothing about it, and the strength test offers no extra set', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 2 })] }));
+  await openPlayer();
+  expect(await find('+ Add a set')).toBeOnTheScreen();
+  expect(screen.queryByText(/lighter on purpose/)).toBeNull();
+});
+
+it('no extra try at the strength test', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 1, reps_min: null, reps_max: null, is_test: true })] }));
+  await openPlayer();
+  await find('How many did you do?');
+  expect(screen.queryByText('+ Add a set')).toBeNull();
+});
+
+it('a ticked extra set is unticked like any other, and between two sets there is one button', async () => {
+  const done = (n: number) => ({ planned_exercise_id: 'a', set_number: n, reps: 8, weight_kg: null, seconds: null });
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 3 })] }), session([done(1), done(4)]));
+  await renderRouter('./src/app');
+  await tap(await find('Lock In: continue workout 1'));
+  await tap(await find('Extra set'));
+  expect(await find('Untick this set')).toBeOnTheScreen();
+  expect(screen.queryByText('Remove this set')).toBeNull();
+  await tap('Cancel');
+
+  await tap(await find('✓ 8 reps'));
+  expect(await find('Up next: Push-up · set 3 of 3')).toBeOnTheScreen();
+  expect(screen.getByText('+ Add a set')).toBeOnTheScreen();
+  expect(screen.queryByText('+ One more set of Push-up')).toBeNull();
+});

@@ -153,6 +153,15 @@ class ExerciseNotTrained(ApiError):
     title = "Not trained yet"
 
 
+class PastWorkoutNotFound(ApiError):
+    """Workout history (ADR 0056): not a finished workout of this user, or nothing was
+    ticked in it, or that set wasn't."""
+
+    status_code = 404
+    code = "past_workout_not_found"
+    title = "Workout not found"
+
+
 class SessionNotFound(ApiError):
     """No open session (GET /sessions/current), or no such session for this user."""
 

@@ -293,7 +293,8 @@ export function BestsTile() {
 
 /** All time: numbers that only go up (ADR 0053). One slim line, and nothing at all before
  * the first workout: a row of zeros says nothing. A workout still on this phone joins once
- * it's sent (unlike the ring): its workout, sets and week arrive together. */
+ * it's sent (unlike the ring): its workout, sets and week arrive together. A tap opens
+ * them all, set by set (ADR 0056). */
 export function LifetimeRow() {
   const styles = useStyles();
   const totals = useQuery({ queryKey: keys.totals, queryFn: getTotals });
@@ -303,8 +304,8 @@ export function LifetimeRow() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={totalsLabel(shown)}
-      accessibilityHint="Opens your progress"
-      onPress={() => router.push('/progress')}
+      accessibilityHint="Opens every workout you've done"
+      onPress={() => router.push('/my-workouts' as Href)}
       style={({ pressed }) => [styles.lifetime, pressed && styles.tileDown]}
     >
       <Label>All time</Label>

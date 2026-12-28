@@ -793,6 +793,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Past Workouts
+         * @description Every finished workout with a ticked set, newest first, a page at a time. Free.
+         */
+        get: operations["read_past_workouts_api_v1_me_workouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/workouts/{workout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Past Workout
+         * @description One past workout, set by set, with the bests made in it. Free.
+         *     404 `past_workout_not_found`: not finished, nothing ticked, or not theirs.
+         */
+        get: operations["read_past_workout_api_v1_me_workouts__workout_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/workouts/{workout_id}/sets/{planned_exercise_id}/{set_number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Fix Past Set
+         * @description Fix a wrong number in a finished workout. Bests, graphs, totals and the next
+         *     suggested weight follow; XP, the level and the streak stay as earned.
+         *     404 `past_workout_not_found` for a set that wasn't ticked: this never adds one.
+         */
+        put: operations["fix_past_set_api_v1_me_workouts__workout_id__sets__planned_exercise_id___set_number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/link/google": {
         parameters: {
             query?: never;
@@ -2325,6 +2388,152 @@ export interface components {
          * @enum {string}
          */
         Obstacle: "no_time" | "dont_know_what_to_do" | "lose_motivation" | "get_bored";
+        /** PastExercise */
+        PastExercise: {
+            /**
+             * Planned Exercise Id
+             * Format: uuid
+             */
+            planned_exercise_id: string;
+            part: components["schemas"]["WorkoutPart"];
+            exercise: components["schemas"]["ExerciseRef"];
+            /**
+             * Weighted
+             * @description Done with a weight: offer kg when fixing a set.
+             */
+            weighted: boolean;
+            /**
+             * Weight Step
+             * @description One press of − / + on the weight, in kg.
+             */
+            weight_step: number;
+            /** Sets */
+            sets: components["schemas"]["PastSet"][];
+        };
+        /** PastSet */
+        PastSet: {
+            /** Set Number */
+            set_number: number;
+            /** Reps */
+            reps: number | null;
+            /** Weight Kg */
+            weight_kg: number | null;
+            /** Seconds */
+            seconds: number | null;
+        };
+        /**
+         * PastSetFix
+         * @description The right numbers for a set of a finished workout: they replace what was there.
+         */
+        PastSetFix: {
+            /** Reps */
+            reps?: number | null;
+            /**
+             * Weight Kg
+             * @description Weighted moves.
+             */
+            weight_kg?: number | null;
+            /**
+             * Seconds
+             * @description Timed moves.
+             */
+            seconds?: number | null;
+        };
+        /**
+         * PastWorkout
+         * @description One row of the list.
+         */
+        PastWorkout: {
+            /**
+             * Workout Id
+             * Format: uuid
+             */
+            workout_id: string;
+            /** Title */
+            title: string;
+            /** Block */
+            block: number;
+            /** Week */
+            week: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /**
+             * Minutes
+             * @description From start to finish. null when that was over 4 hours: it was left open and finished later, so the number would mean nothing.
+             */
+            minutes: number | null;
+            /**
+             * Sets
+             * @description Every set ticked, warm-up and extra sets included.
+             */
+            sets: number;
+            /**
+             * Volume Kg
+             * @description kg × reps over every set with a weight.
+             */
+            volume_kg: number;
+        };
+        /** PastWorkoutDetail */
+        PastWorkoutDetail: {
+            /**
+             * Workout Id
+             * Format: uuid
+             */
+            workout_id: string;
+            /** Title */
+            title: string;
+            /** Block */
+            block: number;
+            /** Week */
+            week: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /**
+             * Minutes
+             * @description From start to finish. null when that was over 4 hours: it was left open and finished later, so the number would mean nothing.
+             */
+            minutes: number | null;
+            /**
+             * Sets
+             * @description Every set ticked, warm-up and extra sets included.
+             */
+            sets: number;
+            /**
+             * Volume Kg
+             * @description kg × reps over every set with a weight.
+             */
+            volume_kg: number;
+            feedback: components["schemas"]["Feedback"] | null;
+            /**
+             * Exercises
+             * @description In the order of the workout. Only what was ticked.
+             */
+            exercises: components["schemas"]["PastExercise"][];
+            /**
+             * New Bests
+             * @description Bests made in it, from the sets as they are now.
+             */
+            new_bests: components["schemas"]["NewBest"][];
+        };
+        /**
+         * PastWorkouts
+         * @description Finished workouts with at least one ticked set, newest first.
+         */
+        PastWorkouts: {
+            /** Workouts */
+            workouts: components["schemas"]["PastWorkout"][];
+            /**
+             * Next
+             * @description Send it as `before` for the next page. null: that was the last one.
+             */
+            next: string | null;
+        };
         /**
          * Placement
          * @description What the strength test decided for one movement: "3 push-ups → knee push-ups".
@@ -3742,6 +3951,12 @@ export interface components {
          * @enum {string}
          */
         WorkoutFormat: "straight_sets" | "supersets" | "first_straight_then_supersets" | "circuit" | "intervals" | "continuous" | "flow";
+        /**
+         * WorkoutPart
+         * @description Which part of a workout a planned exercise belongs to, in the order they're done.
+         * @enum {string}
+         */
+        WorkoutPart: "warm_up" | "main" | "finisher" | "cool_down";
         /**
          * WorkoutStatus
          * @description Where a planned workout is in the queue (ADR 0017). The next one = first pending.
@@ -5731,6 +5946,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlocksRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_past_workouts_api_v1_me_workouts_get: {
+        parameters: {
+            query?: {
+                /** @description `next` of the page before. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastWorkouts"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_past_workout_api_v1_me_workouts__workout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastWorkoutDetail"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    fix_past_set_api_v1_me_workouts__workout_id__sets__planned_exercise_id___set_number__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+                planned_exercise_id: string;
+                set_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastSetFix"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastWorkoutDetail"];
                 };
             };
             /** @description Request body or parameters are invalid */

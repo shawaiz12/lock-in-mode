@@ -534,7 +534,7 @@ it('Settings: "Keep my account" closes without deleting', async () => {
 
 // --- all time (ADR 0053) ---------------------------------------------------------------------
 
-it('Home: the all-time row counts workouts, sets and weeks, and opens Your progress', async () => {
+it('Home: the all-time row counts workouts, sets and weeks, and opens Your workouts', async () => {
   api.getTotals.mockResolvedValue({ workouts: 23, sets: 1412, weeks_kept: 9 });
   await renderRouter('./src/app');
 
@@ -542,7 +542,7 @@ it('Home: the all-time row counts workouts, sets and weeks, and opens Your progr
   expect(screen.getByText('1,412')).toBeOnTheScreen();
   await fireEvent.press(row);
   await wait(300);
-  expect(screen).toHavePathname('/progress');
+  expect(screen).toHavePathname('/my-workouts');
 });
 
 it('Home: no row of zeros before the first workout', async () => {

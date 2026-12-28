@@ -32,25 +32,30 @@ class SessionStart(BaseModel):
     )
 
 
-class SetLogWrite(BaseModel):
-    """One ticked set. The app pre-fills it from the plan or the last result."""
+class SetValues(BaseModel):
+    """What one set was: reps and/or seconds, plus the weight for weighted moves."""
 
     model_config = ConfigDict(extra="forbid")
 
     reps: int | None = Field(default=None, ge=0, le=1000)
     weight_kg: float | None = Field(default=None, ge=0, le=1000, description="Weighted moves.")
     seconds: int | None = Field(default=None, ge=0, le=10800, description="Timed moves.")
-    logged_at: AwareDatetime | None = Field(
-        default=None,
-        description="When the phone ticked it (ADR 0033). Kept between the workout's start "
-        "and now.",
-    )
 
     @model_validator(mode="after")
     def _reps_or_seconds(self) -> Self:
         if self.reps is None and self.seconds is None:
             raise ValueError("Send reps, seconds, or both")
         return self
+
+
+class SetLogWrite(SetValues):
+    """One ticked set. The app pre-fills it from the plan or the last result."""
+
+    logged_at: AwareDatetime | None = Field(
+        default=None,
+        description="When the phone ticked it (ADR 0033). Kept between the workout's start "
+        "and now.",
+    )
 
 
 class SetLogRead(BaseModel):
