@@ -4,6 +4,7 @@
  *
  *   PlayerView    one station at a time: the current set, the timer or rest, the demo, the sets
  *   EditSheet     − / + for reps, kg, seconds (a set before or after it's ticked)
+ *   AddSetSheet   one more set of something already done (ADR 0056)
  *   MoreSheet     how to do it, "this hurts", "show another", skip, finish now
  *   FeedbackView  "How did that feel?" (one tap, or skip)
  *   ResultView    what moved up or back, the strength test, what's next
@@ -16,7 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { BodyArea, BodyLimit, PlannedExercise, SessionResult } from '@/api/endpoints';
 import { formatClock, reading } from '@/features/player/clock';
-import { type Entry, entryText, isReady, step, targetText, weightStep } from '@/features/player/entry';
+import { type Entry, entryText, isReady, targetText, weightStep } from '@/features/player/entry';
 import {
   finishSubtitle,
   finishTitle,
@@ -26,8 +27,8 @@ import {
   placementLine,
   progressLine,
 } from '@/features/player/result';
-import type { Item, Station } from '@/features/player/steps';
-import { coachLine, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
+import { addedWord, type Item, type Station } from '@/features/player/steps';
+import { coachLine, LIGHTER_WEEK_LINE, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
 import { OFFER_ELSEWHERE, OFFER_LINE, SAVED_LINE } from '@/features/sign-in/words';
 import { lifetimeLine, MILESTONE_LINE } from '@/features/totals/words';
 import { momentLines, playerPill, TRACK_NAMES } from '@/features/tracks/words';
@@ -48,7 +49,6 @@ import {
   Screen,
   Sheet,
   SmallKey,
-  Stepper,
   TextButton,
   Tick,
   Title,
@@ -57,6 +57,7 @@ import { font, makeStyles, space, usePalette } from '@/ui/theme';
 import { FinishBuddy, NodBuddy, useBuddy } from '@/ui/buddy';
 import { DemoCard } from '@/ui/demo';
 import { SignInWithGoogle } from '@/ui/google';
+import { SetFields } from '@/ui/set-fields';
 import { celebrate, Confetti, CountUp, FadeIn, FillBar, useSteps } from '@/ui/reveal';
 import { ReminderOffer } from '@/ui/week';
 
@@ -76,6 +77,7 @@ export function PlayerView({
   const [editing, setEditing] = useState<Item | null>(null);
   const [more, setMore] = useState(false);
   const [howTo, setHowTo] = useState<PlannedExercise | null>(null);
+  const [adding, setAdding] = useState(false);
   const buddy = useBuddy();
   const nodding = buddy.data?.enabled && buddy.data.buddy ? buddy.data : null;
   if (!station || !item) return null;
@@ -168,6 +170,12 @@ export function PlayerView({
       />
 
       <SetList player={player} station={station} onEdit={setEditing} />
+      {player.canAddHere ? (
+        <>
+          <OutlineButton title={`+ Add a ${addedWord(station)}`} onPress={() => player.addSet(station)} />
+          {isLighter(player) ? <Body muted>{LIGHTER_WEEK_LINE}</Body> : null}
+        </>
+      ) : null}
 
       <Body muted>{SAFETY_LINE}</Body>
 
@@ -181,12 +189,17 @@ export function PlayerView({
           setMore(false);
           setHowTo(row);
         }}
+        onAddSet={() => {
+          setMore(false);
+          setAdding(true);
+        }}
         onFinishNow={() => {
           setMore(false);
           onFinishNow();
         }}
       />
       <HowToSheet player={player} row={howTo} onClose={() => setHowTo(null)} />
+      <AddSetSheet player={player} visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }
@@ -316,6 +329,7 @@ function RestCard({ player, station, item }: { player: Player; station: Station;
   const styles = useStyles();
   if (player.phase.name !== 'rest') return null;
   const ms = reading(player.phase.clock, player.nowMs);
+  const done = player.justDone;
   return (
     <Card style={styles.rest}>
       <Label>{paused(player) ? 'Rest (paused)' : 'Rest'}</Label>
@@ -323,7 +337,41 @@ function RestCard({ player, station, item }: { player: Player; station: Station;
         {formatClock(ms, true)}
       </Text>
       <Body muted>{upNext(item, station)}</Body>
+      {done ? <TextButton title={addTitle(done)} onPress={() => player.addSet(done)} /> : null}
     </Card>
+  );
+}
+
+/** The recovery week, or back after a break: fewer sets on purpose. */
+function isLighter(player: Player): boolean {
+  return player.workout?.recovery === true || player.workout?.comeback_week != null;
+}
+
+/** "+ One more set of Bench press", "+ One more round: Row, Shoulder press". */
+function addTitle(station: Station): string {
+  const names = station.exercises.map((row) => row.exercise.name).join(', ');
+  return addedWord(station) === 'set' ? `+ One more set of ${names}` : `+ One more round: ${names}`;
+}
+
+/** One more set of something already done (ADR 0056): from "More", or once everything is
+ * done. Picking one goes back to it; the rest of the workout waits. */
+function AddSetSheet({ player, visible, onClose }: { player: Player; visible: boolean; onClose: () => void }) {
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      <Title>Add a set</Title>
+      <Body muted>{isLighter(player) ? LIGHTER_WEEK_LINE : 'It goes in your history like every other set.'}</Body>
+      {player.doneBefore.map((station) => (
+        <OutlineButton
+          key={station.key}
+          title={addTitle(station)}
+          onPress={() => {
+            player.addSet(station);
+            onClose();
+          }}
+        />
+      ))}
+      <TextButton title="Cancel" onPress={onClose} />
+    </Sheet>
   );
 }
 
@@ -389,39 +437,28 @@ export function EditSheet({ player, item, onClose }: { player: Player; item: Ite
     <Sheet visible onClose={close}>
       <Title>{item.exercise.exercise.name}</Title>
       <Body muted>{targetText(item)}</Body>
-      {showReps ? (
-        <Stepper
-          label="Reps"
-          unit="reps"
-          value={entry.reps}
-          onStep={(d) => setEntry({ ...entry, reps: step(entry.reps, d, item.exercise.reps_min ?? 0) })}
-          onType={(reps) => setEntry({ ...entry, reps: reps === null ? null : Math.round(reps) })}
-        />
-      ) : null}
-      {weighted ? (
-        <Stepper
-          label="Weight"
-          unit="kg"
-          value={entry.weight_kg}
-          onStep={(d) => setEntry({ ...entry, weight_kg: step(entry.weight_kg, d * kgStep) })}
-          onType={(kg) => setEntry({ ...entry, weight_kg: kg === null ? null : Math.round(kg * 2) / 2 })}
-        />
-      ) : null}
-      {showSeconds ? (
-        <Stepper
-          label="Seconds"
-          unit="s"
-          value={entry.seconds}
-          onStep={(d) => setEntry({ ...entry, seconds: step(entry.seconds, d * 5) })}
-          onType={(s) => setEntry({ ...entry, seconds: s === null ? null : Math.round(s) })}
-        />
-      ) : null}
+      <SetFields
+        entry={entry}
+        onChange={setEntry}
+        show={{ reps: showReps, weight: weighted, seconds: showSeconds }}
+        kgStep={kgStep}
+        startReps={item.exercise.reps_min ?? 0}
+      />
       <LockInButton title={done ? 'Save changes' : 'Save'} onPress={save} disabled={!isReady(item, entry)} />
       {done ? (
         <OutlineButton
           title="Untick this set"
           onPress={() => {
             player.untick(item);
+            close();
+          }}
+        />
+      ) : null}
+      {player.canRemove(item) ? (
+        <OutlineButton
+          title="Remove this set"
+          onPress={() => {
+            player.removeSet(item);
             close();
           }}
         />
@@ -439,6 +476,7 @@ function MoreSheet({
   player,
   onClose,
   onHowTo,
+  onAddSet,
   onFinishNow,
 }: {
   visible: boolean;
@@ -446,6 +484,7 @@ function MoreSheet({
   player: Player;
   onClose: () => void;
   onHowTo: (row: PlannedExercise) => void;
+  onAddSet: () => void;
   onFinishNow: () => void;
 }) {
   const styles = useStyles();
@@ -479,6 +518,9 @@ function MoreSheet({
       ))}
       <View style={styles.menuGroup}>
         <Label>This workout</Label>
+        {player.doneBefore.length > 0 ? (
+          <TextButton title="Add a set to something you did" onPress={onAddSet} />
+        ) : null}
         <TextButton
           title={station.exercises.length > 1 ? 'Skip the rest of this part' : 'Skip this exercise'}
           onPress={() => {
@@ -559,6 +601,9 @@ const FEEDBACK = [
 
 export function FeedbackView({ player, onBack }: { player: Player; onBack: (() => void) | null }) {
   const { done, total } = player.totals;
+  const [adding, setAdding] = useState(false);
+  // Everything is done: the last chance to want one more. ("Keep going" is there otherwise.)
+  const canAdd = onBack === null && !player.finishing && player.doneBefore.length > 0;
   return (
     <Screen>
       <Label>{player.workout ? `Workout ${player.workout.position}` : 'Workout'}</Label>
@@ -579,6 +624,8 @@ export function FeedbackView({ player, onBack }: { player: Player; onBack: (() =
       <TextButton title="Skip" onPress={() => (player.finishing ? undefined : player.finish(null))} />
       {player.finishing ? <Body muted>Saving your workout…</Body> : null}
       {onBack && !player.finishing ? <TextButton title="‹ Keep going" onPress={onBack} /> : null}
+      {canAdd ? <OutlineButton title="+ Add a set" onPress={() => setAdding(true)} /> : null}
+      <AddSetSheet player={player} visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

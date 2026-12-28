@@ -36,8 +36,10 @@ export type Item = {
   part: Part;
   /** The set number sent to the API (practice sets: their own count, never sent). */
   set: number;
-  /** Real sets of this exercise (the "of 3" in "Set 2 of 3"). */
+  /** Planned sets of this exercise (the "of 3" in "Set 2 of 3"). */
   sets: number;
+  /** One they added themselves, beyond the plan (ADR 0056). */
+  extra: boolean;
   kind: ItemKind;
   /** Seconds of rest after this item. 0: straight on to the next. */
   restAfter: number;
@@ -95,8 +97,19 @@ function item(
   rounds: number,
 ): Item {
   const key = kind === 'practice' ? `${row.id}/p${set}` : `${row.id}/${set}`;
-  return { key, exercise: row, part, set, sets: row.sets, kind, restAfter, autoNext, round, rounds };
+  const extra = kind !== 'practice' && set > row.sets;
+  return { key, exercise: row, part, set, sets: row.sets, extra, kind, restAfter, autoNext, round, rounds };
 }
+
+/** How many sets they added to each exercise themselves: {planned exercise id: 1}. */
+export type Extra = ReadonlyMap<string, number>;
+const NO_EXTRA: Extra = new Map();
+
+function setsOf(row: PlannedExercise, extra: Extra): number {
+  return row.sets + (extra.get(row.id) ?? 0);
+}
+
+const most = (numbers: number[]) => Math.max(...numbers);
 
 /** Moves one after another, each of its sets in turn (warm-up, cool-down, mobility). */
 function sequence(rows: PlannedExercise[], part: Part, title: string, isTimed: IsTimed): Station {
@@ -117,11 +130,13 @@ function rounds(
   layout: 'circuit' | 'intervals',
   title: string,
   isTimed: IsTimed,
+  extra: Extra,
 ): Station {
-  const total = Math.max(...rows.map((row) => row.sets));
+  const total = most(rows.map((row) => setsOf(row, extra)));
+  const planned = most(rows.map((row) => row.sets));
   const items: Item[] = [];
   for (let round = 1; round <= total; round++) {
-    const inRound = rows.filter((row) => row.sets >= round);
+    const inRound = rows.filter((row) => setsOf(row, extra) >= round);
     inRound.forEach((row, index) => {
       const kind = kindOf(row, isTimed);
       const lastInRound = index === inRound.length - 1;
@@ -130,7 +145,7 @@ function rounds(
         rest = Math.max(rest, CIRCUIT_ROUND_REST);
       }
       const auto = layout === 'intervals' && kind === 'timed';
-      items.push(item(row, part, round, kind, rest, auto, round, total));
+      items.push(item(row, part, round, kind, rest, auto, round, planned));
     });
   }
   return { key: `${part}:${layout}`, part, layout, title, exercises: rows, items };
@@ -138,20 +153,21 @@ function rounds(
 
 /** One exercise alone, or a superset pair: practice sets first, then the rounds. A pair
  * goes A, B, rest: the rest after the round is the longest of the two. */
-function group(rows: PlannedExercise[], part: Part, isTimed: IsTimed): Station {
+function group(rows: PlannedExercise[], part: Part, isTimed: IsTimed, extra: Extra): Station {
   const items: Item[] = [];
-  const total = Math.max(...rows.map((row) => row.sets));
+  const total = most(rows.map((row) => setsOf(row, extra)));
+  const planned = most(rows.map((row) => row.sets));
   for (const row of rows) {
     for (let n = 1; n <= row.practice_sets; n++) {
-      items.push(item(row, part, n, 'practice', 0, false, 0, total));
+      items.push(item(row, part, n, 'practice', 0, false, 0, planned));
     }
   }
   for (let round = 1; round <= total; round++) {
-    const inRound = rows.filter((row) => row.sets >= round);
+    const inRound = rows.filter((row) => setsOf(row, extra) >= round);
     const roundRest = Math.max(...inRound.map((row) => row.rest_seconds));
     inRound.forEach((row, index) => {
       const rest = index === inRound.length - 1 ? roundRest : 0;
-      items.push(item(row, part, round, kindOf(row, isTimed), rest, false, round, total));
+      items.push(item(row, part, round, kindOf(row, isTimed), rest, false, round, planned));
     });
   }
   const first = rows[0];
@@ -177,31 +193,31 @@ function byGroup(rows: PlannedExercise[]): PlannedExercise[][] {
   return [...groups.values()];
 }
 
-function mainStations(workout: WorkoutDetail, isTimed: IsTimed): Station[] {
+function mainStations(workout: WorkoutDetail, isTimed: IsTimed, extra: Extra): Station[] {
   const rows = rowsOf(workout, 'main');
   if (rows.length === 0) return [];
   switch (workout.format) {
     case 'intervals':
-      return [rounds(rows, 'main', 'intervals', 'HIIT', isTimed)];
+      return [rounds(rows, 'main', 'intervals', 'HIIT', isTimed, extra)];
     case 'circuit':
-      return [rounds(rows, 'main', 'circuit', 'Circuit', isTimed)];
+      return [rounds(rows, 'main', 'circuit', 'Circuit', isTimed, extra)];
     case 'flow':
       return [sequence(rows, 'main', workout.title, isTimed)];
     case 'continuous':
-      return rows.map((row) => ({ ...group([row], 'main', isTimed), layout: 'single' as const }));
+      return rows.map((row) => ({ ...group([row], 'main', isTimed, extra), layout: 'single' as const }));
     default:
-      return byGroup(rows).map((members) => group(members, 'main', isTimed));
+      return byGroup(rows).map((members) => group(members, 'main', isTimed, extra));
   }
 }
 
 /** Every screen of the workout, in the order it's done. */
-export function buildStations(workout: WorkoutDetail, isTimed: IsTimed): Station[] {
+export function buildStations(workout: WorkoutDetail, isTimed: IsTimed, extra: Extra = NO_EXTRA): Station[] {
   const stations: Station[] = [];
   for (const part of PARTS) {
     const rows = rowsOf(workout, part);
     if (rows.length === 0) continue;
-    if (part === 'main') stations.push(...mainStations(workout, isTimed));
-    else if (part === 'finisher') stations.push(rounds(rows, part, 'intervals', 'Finisher', isTimed));
+    if (part === 'main') stations.push(...mainStations(workout, isTimed, extra));
+    else if (part === 'finisher') stations.push(rounds(rows, part, 'intervals', 'Finisher', isTimed, extra));
     else stations.push(sequence(rows, part, part === 'warm_up' ? 'Warm-up' : 'Cool-down', isTimed));
   }
   // The last item of a screen rests only when hard work follows (the next exercise,
@@ -253,16 +269,54 @@ export function nextPosition(
   return null;
 }
 
-/** How much is done, for the progress bar: real sets only. */
+/** How much is done, for the progress bar: real sets only. An extra set counts once it's
+ * done: adding one and leaving it never turns a finished workout into "half". */
 export function progress(stations: readonly Station[], logged: ReadonlySet<string>): { done: number; total: number } {
   let done = 0;
   let total = 0;
   for (const station of stations) {
     for (const it of station.items) {
-      if (it.kind === 'practice') continue;
+      if (it.kind === 'practice' || (it.extra && !logged.has(it.key))) continue;
       total += 1;
       if (logged.has(it.key)) done += 1;
     }
   }
   return { done, total };
+}
+
+// --- extra sets (ADR 0056) --------------------------------------------------------------
+
+/** Most sets they can add to one exercise. More than this is another workout. */
+export const MAX_EXTRA = 5;
+/** The API's limit on a set number. */
+const MAX_SET = 20;
+
+/** The sets added to each exercise: what they added now, or what's logged already
+ * (continued tomorrow, or on another phone). */
+export function extraSets(workout: WorkoutDetail, logged: ReadonlySet<string>, added: Extra): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const row of rowsOf(workout, 'main')) {
+    let extra = added.get(row.id) ?? 0;
+    for (let set = row.sets + 1; set <= MAX_SET; set++) {
+      if (logged.has(`${row.id}/${set}`)) extra = Math.max(extra, set - row.sets);
+    }
+    if (extra > 0) found.set(row.id, extra);
+  }
+  return found;
+}
+
+/** Can a set (a round, for pairs and circuits) be added here? Strength work only: not
+ * warm-ups, cardio or HIIT; never the strength test (it's one honest try) or a finisher
+ * they picked (it's already all they have). */
+export function canAddSet(workout: Pick<WorkoutDetail, 'format'>, station: Station, extra: Extra): boolean {
+  if (station.part !== 'main' || workout.format === 'continuous') return false;
+  if (station.layout === 'intervals' || station.layout === 'sequence') return false;
+  return station.exercises.every(
+    (row) => !row.is_test && !row.is_burnout && (extra.get(row.id) ?? 0) < MAX_EXTRA && setsOf(row, extra) < MAX_SET,
+  );
+}
+
+/** "set" for one exercise, "round" when several take turns. */
+export function addedWord(station: Pick<Station, 'exercises'>): 'set' | 'round' {
+  return station.exercises.length > 1 ? 'round' : 'set';
 }

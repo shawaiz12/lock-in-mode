@@ -5,6 +5,7 @@ import {
   isReady,
   isWeighted,
   prefill,
+  prefillExtra,
   step,
   suggestedWeight,
   targetText,
@@ -133,5 +134,22 @@ describe('words', () => {
 
   it('sends exactly the numbers', () => {
     expect(toSetLog({ reps: 10, weight_kg: null, seconds: null })).toEqual({ reps: 10, weight_kg: null, seconds: null });
+  });
+});
+
+describe('prefillExtra (ADR 0056)', () => {
+  const extra = (exercise = row('a', 'Bench', { sets: 1, weight_kg: 40 })) => {
+    const [station] = buildStations(workout({ main: [exercise] }), () => false, new Map([['a', 1]]));
+    return station!.items[1]!;
+  };
+
+  it('starts from the set just done', () => {
+    expect(prefillExtra(extra(), true, { reps: 10, weight_kg: 45, seconds: null })).toEqual({ reps: 10, weight_kg: 45, seconds: null });
+  });
+
+  it('nothing done before it, or a hold: from the plan', () => {
+    expect(prefillExtra(extra(), true, undefined)).toEqual({ reps: 8, weight_kg: 40, seconds: null });
+    const hold = extra(timed('a', 'Plank', { seconds: 30 }));
+    expect(prefillExtra(hold, false, { reps: null, weight_kg: null, seconds: 12 })).toEqual({ reps: null, weight_kg: null, seconds: 30 });
   });
 });

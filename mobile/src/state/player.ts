@@ -48,9 +48,11 @@ import {
   secondsDone,
   stopwatch,
 } from '@/features/player/clock';
-import { type Entry, isWeighted, prefill } from '@/features/player/entry';
+import { type Entry, isWeighted, prefill, prefillExtra } from '@/features/player/entry';
 import {
   buildStations,
+  canAddSet,
+  extraSets,
   type Item,
   type Station,
   isDone,
@@ -172,6 +174,9 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   const [localDone, setLocalDone] = useState<ReadonlySet<string>>(new Set());
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Entry>>(new Map());
+  /** Sets they added (ADR 0056). Only what isn't ticked yet lives here: a ticked one is in
+   * the journal, so it survives leaving and is sent like any other. */
+  const [added, setAdded] = useState<ReadonlyMap<string, number>>(new Map());
   const [phase, setPhase] = useState<Phase>(READY);
   const [nowMs, setNowMs] = useState(now);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -194,12 +199,19 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
 
   // --- derived -------------------------------------------------------------------------
   const isTimed = (id: string) => details.byId.get(id)?.is_timed;
-  const stations: Station[] = useMemo(
-    () => (workout.data && details.settled ? buildStations(workout.data, (id) => details.byId.get(id)?.is_timed) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- byId is rebuilt each render; settled + data say when it changed
-    [workout.data, details.settled, details.byId.size],
-  );
   const loggedKeys = useMemo(() => new Set(logged.keys()), [logged]);
+  const extra = useMemo(
+    () => (workout.data ? extraSets(workout.data, loggedKeys, added) : new Map<string, number>()),
+    [workout.data, loggedKeys, added],
+  );
+  const stations: Station[] = useMemo(
+    () =>
+      workout.data && details.settled
+        ? buildStations(workout.data, (id) => details.byId.get(id)?.is_timed, extra)
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- byId is rebuilt each render; settled + data say when it changed
+    [workout.data, details.settled, details.byId.size, extra],
+  );
   const position = nextPosition(stations, loggedKeys, localDone, passed);
   const current = position ? stations[position.station] : undefined;
   const currentItem = position && current ? current.items[position.item] : undefined;
@@ -214,6 +226,10 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     if (draft) return draft;
     const done = logged.get(item.key);
     if (done) return { reps: done.reps, weight_kg: done.weight_kg, seconds: done.seconds };
+    if (item.extra) {
+      const before = logged.get(setKey(item.exercise.id, item.set - 1));
+      return prefillExtra(item, weighted(item.exercise), before);
+    }
     return prefill(item, weighted(item.exercise));
   }
 
@@ -296,6 +312,33 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     setPhase(READY);
   }
 
+  // --- extra sets (ADR 0056) -------------------------------------------------------------
+  const mayAdd = (station: Station) => workout.data !== undefined && canAddSet(workout.data, station, extra);
+  const allDone = (station: Station) => station.items.every((it) => isDone(it, loggedKeys, localDone));
+
+  /** One more set of each exercise on this screen (a pair or a circuit: one more round).
+   * On an exercise done earlier it takes them back there: it's the first set not done. */
+  function addSet(station: Station) {
+    if (!mayAdd(station)) return;
+    setAdded((map) => {
+      const next = new Map(map);
+      for (const row of station.exercises) next.set(row.id, (extra.get(row.id) ?? 0) + 1);
+      return next;
+    });
+  }
+
+  /** Only the last one, and only while it isn't ticked: the numbers never have a gap. */
+  const canRemove = (item: Item) =>
+    item.extra && !logged.has(item.key) && item.set === item.sets + (extra.get(item.exercise.id) ?? 0);
+
+  function removeSet(item: Item) {
+    if (!canRemove(item)) return;
+    setAdded((map) => new Map(map).set(item.exercise.id, item.set - item.sets - 1));
+    if (phase.name === 'work' && phase.key === item.key) setPhase(READY);
+  }
+
+  const restedFrom = phase.name === 'rest' ? stations.find((s) => s.items.some((it) => it.key === phase.after)) : undefined;
+
   function untick(item: Item) {
     if (!logged.has(item.key)) return;
     save(item, null);
@@ -352,8 +395,11 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   }, [running, now]);
 
   // Act on the clock with the latest state (the functions above change every render).
+  // Written in an effect of its own, before the one that reads it: they run in order.
   const latest = useRef({ phase, tick, endRest, findItem, entryFor, alerts });
-  latest.current = { phase, tick, endRest, findItem, entryFor, alerts };
+  useEffect(() => {
+    latest.current = { phase, tick, endRest, findItem, entryFor, alerts };
+  });
   const lastReading = useRef<{ key: string; ms: number } | null>(null);
   useEffect(() => {
     const { phase: p, alerts: a } = latest.current;
@@ -485,6 +531,16 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     skipItem,
     skipStation,
     untick,
+    /** "+ Add a set" on the screen that's open. */
+    canAddHere: current !== undefined && phase.name !== 'work' && mayAdd(current),
+    /** Resting after an exercise's last set: the moment to want one more of it. */
+    justDone: restedFrom && restedFrom.key !== current?.key && mayAdd(restedFrom) ? restedFrom : null,
+    /** Exercises already done that can still get another set, the latest first. Not while
+     * a timer runs: it would jump away from it. */
+    doneBefore: phase.name === 'work' ? [] : stations.filter((s) => s.key !== current?.key && allDone(s) && mayAdd(s)).reverse(),
+    addSet,
+    canRemove,
+    removeSet,
     edit,
     endRest,
     togglePause,
