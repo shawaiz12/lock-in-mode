@@ -14,7 +14,14 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.models import Profile, SetLog, User, WorkoutSession, XpEvent
+from lock_in_mode_api.models import (
+    PlannedWorkoutExercise,
+    Profile,
+    SetLog,
+    User,
+    WorkoutSession,
+    XpEvent,
+)
 from lock_in_mode_api.models.enums import XpSource
 from lock_in_mode_api.schemas.xp import XpGained, XpItem, XpLevel
 from lock_in_mode_api.services import events
@@ -79,6 +86,16 @@ async def award(
     )
     if not sets_done:
         return None
+    # Extra sets (ADR 0056) don't pay, and don't make up for sets left out either.
+    planned_done = await session.scalar(
+        select(func.count())
+        .select_from(SetLog)
+        .join(PlannedWorkoutExercise, PlannedWorkoutExercise.id == SetLog.planned_exercise_id)
+        .where(
+            SetLog.session_id == workout_session.id,
+            SetLog.set_number <= PlannedWorkoutExercise.sets,
+        )
+    )
 
     zone_name, days = (
         await session.execute(
@@ -101,7 +118,7 @@ async def award(
     # A week changed to more workouts earns for them too; a shorter one never earns less.
     planned = await week_service.planned_in(session, user_id, this_week)
     capped = rules.capped(earlier_this_week, max(days or 7, planned or 0))
-    base = 0 if capped else rules.workout_xp(int(sets_done), sets_planned)
+    base = 0 if capped else rules.workout_xp(int(planned_done or 0), sets_planned)
     rows: list[tuple[XpSource, int]] = []
     if base:
         rows.append((XpSource.WORKOUT, base))

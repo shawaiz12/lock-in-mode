@@ -233,6 +233,12 @@ is history; its sets don't change.
 `POST /api/v1/workouts/{id}/skip` on a workout the user has started. Half a workout
 counts, so the app offers "Finish now" (`POST /api/v1/sessions/{id}/finish`) instead.
 
+## past_workout_not_found
+`GET /api/v1/me/workouts/{id}`, fixing a set in it, or `before` in the list, when it isn't
+a finished workout of this user, or nothing was ticked in it
+([ADR 0056](decisions/0056-workout-history-and-extra-sets.md)). Also for fixing a set that
+wasn't ticked: a fix never adds one.
+
 ## exercise_changed
 `POST /api/v1/workouts/{id}/exercises/{planned_exercise_id}/swap` when the row no longer
 holds the `exercise_id` sent: the first tap of a double tap already swapped it (or it was
