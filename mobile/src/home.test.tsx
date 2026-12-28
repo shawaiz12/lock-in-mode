@@ -98,6 +98,7 @@ const PLAN: Plan = {
   block_complete: false,
   comeback: null,
   level_up: null,
+  fitted_week: null,
   workouts: [
     { id: 'w1', position: 1, week: 1, kind: 'full_body', title: 'Pull', format: 'straight_sets', recovery: false, total_minutes: 45, status: 'pending', comeback_week: null },
   ],
