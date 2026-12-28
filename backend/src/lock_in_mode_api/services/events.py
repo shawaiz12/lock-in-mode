@@ -21,6 +21,7 @@ from lock_in_mode_api.models.enums import (
     EventName,
     Feedback,
     FitnessLevel,
+    FitSplit,
     Focus,
     ProPlacement,
     ProPlan,
@@ -259,6 +260,18 @@ async def split_changed(
         user_id,
         EventName.SPLIT_CHANGED,
         {"split": None if split is None else split.value, "custom": custom},
+    )
+
+
+async def week_fitted(
+    session: AsyncSession, user_id: uuid.UUID, *, workouts: int, split: FitSplit, done: int
+) -> None:
+    """One week changed to fit (ADR 0055): how many workouts, which shape, how many were done."""
+    await _record(
+        session,
+        user_id,
+        EventName.WEEK_FITTED,
+        {"workouts": workouts, "split": split.value, "done": done},
     )
 
 

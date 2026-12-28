@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from lock_in_mode_api.models.enums import (
     FitnessLevel,
+    FitSplit,
     Focus,
     RoutineKind,
     SessionKind,
@@ -127,6 +128,14 @@ class LevelUpRead(BaseModel):
     )
 
 
+class FittedWeekRead(BaseModel):
+    """The week the next workout is in was changed for one week (ADR 0055)."""
+
+    week: int = Field(description="Which week of the block.")
+    workouts: int = Field(description="Workouts it was built with.")
+    split: FitSplit
+
+
 class StartPlan(BaseModel):
     """Optional body of POST /plans."""
 
@@ -164,5 +173,9 @@ class PlanRead(BaseModel):
     comeback: ComebackRead | None = Field(description="null: no break to come back from.")
     level_up: LevelUpRead | None = Field(
         description="Only when the block is complete and a move up is earned (ADR 0022)."
+    )
+    fitted_week: FittedWeekRead | None = Field(
+        description="The next workout's week was changed to fit (PUT /me/this-week). null: as "
+        "planned."
     )
     workouts: list[WorkoutSummary]

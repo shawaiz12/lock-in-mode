@@ -48,6 +48,7 @@ from lock_in_mode_api.models.enums import (
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.schemas.plan import (
     ComebackRead,
+    FittedWeekRead,
     LastResult,
     LevelUpRead,
     PlannedExerciseRead,
@@ -60,6 +61,7 @@ from lock_in_mode_api.services import events
 from lock_in_mode_api.services import level_up as level_up_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.training import comeback as comeback_rules
+from lock_in_mode_api.training import fit as fit_rules
 from lock_in_mode_api.training import intervals as interval_rules
 from lock_in_mode_api.training import level_up as level_up_rules
 from lock_in_mode_api.training.picker import Picker
@@ -299,6 +301,19 @@ def _level_up_read(offer: level_up_service.Offer | None) -> LevelUpRead | None:
     )
 
 
+def listed(plan: Plan) -> list[PlannedWorkout]:
+    """The block as the user sees it: without the workouts a fitted week replaced (ADR 0055)."""
+    return [w for w in plan.workouts if w.status != WorkoutStatus.REPLACED_BY_FIT]
+
+
+def _fitted_read(plan: Plan, upcoming: PlannedWorkout | None) -> FittedWeekRead | None:
+    """The fitted week the next workout is in, if it is in one."""
+    if upcoming is None or upcoming.fitted is None:
+        return None
+    fitted = fit_rules.FittedWeek.from_json(upcoming.fitted)
+    return FittedWeekRead(week=upcoming.week, workouts=fitted.workouts, split=fitted.split)
+
+
 def _plan_read(plan: Plan, queue: Queue, offer: level_up_service.Offer | None = None) -> PlanRead:
     upcoming = queue.upcoming
     return PlanRead(
@@ -315,7 +330,8 @@ def _plan_read(plan: Plan, queue: Queue, offer: level_up_service.Offer | None = 
         block_complete=upcoming is None,
         comeback=_comeback_read(queue),
         level_up=_level_up_read(offer),
-        workouts=[_summary(w, queue.weeks.get(w.id, (0, None))[1]) for w in plan.workouts],
+        fitted_week=_fitted_read(plan, upcoming),
+        workouts=[_summary(w, queue.weeks.get(w.id, (0, None))[1]) for w in listed(plan)],
     )
 
 
@@ -729,6 +745,63 @@ async def focus_for_new_block(session: AsyncSession, user_id: uuid.UUID) -> Focu
     return focus
 
 
+class WeekBuilder:
+    """Builds fitted weeks for a block (ADR 0055) with everything the block itself was built
+    with: its answers and focus, their rungs, swaps, skill tracks and finishers. Loaded once,
+    so the picker screen can preview several weeks."""
+
+    def __init__(
+        self,
+        plan: Plan,
+        library: Sequence[Exercise],
+        rungs: dict[MovementSlot, int],
+        excluded: frozenset[str],
+        tracks: Sequence[tuple[SkillTrack, str]],
+        finishers: dict[str, str],
+    ) -> None:
+        self.answers = PlanAnswers.from_json(plan.generated_from)
+        self.ids = {exercise.slug: exercise.id for exercise in library}
+        self._plan, self._library = plan, library
+        self._rungs, self._excluded = rungs, excluded
+        self._tracks, self._finishers = tracks, finishers
+
+    @classmethod
+    async def load(cls, session: AsyncSession, plan: Plan) -> "WeekBuilder":
+        user_id = plan.user_id
+        return cls(
+            plan,
+            await exercise_library(session),
+            await rungs_of(session, user_id),
+            await excluded_of(session, user_id),
+            await tracks_for_build(session, user_id),
+            await finishers_for_build(session, user_id),
+        )
+
+    def build(
+        self, week: fit_rules.FittedWeek, *, recovery: bool = False, with_test: bool = False
+    ) -> list[Workout]:
+        """`recovery`: the block's lighter week. `with_test`: the strength test is still to do."""
+        routine = fit_rules.week(self.answers, week.workouts, week.split, week.trained)
+        block = build_block(
+            self.answers,
+            routine,
+            self._library,
+            0 if recovery else 1,
+            first_block=with_test,
+            block_number=self._plan.block_number,
+            recovery_week=recovery,
+            rungs=self._rungs,
+            excluded=self._excluded,
+            focus=self._plan.focus,
+            tracks=self._tracks,
+            finishers=self._finishers,
+        )
+        return block[0]
+
+    def rows(self, workout: Workout) -> list[PlannedWorkoutExercise]:
+        return _exercise_rows(workout, self.ids)
+
+
 async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnswers) -> Plan:
     """Generate the next block from these answers and add it (the caller commits)."""
     library = await exercise_library(session)
@@ -880,7 +953,7 @@ async def is_out_of_date(session: AsyncSession, profile: Profile) -> bool:
 
 async def _untouched(session: AsyncSession, plan: Plan) -> bool:
     """Nothing done, skipped or started: no history would be lost by deleting it."""
-    if any(w.status != WorkoutStatus.PENDING for w in plan.workouts):
+    if any(w.status != WorkoutStatus.PENDING for w in listed(plan)):
         return False
     started = await session.scalar(
         select(exists().where(WorkoutSession.planned_workout_id.in_([w.id for w in plan.workouts])))
@@ -1070,8 +1143,13 @@ async def rebuild_pending(
     rebuilt = [workout for week in block for workout in week]
     ids = {exercise.slug: exercise.id for exercise in library}
     picker = Picker(answers, library, plan.block_number, rungs, excluded)
+    builder = await WeekBuilder.load(session, plan) if any(w.fitted for w in workouts) else None
     for workout in workouts:
-        new = rebuilt[workout.position - 1]
+        if workout.fitted is not None and builder is not None:  # a week that fits (ADR 0055)
+            week = fit_rules.FittedWeek.from_json(workout.fitted)
+            new = builder.build(week, recovery=workout.recovery)[workout.fitted["index"]]
+        else:
+            new = rebuilt[(workout.built_as or workout.position) - 1]
         if new.kind != workout.kind:  # can't happen with the same answers; never guess
             continue
         if any(row.is_test for row in workout.exercises):

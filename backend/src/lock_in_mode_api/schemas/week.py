@@ -12,7 +12,10 @@ class WeekRead(BaseModel):
 
     week_start: date = Field(description="Monday of this week, on the user's calendar.")
     done: int = Field(description="Workouts trained this week.")
-    planned: int | None = Field(description="Workouts planned a week (the profile's days).")
+    planned: int | None = Field(
+        description="Workouts planned this week: the profile's days, or what they changed this "
+        "week to (ADR 0055)."
+    )
     keep_at: int = Field(description="Workouts that keep a week in the streak (2).")
     kept: bool = Field(description="This week already counts for the streak.")
     streak: int = Field(description="Kept weeks in a row; this week joins once kept.")

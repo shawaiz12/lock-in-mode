@@ -232,7 +232,7 @@ READY_MADE_REASONS: dict[RoutineKind, str] = {
 }
 
 
-def _ppl_allowed(answers: PlanInputs) -> bool:
+def ppl_allowed(answers: PlanInputs) -> bool:
     long_enough = (
         answers.minutes_per_session is None or answers.minutes_per_session >= PPL_MIN_MINUTES
     )
@@ -255,9 +255,9 @@ def split_options(answers: PlanInputs) -> tuple[RoutineKind, ...]:
     ):
         return ()
     options = [RoutineKind.FULL_BODY, RoutineKind.UPPER_LOWER]
-    if days == 5 and _ppl_allowed(answers):
+    if days == 5 and ppl_allowed(answers):
         options.append(RoutineKind.UPPER_LOWER_PPL)
-    if days == 6 and _ppl_allowed(answers):  # noqa: PLR2004 - PPL twice a week
+    if days == 6 and ppl_allowed(answers):  # noqa: PLR2004 - PPL twice a week
         options.append(RoutineKind.PUSH_PULL_LEGS)
     if bro_split_available(answers):
         options.append(RoutineKind.BRO_SPLIT)
@@ -551,12 +551,12 @@ def choose_routine(answers: PlanInputs, *, own_split: bool = False) -> Routine:
     beginner = answers.level == FitnessLevel.BEGINNER
     ordered, weekdays = lay_out_week(sessions, beginner, answers.shoulder_day)
     if kind in split_rules.DEEP_ROUTINES:
-        ordered = _deepen(ordered, answers)
+        ordered = deepen(ordered, answers)
     reasons.insert(0, _days_reason(ordered))
     return Routine(kind=kind, sessions=ordered, weekdays=weekdays, reasons=tuple(reasons))
 
 
-def _deepen(sessions: Sequence[PlannedSession], answers: PlanInputs) -> tuple[PlannedSession, ...]:
+def deepen(sessions: Sequence[PlannedSession], answers: PlanInputs) -> tuple[PlannedSession, ...]:
     """PPL and bro split days built area by area, like their own split (ADR 0049): 4-5
     moves a big muscle, 2-3 for triceps and biceps. Upper/lower days stay as they are."""
     deep = [s.kind in split_rules.DEEP_KINDS for s in sessions]

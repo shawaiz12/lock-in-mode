@@ -13,9 +13,18 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from lock_in_mode_api.models import Profile, ProPass, SetLog, User, WorkoutSession
+from lock_in_mode_api.models import (
+    Plan,
+    PlannedWorkout,
+    Profile,
+    ProPass,
+    SetLog,
+    User,
+    WorkoutSession,
+)
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.training import week as rules
+from lock_in_mode_api.training.fit import FittedWeek
 
 
 async def trained_at(session: AsyncSession, user_id: uuid.UUID) -> list[datetime]:
@@ -64,12 +73,31 @@ async def pro_in_week(
     return pro
 
 
+async def planned_in(session: AsyncSession, user_id: uuid.UUID, monday: date) -> int | None:
+    """Workouts they plan in that calendar week: what a fitted week was made for (ADR 0055),
+    else their days a week. None before onboarding."""
+    fitted = await session.scalar(
+        select(PlannedWorkout.fitted)
+        .join(Plan, Plan.id == PlannedWorkout.plan_id)
+        .where(
+            Plan.user_id == user_id,
+            PlannedWorkout.fitted["week_start"].astext == monday.isoformat(),
+        )
+        # Changed twice in one week: the newest counts, and it sits last in the queue.
+        .order_by(Plan.block_number.desc(), PlannedWorkout.position.desc())
+        .limit(1)
+    )
+    if fitted is not None:
+        return FittedWeek.from_json(fitted).target
+    return await session.scalar(select(Profile.days_per_week).where(Profile.user_id == user_id))
+
+
 async def read_week(session: AsyncSession, user_id: uuid.UUID) -> WeekRead:
     zone_name = await session.scalar(select(User.time_zone).where(User.id == user_id))
     zone = ZoneInfo(zone_name or "UTC")
     now: datetime | None = await session.scalar(select(func.now()))
     assert now is not None
-    planned = await session.scalar(select(Profile.days_per_week).where(Profile.user_id == user_id))
+    planned = await planned_in(session, user_id, rules.local_monday(now, zone))
     week = rules.summarize(
         (rules.local_monday(t, zone) for t in await trained_at(session, user_id)),
         rules.local_monday(now, zone),
