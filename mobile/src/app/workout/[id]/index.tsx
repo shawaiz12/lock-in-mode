@@ -17,6 +17,7 @@ import {
   skipWorkout,
 } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
+import { canChangeFormat } from '@/features/edit/words';
 import { formatDetails, formatTarget } from '@/features/plan/format';
 import { useJournal } from '@/state/journal';
 import { useOnline } from '@/state/online';
@@ -28,6 +29,7 @@ import {
   Label,
   Loading,
   LockInButton,
+  OutlineButton,
   Screen,
   space,
   TextButton,
@@ -98,6 +100,9 @@ export default function WorkoutPreview() {
         Week {w.week} · {w.total_minutes} min{w.recovery ? ' · lighter week' : ''}
       </Label>
       <Title>{w.title}</Title>
+      {w.status === 'pending' && canChangeFormat(w.format) && !started && !here && open.isSuccess && online ? (
+        <OutlineButton title="Change this workout" onPress={() => router.push(`/workout/${w.id}/edit` as Href)} />
+      ) : null}
       {sections
         .filter(([, exercises]) => exercises.length > 0)
         .map(([name, exercises]) => (

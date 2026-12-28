@@ -52,6 +52,10 @@ export type PastWorkouts = Schemas['PastWorkouts'];
 export type PastWorkoutDetail = Schemas['PastWorkoutDetail'];
 export type PastExercise = Schemas['PastExercise'];
 export type PastSet = Schemas['PastSet'];
+export type WorkoutEditRead = Schemas['WorkoutEditRead'];
+export type EditChoice = Schemas['EditChoice'];
+export type EditItem = Schemas['EditItem'];
+export type EditCheckRead = Schemas['EditCheckRead'];
 export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
 export type Focus = Schemas['Focus'];
@@ -190,6 +194,36 @@ export async function getFocus(): Promise<FocusPicker> {
  * focus_doesnt_fit when it has no room in their plan. null: balanced. */
 export async function pickFocus(focus: Focus | null): Promise<FocusPicker> {
   return unwrap(await api.PUT('/api/v1/me/focus', { body: { focus } }));
+}
+
+/** Changing a workout (ADR 0057): what can go in it. 409 session_in_progress once started. */
+export async function getWorkoutEdit(workoutId: string): Promise<WorkoutEditRead> {
+  return unwrap(await api.GET('/api/v1/workouts/{workout_id}/edit', { params: { path: { workout_id: workoutId } } }));
+}
+
+/** How long it takes this way, and friendly notes. Saves nothing. */
+export async function checkWorkoutEdit(workoutId: string, exercises: EditItem[]): Promise<EditCheckRead> {
+  return unwrap(
+    await api.POST('/api/v1/workouts/{workout_id}/edit/check', {
+      params: { path: { workout_id: workoutId } },
+      body: { exercises },
+    }),
+  );
+}
+
+/** Save it: this workout (free) or this day in every week (Pro, else 403 pro_required). */
+export async function saveWorkoutEdit(workoutId: string, exercises: EditItem[], everyWeek: boolean): Promise<WorkoutDetail> {
+  return unwrap(
+    await api.PUT('/api/v1/workouts/{workout_id}/edit', {
+      params: { path: { workout_id: workoutId } },
+      body: { exercises, every_week: everyWeek },
+    }),
+  );
+}
+
+/** One step back: this workout's change, else the way its day is kept. */
+export async function undoWorkoutEdit(workoutId: string): Promise<WorkoutDetail> {
+  return unwrap(await api.DELETE('/api/v1/workouts/{workout_id}/edit', { params: { path: { workout_id: workoutId } } }));
 }
 
 /** Picking a split (ADR 0047): this block's routine, the ready-made options, their own. */
