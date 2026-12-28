@@ -17,20 +17,25 @@ from lock_in_mode_api.api.deps import (
     Store,
 )
 from lock_in_mode_api.api.errors import (
+    BlockComplete,
     ExerciseNotTrained,
     FinisherNotAvailable,
     FocusDoesntFit,
     LevelIsAutomatic,
     MoveUnavailable,
+    PlanNotFound,
     ProfileNotFound,
     ProRequired,
     ProviderAccountInUse,
     ProviderAlreadyLinked,
+    SessionInProgress,
     SplitCheckFailed,
     SplitNotAvailable,
     StoreUnavailable,
     TooManyTracks,
     TrackNotAvailable,
+    WeekDoesntFit,
+    WeekStarted,
 )
 from lock_in_mode_api.api.rate_limit import export_rate_limit, move_code_limit, rate_limit
 from lock_in_mode_api.core.identity import VerifiedIdentity
@@ -44,9 +49,11 @@ from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
 from lock_in_mode_api.schemas.history import BlocksRead, ExerciseHistory, HistoryRead
 from lock_in_mode_api.schemas.move import MoveCodeRead
 from lock_in_mode_api.schemas.muscles import BestsRead, MusclesRead
+from lock_in_mode_api.schemas.plan import PlanRead
 from lock_in_mode_api.schemas.pro import ProInterest, ProRead
 from lock_in_mode_api.schemas.profile import ProfileRead, ProfileWrite, SafetyScreen
 from lock_in_mode_api.schemas.split import CustomSplitWrite, SplitCheckRead, SplitRead, SplitWrite
+from lock_in_mode_api.schemas.this_week import ThisWeekRead, ThisWeekWrite
 from lock_in_mode_api.schemas.totals import TotalsRead
 from lock_in_mode_api.schemas.tracks import TracksRead, TrackWrite
 from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
@@ -61,11 +68,13 @@ from lock_in_mode_api.services import focus as focus_service
 from lock_in_mode_api.services import history as history_service
 from lock_in_mode_api.services import move as move_service
 from lock_in_mode_api.services import muscles as muscle_service
+from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import profile as profile_service
 from lock_in_mode_api.services import sign_in_offer
 from lock_in_mode_api.services import split as split_service
 from lock_in_mode_api.services import store as store_service
+from lock_in_mode_api.services import this_week as this_week_service
 from lock_in_mode_api.services import totals as totals_service
 from lock_in_mode_api.services import tracks as track_service
 from lock_in_mode_api.services import week as week_service
@@ -342,6 +351,49 @@ async def refresh_pro(user: CurrentUser, session: DbSession, store: Store) -> Pr
 async def say_pro_interest(user: CurrentUser, body: ProInterest, session: DbSession) -> None:
     """ "Get Pro" tapped before buying is open: counted (a usage event), nothing else."""
     await pro_service.say_interest(session, user.id, body.plan, body.placement)
+
+
+@router.get("/this-week")
+async def read_this_week(user: CurrentUser, session: DbSession) -> ThisWeekRead:
+    """ "This week is different" (ADR 0055, free): how many workouts still fit this week and,
+    for each number, the weeks they could be. 404 `block_complete` between blocks."""
+    try:
+        return await this_week_service.read(session, user.id)
+    except plan_service.PlanNotFoundError as exc:
+        raise PlanNotFound("Build a plan first") from exc
+    except plan_service.BlockCompleteError as exc:
+        raise BlockComplete("Start the next block first") from exc
+
+
+@router.put("/this-week")
+async def change_this_week(user: CurrentUser, body: ThisWeekWrite, session: DbSession) -> PlanRead:
+    """Change what's left of this week to the workouts they can do. Their answers and the rest
+    of the block stay as they are. 409 `session_in_progress` while a workout is open, 409
+    `week_doesnt_fit` when the week can't hold them or the split isn't an option."""
+    try:
+        return await this_week_service.change(session, user.id, body)
+    except plan_service.PlanNotFoundError as exc:
+        raise PlanNotFound("Build a plan first") from exc
+    except plan_service.BlockCompleteError as exc:
+        raise BlockComplete("Start the next block first") from exc
+    except plan_service.SessionInProgressError as exc:
+        raise SessionInProgress("Finish the workout you started first") from exc
+    except this_week_service.WeekDoesntFitError as exc:
+        raise WeekDoesntFit("Look again at what still fits this week") from exc
+
+
+@router.delete("/this-week")
+async def undo_this_week(user: CurrentUser, session: DbSession) -> PlanRead:
+    """Back to the normal week, until a workout of the changed one is started (then 409
+    `week_started`; it can still be changed again)."""
+    try:
+        return await this_week_service.undo(session, user.id)
+    except plan_service.PlanNotFoundError as exc:
+        raise PlanNotFound("Build a plan first") from exc
+    except plan_service.BlockCompleteError as exc:
+        raise BlockComplete("Start the next block first") from exc
+    except this_week_service.WeekStartedError as exc:
+        raise WeekStarted("You can still change it again") from exc
 
 
 @router.get("/focus")

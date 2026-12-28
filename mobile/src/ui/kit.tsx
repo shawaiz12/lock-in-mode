@@ -23,7 +23,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { chunky, font, makeStyles, space, type, usePalette } from '@/ui/theme';
 
@@ -202,6 +202,23 @@ export function BackIcon() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Path d="M15 5l-7 7 7 7" stroke={palette.text} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** Settings: a cog with real teeth. (Eight loose rays around a circle read as a sun, so
+ * testers took it for a brightness button.) */
+export function GearIcon() {
+  const palette = usePalette();
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M9.6 4.7L9.9 1.8L14.1 1.8L14.4 4.7L15.5 5.1L17.7 3.3L20.7 6.3L18.9 8.5L19.3 9.6L22.2 9.9L22.2 14.1L19.3 14.4L18.9 15.5L20.7 17.7L17.7 20.7L15.5 18.9L14.4 19.3L14.1 22.2L9.9 22.2L9.6 19.3L8.5 18.9L6.3 20.7L3.3 17.7L5.1 15.5L4.7 14.4L1.8 14.1L1.8 9.9L4.7 9.6L5.1 8.5L3.3 6.3L6.3 3.3L8.5 5.1z"
+        stroke={palette.muted}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+      <Circle cx={12} cy={12} r={3} stroke={palette.muted} strokeWidth={2} />
     </Svg>
   );
 }

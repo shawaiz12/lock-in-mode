@@ -2,7 +2,8 @@
  * Settings (ADR 0036), from the gear on Home:
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
- *   Your plan       "Change my answers": goal, where, days, time, sore areas (ADR 0043);
+ *   Your plan       "This week": fewer or more workouts, just this once (ADR 0055);
+ *                   "Change my answers": goal, where, days, time, sore areas (ADR 0043);
  *                   "Your split": switch or build your own (ADR 0047);
  *                   "Skill tracks" (ADR 0048); "Finishers" (ADR 0050);
  *                   "Focus block" for the next blocks (ADR 0046)
@@ -23,7 +24,7 @@ import { useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { getFocus, getOrCreatePlan, getPro, getTracks, getProfileOrNull, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
+import { getFocus, getOrCreatePlan, getPro, getTracks, getProfileOrNull, getWeek, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
 import { summary } from '@/features/answers/edit';
 import { lookLine } from '@/features/buddy/look';
@@ -34,6 +35,7 @@ import { buddyName } from '@/features/buddy/words';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
 import { accountLine, deleteWords, SIGN_OUT, STILL_CHARGED } from '@/features/sign-in/words';
+import { ringLabel } from '@/features/week/words';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
 import { setFeel, useFeel } from '@/state/feel';
 import { useOnline } from '@/state/online';
@@ -83,6 +85,7 @@ export default function Settings() {
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
   const focus = useQuery({ queryKey: keys.focus, queryFn: getFocus });
   const tracks = useQuery({ queryKey: keys.tracks, queryFn: getTracks });
+  const week = useQuery({ queryKey: keys.week, queryFn: getWeek });
   // The plan Home already loaded: no extra request for the split row.
   const plan = useQuery({ queryKey: keys.plan, queryFn: getOrCreatePlan, enabled: false });
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
@@ -149,6 +152,11 @@ export default function Settings() {
 
       <Label>Your plan</Label>
       <RowGroup>
+        <Row
+          title="This week"
+          value={week.data?.planned ? ringLabel(week.data) : undefined}
+          onPress={() => router.push('/this-week' as Href)}
+        />
         <Row
           title="Change my answers"
           value={profile.data ? summary(profile.data) : undefined}

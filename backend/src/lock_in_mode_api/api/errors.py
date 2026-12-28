@@ -255,6 +255,22 @@ class SplitCheckFailed(ApiError):
     title = "Your split needs a change"
 
 
+class WeekDoesntFit(ApiError):
+    """PUT /me/this-week with more workouts than are left, or not one of its options."""
+
+    status_code = 409
+    code = "week_doesnt_fit"
+    title = "That week doesn't fit any more"
+
+
+class WeekStarted(ApiError):
+    """DELETE /me/this-week once a workout of the changed week was started (ADR 0055)."""
+
+    status_code = 409
+    code = "week_started"
+    title = "This week is already under way"
+
+
 class FinisherNotAvailable(ApiError):
     """PUT /me/finishers with a day not in their week or a move they can't pick (ADR 0050)."""
 

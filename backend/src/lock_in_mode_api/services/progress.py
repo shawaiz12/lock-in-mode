@@ -360,7 +360,7 @@ async def bring_recovery_forward(
     plan = await plan_service.current_plan(session, workout_session.user_id)
     if plan is None or plan.id != plan_id:
         return False
-    this_week = [w.id for w in plan.workouts if w.week == week and not w.recovery]
+    this_week = [w.id for w in plan_service.listed(plan) if w.week == week and not w.recovery]
     too_hard = await session.scalar(
         select(func.count())
         .select_from(WorkoutSession)

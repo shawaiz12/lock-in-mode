@@ -126,6 +126,11 @@ class PlannedWorkout(Base):
         server_default=WorkoutStatus.PENDING.value,
     )
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "This week is different" (ADR 0055). `fitted`: this workout belongs to a fitted week
+    # (training.fit.FittedWeek and its place in it). `built_as`: its place in the block as it
+    # was generated, once a fitted week moved it; NULL while that is still `position`.
+    fitted: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    built_as: Mapped[int | None] = mapped_column(SmallInteger)
 
     plan: Mapped[Plan] = relationship(back_populates="workouts", lazy="raise")
     exercises: Mapped[list["PlannedWorkoutExercise"]] = relationship(

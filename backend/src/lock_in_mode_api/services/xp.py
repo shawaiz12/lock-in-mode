@@ -18,6 +18,7 @@ from lock_in_mode_api.models import Profile, SetLog, User, WorkoutSession, XpEve
 from lock_in_mode_api.models.enums import XpSource
 from lock_in_mode_api.schemas.xp import XpGained, XpItem, XpLevel
 from lock_in_mode_api.services import events
+from lock_in_mode_api.services import week as week_service
 from lock_in_mode_api.training import week as week_rules
 from lock_in_mode_api.training import xp as rules
 
@@ -97,7 +98,9 @@ async def award(
         1 for _, at, _ in earlier if week_rules.local_monday(at, zone) == this_week
     )
 
-    capped = rules.capped(earlier_this_week, days or 7)
+    # A week changed to more workouts earns for them too; a shorter one never earns less.
+    planned = await week_service.planned_in(session, user_id, this_week)
+    capped = rules.capped(earlier_this_week, max(days or 7, planned or 0))
     base = 0 if capped else rules.workout_xp(int(sets_done), sets_planned)
     rows: list[tuple[XpSource, int]] = []
     if base:

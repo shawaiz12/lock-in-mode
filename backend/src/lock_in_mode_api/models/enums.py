@@ -75,6 +75,19 @@ class RoutineKind(StrEnum):
     CUSTOM = "custom"  # ADR 0047: their own split (Lock In Pro)
 
 
+class FitSplit(StrEnum):
+    """The shape of one fitted week (ADR 0055): a routine's, or what's left to train."""
+
+    WHATS_LEFT = "whats_left"
+    FULL_BODY = "full_body"
+    UPPER_LOWER = "upper_lower"
+    PUSH_PULL_LEGS = "push_pull_legs"
+    UPPER_LOWER_PPL = "upper_lower_ppl"
+    BRO_SPLIT = "bro_split"
+    STRENGTH_AND_CARDIO = "strength_and_cardio"
+    CIRCUITS_AND_CARDIO = "circuits_and_cardio"
+
+
 class SessionKind(StrEnum):
     """One session in the queue. Letters (full body A/B/C, upper A/B...) rotate in stage 2."""
 
@@ -143,6 +156,9 @@ class WorkoutStatus(StrEnum):
     # Back after 14+ days with only the recovery week left: the break was the rest, so
     # the recovery week is dropped (ADR 0021). Not a skip, never shown as missed.
     REPLACED_BY_BREAK = "replaced_by_break"
+    # "This week is different" (ADR 0055): a fitted week took this one's place. Kept, so
+    # they can go back to their normal week; never listed, never counted as missed.
+    REPLACED_BY_FIT = "replaced_by_fit"
 
 
 class WorkoutPart(StrEnum):
@@ -198,6 +214,7 @@ class EventName(StrEnum):
     TRACK_STARTED = "track_started"  # ADR 0048: {track, step}
     TRACK_STEPPED = "track_stepped"  # ADR 0048: a step earned {track, step, done}
     SPLIT_CHANGED = "split_changed"  # ADR 0047: a ready-made split picked, or their own saved
+    WEEK_FITTED = "week_fitted"  # ADR 0055: {workouts, split, done} one week changed
     FINISHERS_SET = "finishers_set"  # ADR 0050: {days: {day key: move}} their finishers
 
 

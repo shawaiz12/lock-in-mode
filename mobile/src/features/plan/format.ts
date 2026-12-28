@@ -26,6 +26,7 @@ const STATUSES: Record<WorkoutStatus, string> = {
   skipped: 'Skipped',
   replaced_by_recovery: 'Recovery instead',
   replaced_by_break: 'Missed',
+  replaced_by_fit: '', // set aside for a changed week (ADR 0055): never listed
 };
 
 export function statusLabel(status: WorkoutStatus): string {

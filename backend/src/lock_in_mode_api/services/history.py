@@ -23,6 +23,7 @@ from lock_in_mode_api.models import (
     SetLog,
     WorkoutSession,
 )
+from lock_in_mode_api.models.enums import WorkoutStatus
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.schemas.history import (
     BestRead,
@@ -177,7 +178,10 @@ async def read_blocks(session: AsyncSession, user_id: uuid.UUID) -> BlocksRead:
             Plan.created_at,
             Plan.ended_at,
             select(func.count())
-            .where(PlannedWorkout.plan_id == Plan.id)
+            .where(
+                PlannedWorkout.plan_id == Plan.id,
+                PlannedWorkout.status != WorkoutStatus.REPLACED_BY_FIT,  # ADR 0055
+            )
             .correlate(Plan)
             .scalar_subquery(),
         )

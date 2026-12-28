@@ -42,6 +42,8 @@ problem document, sent as `Content-Type: application/problem+json`
 | [`level_up_not_offered`](#level_up_not_offered) | 409 | "Ready for more?" was answered, but no move up is on offer now | Refresh the plan |
 | [`focus_doesnt_fit`](#focus_doesnt_fit) | 409 | A focus that adds fewer than 2 sets a week to their plan | Refresh the focus picker |
 | [`split_not_available`](#split_not_available) | 409 | A ready-made split that isn't one of their options | Refresh the split screen |
+| [`week_doesnt_fit`](#week_doesnt_fit) | 409 | More workouts than still fit this week, or not one of its options | Refresh the "this week" screen |
+| [`week_started`](#week_started) | 409 | Going back to the normal week after a workout of the changed one started | Offer to change it again |
 | [`split_check_failed`](#split_check_failed) | 409 | Their own split fails the plan check | Show the detail; fix the days |
 | [`track_not_available`](#track_not_available) | 409 | A skill track their kit, limits or level don't allow | Refresh the tracks screen |
 | [`finisher_not_available`](#finisher_not_available) | 409 | A finisher day not in their week, or a move they can't pick there | Refresh the finishers screen |
@@ -195,6 +197,16 @@ Nothing is saved.
 the same muscle on back-to-back days in every order, more hard days than their cap, a day
 count that isn't theirs, or a goal that sets its own week. `detail` is the first problem in
 plain words; `POST /api/v1/me/split/check` lists them all. Nothing is saved.
+
+## week_doesnt_fit
+`PUT /api/v1/me/this-week` with more workouts than the days left in the week can hold, or a
+split that `GET /api/v1/me/this-week` doesn't offer for that number
+([ADR 0055](decisions/0055-this-week-is-different.md)). Nothing is saved.
+
+## week_started
+`DELETE /api/v1/me/this-week` once a workout of the changed week was started, finished or
+skipped ([ADR 0055](decisions/0055-this-week-is-different.md)). `PUT` can still change what's
+left of the week.
 
 ## split_not_available
 `PUT /api/v1/me/split` with a ready-made split that isn't in `GET /api/v1/me/split`'s
