@@ -328,6 +328,15 @@ class SessionInProgress(ApiError):
     title = "Workout already started"
 
 
+class EditNotPossible(ApiError):
+    """Changing a workout (ADR 0057): it can't be changed or kept, or what they sent doesn't
+    work for it. The detail says why, in words the app can show."""
+
+    status_code = 409
+    code = "edit_not_possible"
+    title = "Can't change it like that"
+
+
 class ExerciseChanged(ApiError):
     """The row holds a different exercise now: a double tap already swapped it (ADR 0020)."""
 

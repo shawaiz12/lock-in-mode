@@ -475,7 +475,6 @@ def build_session(
     """
     minutes = answers.minutes_per_session
     left_out = 0
-    warm_min, _, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
     kind = session.kind
     burns = _takes_burnout(answers, session, burnout, first_workout, recovery)
     finisher_min = conditioning.finisher_minutes(minutes) if session.finisher and not burns else 0
@@ -509,34 +508,80 @@ def build_session(
         steady = fmt in (WorkoutFormat.CONTINUOUS, WorkoutFormat.FLOW)
         main = [_lighter(e, steady) for e in main]
         finisher = [_lighter(e, steady=False) for e in finisher]
+    return _around(
+        answers,
+        Workout(
+            kind=kind,
+            letter=letter,
+            title=title,
+            format=fmt,
+            exercises=tuple(main),
+            main_minutes=0,
+            finisher=tuple(finisher),
+            recovery=recovery,
+            left_out=left_out,
+        ),
+        picker,
+    )
+
+
+def _around(
+    answers: BuildInputs, workout: Workout, picker: Picker, *, same_muscles: bool = False
+) -> Workout:
+    """The rest of a workout from its main block: the warm-up and cool-down for the muscles
+    it trains, practice sets, and the minutes. `same_muscles`: the ones it has still fit."""
+    minutes, kind = answers.minutes_per_session, workout.kind
+    main, finisher = list(workout.exercises), workout.finisher
+    warm_min, _, cool_min = NO_LIMIT_SPLIT if minutes is None else SESSION_SPLIT[minutes]
     # Easy walks and mobility are gentle already: no warm-up or cool-down around them.
     gentle = kind in (S.EASY_CARDIO, S.MOBILITY)
     muscles = _muscles(main, picker)
     if kind in (S.HIIT, S.STEADY_CARDIO, S.LONG_CARDIO):
         muscles = [MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.CALVES]
-    warm = [] if gentle else conditioning.warm_up(picker, warm_min * 60, muscles)
-    cool = [] if gentle else conditioning.cool_down(picker, cool_min * 60, muscles)
+    if same_muscles:
+        warm, cool = list(workout.warm_up), list(workout.cool_down)
+    else:
+        warm = [] if gentle else conditioning.warm_up(picker, warm_min * 60, muscles)
+        cool = [] if gentle else conditioning.cool_down(picker, cool_min * 60, muscles)
     if kind in STRENGTH_KINDS and minutes != 10:
         room = warm_min * 60 - conditioning.warm_up_seconds(warm)
         main = _with_practice_sets(main, picker, room)
 
-    main_seconds = estimate_seconds(main, fmt) + timed_seconds(finisher)
+    main_seconds = estimate_seconds(main, workout.format) + timed_seconds(finisher)
     practice = sum(e.practice_sets for e in main) * conditioning.PRACTICE_SET_SECONDS
     total = timed_seconds(warm) + practice + main_seconds + timed_seconds(cool)
-    return Workout(
-        kind=kind,
-        letter=letter,
-        title=title,
-        format=fmt,
+    return replace(
+        workout,
         exercises=tuple(main),
         main_minutes=math.ceil(main_seconds / 60),
         warm_up=tuple(warm),
-        finisher=tuple(finisher),
         cool_down=tuple(cool),
         total_minutes=math.ceil(total / 60),
-        recovery=recovery,
-        left_out=left_out,
     )
+
+
+# --- a main block they changed themselves (ADR 0057) ------------------------------------
+
+
+def with_main(
+    answers: BuildInputs, workout: Workout, main: Sequence[PlannedExercise], picker: Picker
+) -> Workout:
+    """This workout with another main block: practice sets and minutes follow it, and so do
+    the warm-up and cool-down when it trains other muscles."""
+    plain = tuple(replace(e, practice_sets=0) for e in main)
+    same = set(_muscles(plain, picker)) == set(_muscles(workout.exercises, picker))
+    return _around(answers, replace(workout, exercises=plain), picker, same_muscles=same)
+
+
+def lighter(exercise: PlannedExercise) -> PlannedExercise:
+    """A strength exercise in the recovery week."""
+    return _lighter(exercise, steady=False)
+
+
+def suggest(answers: BuildInputs, exercise: ExerciseInfo, recovery: bool) -> PlannedExercise:
+    """The numbers the plan would give this exercise, for one they add themselves."""
+    planned = _plan_exercise(answers, Slot(exercise.movement_slot), exercise, lead=False)
+    return lighter(planned) if recovery else planned
 
 
 # --- a whole block -------------------------------------------------------------------

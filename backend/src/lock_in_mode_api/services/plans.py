@@ -61,6 +61,7 @@ from lock_in_mode_api.services import events
 from lock_in_mode_api.services import level_up as level_up_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.training import comeback as comeback_rules
+from lock_in_mode_api.training import customize
 from lock_in_mode_api.training import fit as fit_rules
 from lock_in_mode_api.training import intervals as interval_rules
 from lock_in_mode_api.training import level_up as level_up_rules
@@ -74,6 +75,7 @@ from lock_in_mode_api.training.plan_types import (
 from lock_in_mode_api.training.progression import Planned, Served, Target, serve, weight_step
 from lock_in_mode_api.training.routine import choose_routine
 from lock_in_mode_api.training.sessions import as_test_workout, build_block
+from lock_in_mode_api.training.swaps import replacement
 from lock_in_mode_api.training.templates import STRENGTH_KINDS
 
 
@@ -352,13 +354,15 @@ def _summary(workout: PlannedWorkout, comeback_week: int | None) -> WorkoutSumma
 
 def progresses(row: PlannedWorkoutExercise) -> bool:
     """Main-block strength work moves with the user's progress (ADR 0019). Warm-ups,
-    cardio, open test sets and rows swapped out mid-workout (ADR 0020) keep their numbers."""
+    cardio, open test sets, rows swapped out mid-workout (ADR 0020) and numbers they typed for
+    one workout (ADR 0057) stay as they are."""
     return (
         row.part == WorkoutPart.MAIN
         and row.reps_in_reserve is not None
         and not row.is_test
         and not row.is_burnout  # a finisher is as many as they can (ADR 0050)
         and not row.swapped_out
+        and not row.typed  # one-off numbers of their own (ADR 0057)
     )
 
 
@@ -410,20 +414,28 @@ def served(row: PlannedWorkoutExercise, workout: PlannedWorkout, target: Target 
     return serve(planned, target, circuit=workout.format == WorkoutFormat.CIRCUIT)
 
 
-def _exercise_read(
-    row: PlannedWorkoutExercise,
-    workout: PlannedWorkout,
-    last: dict[uuid.UUID, LastResult],
-    targets: dict[uuid.UUID, Target],
-    ease: comeback_rules.Ease | None = None,
-    timing: interval_rules.Timing | None = None,
+@dataclass(frozen=True)
+class Showing:
+    """What a workout's numbers depend on besides the plan: see `exercise_read`."""
+
+    last: dict[uuid.UUID, LastResult]
+    targets: dict[uuid.UUID, Target]
+    ease: comeback_rules.Ease | None = None
+    timing: interval_rules.Timing | None = None
+
+
+def exercise_read(
+    row: PlannedWorkoutExercise, workout: PlannedWorkout, showing: Showing
 ) -> PlannedExerciseRead:
     """Pending workouts show today's targets; done and skipped ones show what was saved.
 
     `ease`: the workout is a comeback workout (ADR 0021). Strength work is served lighter
     (the saved progress stays as it is), intervals and finishers a little easier.
     `timing`: the user's interval work and rest (ADR 0023), for HIIT and finisher rows.
+    Numbers they typed for this workout (ADR 0057) are shown as typed; only the suggested
+    weight still comes from their progress, lighter in a comeback.
     """
+    last, targets, ease, timing = showing.last, showing.targets, showing.ease, showing.timing
     pending = workout.status == WorkoutStatus.PENDING
     now = Served(row.sets, row.reps_min, row.reps_max, row.seconds, None)
     rest = row.rest_seconds
@@ -432,6 +444,8 @@ def _exercise_read(
         rest = timing.rest
     if pending and progresses(row):
         now = served(row, workout, targets.get(row.exercise_id))
+    elif pending and row.typed and row.exercise_id in targets:
+        now = replace(now, weight_kg=targets[row.exercise_id].weight_kg)
     previous = last.get(row.exercise_id)
     weight = now.weight_kg
     if weight is None and previous is not None and row.reps_in_reserve is not None:
@@ -449,6 +463,12 @@ def _exercise_read(
             ),
         )
         weight = now.weight_kg
+    elif pending and ease is not None and row.typed:
+        if weight is not None:
+            step = weight_step(
+                row.exercise.equipment, row.exercise.also_needs, row.exercise.movement_slot
+            )
+            weight = comeback_rules.eased_weight(weight, ease, step)
     elif (
         pending
         and ease is not None
@@ -533,19 +553,21 @@ async def last_results(
     }
 
 
-async def _detail(
+async def showing_for(
     session: AsyncSession,
     workout: PlannedWorkout,
     comeback: tuple[int, int] | None = None,
-) -> WorkoutDetail:
-    """`comeback`: (how many weeks its comeback lasts, its week) for a comeback workout."""
+    also: Collection[uuid.UUID] = (),
+) -> Showing:
+    """`comeback`: (how many weeks its comeback lasts, its week) for a comeback workout.
+    `also`: exercises that aren't in it (yet)."""
     found = (
         await session.execute(
             select(Plan.user_id, Plan.generated_from).where(Plan.id == workout.plan_id)
         )
     ).one()
     plan_user = found.user_id
-    exercise_ids = {row.exercise_id for row in workout.exercises}
+    exercise_ids = {row.exercise_id for row in workout.exercises} | set(also)
     last = await last_results(session, plan_user, exercise_ids)
     targets = await targets_of(session, plan_user, exercise_ids)
     ease = None
@@ -561,9 +583,18 @@ async def _detail(
             PlanAnswers.from_json(found.generated_from).level,
             comeback_eased=ease is not None and ease.effort_drop > 0,
         )
+    return Showing(last, targets, ease, timing)
+
+
+async def _detail(
+    session: AsyncSession,
+    workout: PlannedWorkout,
+    comeback: tuple[int, int] | None = None,
+) -> WorkoutDetail:
+    showing = await showing_for(session, workout, comeback)
     parts: dict[WorkoutPart, list[PlannedExerciseRead]] = {part: [] for part in WorkoutPart}
     for row in workout.exercises:  # already in position order
-        parts[row.part].append(_exercise_read(row, workout, last, targets, ease, timing))
+        parts[row.part].append(exercise_read(row, workout, showing))
     return WorkoutDetail(
         **_summary(workout, comeback[1] if comeback else None).model_dump(),
         plan_id=workout.plan_id,
@@ -696,7 +727,7 @@ async def next_block_number(session: AsyncSession, user_id: uuid.UUID) -> int:
     return (last or 0) + 1
 
 
-def _exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedWorkoutExercise]:
+def exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedWorkoutExercise]:
     parts: tuple[tuple[WorkoutPart, Sequence[PlannedExercise]], ...] = (
         (WorkoutPart.WARM_UP, workout.warm_up),
         (WorkoutPart.MAIN, workout.exercises),
@@ -720,6 +751,8 @@ def _exercise_rows(workout: Workout, ids: dict[str, uuid.UUID]) -> list[PlannedW
             is_test=e.test,
             skill_track=e.track,
             is_burnout=e.burnout,
+            typed=e.typed,
+            own_pick=e.own_pick,
         )
         for part, items in parts
         for position, e in enumerate(items, start=1)
@@ -752,6 +785,15 @@ async def finishers_for_build(session: AsyncSession, user_id: uuid.UUID) -> dict
     return dict(saved)
 
 
+async def kept_for_build(session: AsyncSession, user_id: uuid.UUID) -> customize.Kept:
+    """Workouts they changed for every week (ADR 0057), while Pro. Without Pro they stay
+    saved for later."""
+    saved = await session.scalar(select(Profile.kept_workouts).where(Profile.user_id == user_id))
+    if not saved or not await pro_service.is_pro(session, user_id):
+        return {}
+    return customize.kept_from_json(saved)
+
+
 async def focus_for_new_block(session: AsyncSession, user_id: uuid.UUID) -> Focus | None:
     """A new block's focus (ADR 0046): the one they picked, while Pro. Without Pro the block
     is built balanced and the pick stays saved for later."""
@@ -774,12 +816,14 @@ class WeekBuilder:
         excluded: frozenset[str],
         tracks: Sequence[tuple[SkillTrack, str]],
         finishers: dict[str, str],
+        kept: customize.Kept,
     ) -> None:
         self.answers = PlanAnswers.from_json(plan.generated_from)
         self.ids = {exercise.slug: exercise.id for exercise in library}
         self._plan, self._library = plan, library
         self._rungs, self._excluded = rungs, excluded
         self._tracks, self._finishers = tracks, finishers
+        self._kept = kept
 
     @classmethod
     async def load(cls, session: AsyncSession, plan: Plan) -> "WeekBuilder":
@@ -791,12 +835,19 @@ class WeekBuilder:
             await excluded_of(session, user_id),
             await tracks_for_build(session, user_id),
             await finishers_for_build(session, user_id),
+            await kept_for_build(session, user_id),
         )
 
     def build(
-        self, week: fit_rules.FittedWeek, *, recovery: bool = False, with_test: bool = False
+        self,
+        week: fit_rules.FittedWeek,
+        *,
+        recovery: bool = False,
+        with_test: bool = False,
+        plain: bool = False,
     ) -> list[Workout]:
-        """`recovery`: the block's lighter week. `with_test`: the strength test is still to do."""
+        """`recovery`: the block's lighter week. `with_test`: the strength test is still to do.
+        `plain`: without the workouts they changed for every week (ADR 0057)."""
         routine = fit_rules.week(self.answers, week.workouts, week.split, week.trained)
         block = build_block(
             self.answers,
@@ -812,10 +863,17 @@ class WeekBuilder:
             tracks=self._tracks,
             finishers=self._finishers,
         )
-        return block[0]
+        if plain or not self._kept:
+            return block[0]
+        picker = Picker(
+            self.answers, self._library, self._plan.block_number, self._rungs, self._excluded
+        )
+        return [
+            customize.apply(w, self._kept, self.answers, picker, self._library) for w in block[0]
+        ]
 
     def rows(self, workout: Workout) -> list[PlannedWorkoutExercise]:
-        return _exercise_rows(workout, self.ids)
+        return exercise_rows(workout, self.ids)
 
 
 async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnswers) -> Plan:
@@ -825,6 +883,8 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
     # Their own split is Lock In Pro, checked when the block is built (ADR 0047).
     routine = choose_routine(answers, own_split=await pro_service.is_pro(session, user_id))
     focus = await focus_for_new_block(session, user_id)
+    rungs = await rungs_of(session, user_id)
+    excluded = await excluded_of(session, user_id)
     block = build_block(
         answers,
         routine,
@@ -833,12 +893,16 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
         first_block=await test_still_needed(session, user_id),
         block_number=block_number,
         recovery_week=True,
-        rungs=await rungs_of(session, user_id),
-        excluded=await excluded_of(session, user_id),
+        rungs=rungs,
+        excluded=excluded,
         focus=focus,
         tracks=await tracks_for_build(session, user_id),
         finishers=await finishers_for_build(session, user_id),
     )
+    kept = await kept_for_build(session, user_id)
+    if kept:
+        picker = Picker(answers, library, block_number, rungs, excluded)
+        block = [[customize.apply(w, kept, answers, picker, library) for w in wk] for wk in block]
     ids = {exercise.slug: exercise.id for exercise in library}
     workouts = [
         PlannedWorkout(
@@ -851,7 +915,7 @@ async def _add_plan(session: AsyncSession, user_id: uuid.UUID, answers: PlanAnsw
             recovery=workout.recovery,
             main_minutes=workout.main_minutes,
             total_minutes=workout.total_minutes,
-            exercises=_exercise_rows(workout, ids),
+            exercises=exercise_rows(workout, ids),
         )
         for position, (week_number, workout) in enumerate(
             ((n, w) for n, week in enumerate(block, start=1) for w in week), start=1
@@ -1013,7 +1077,7 @@ async def replace_if_answers_changed(session: AsyncSession, profile: Profile) ->
 # --- the queue ------------------------------------------------------------------------
 
 
-def _as_planned(row: PlannedWorkoutExercise) -> PlannedExercise:
+def as_planned(row: PlannedWorkoutExercise) -> PlannedExercise:
     exercise = row.exercise
     return PlannedExercise(
         slug=exercise.slug,
@@ -1031,6 +1095,8 @@ def _as_planned(row: PlannedWorkoutExercise) -> PlannedExercise:
         test=row.is_test,
         track=row.skill_track,
         burnout=row.is_burnout,
+        typed=row.typed,
+        own_pick=row.own_pick,
     )
 
 
@@ -1048,6 +1114,7 @@ async def _move_test(session: AsyncSession, plan: Plan, skipped: PlannedWorkout)
         and w.status == WorkoutStatus.PENDING
         and w.kind in STRENGTH_KINDS
         and not w.recovery
+        and not w.edited  # they made that one themselves (ADR 0057)
     ]
     if not candidates:
         return
@@ -1063,7 +1130,7 @@ async def _move_test(session: AsyncSession, plan: Plan, skipped: PlannedWorkout)
     for workout_id in candidates:
         target = await load_workout(session, plan.user_id, workout_id, lock=True)
         main = [row for row in target.exercises if row.part == WorkoutPart.MAIN]
-        marked = as_test_workout([_as_planned(row) for row in main], picker)
+        marked = as_test_workout([as_planned(row) for row in main], picker)
         if not any(new.test for new in marked):
             continue
         for row, new in zip(main, marked, strict=True):
@@ -1098,6 +1165,48 @@ async def skip_workout(
     await note_block_complete(session, user_id)
     await session.commit()
     return await get_current_plan(session, user_id)
+
+
+async def set_exercises(
+    session: AsyncSession, workout: PlannedWorkout, new: Workout, ids: dict[str, uuid.UUID]
+) -> None:
+    """Put `new` in this saved workout. Old rows go first: (workout, part, position) is
+    unique, so inserting the new rows before the DELETE would clash."""
+    workout.exercises = []
+    await session.flush()
+    workout.exercises = exercise_rows(new, ids)
+    workout.main_minutes = new.main_minutes
+    workout.total_minutes = new.total_minutes
+
+
+async def _without_hurting(
+    session: AsyncSession, workout: PlannedWorkout, library: Sequence[Exercise], picker: Picker
+) -> bool:
+    """A workout they changed keeps everything but what they swapped out since (ADR 0020):
+    that gets the best stand-in, or goes. False: nothing of its main block would be left."""
+    by_id = {e.id: e for e in library}
+    by_slug = {e.slug: e for e in library}
+    used = {by_id[row.exercise_id].slug for row in workout.exercises}
+    stand_ins: dict[uuid.UUID, Exercise | None] = {}
+    for row in workout.exercises:
+        old = by_id[row.exercise_id]
+        if old.slug not in picker.excluded:
+            continue
+        found = replacement(picker, old, used)
+        stand_ins[row.id] = None if found is None else by_slug[found.slug]
+        used |= {found.slug} if found is not None else set()
+    main = [r for r in workout.exercises if r.part == WorkoutPart.MAIN]
+    if all(r.id in stand_ins and stand_ins[r.id] is None for r in main):
+        return False
+    for row in list(workout.exercises):
+        if row.id not in stand_ins:
+            continue
+        stand_in = stand_ins[row.id]
+        if stand_in is None:
+            await session.delete(row)
+        else:
+            row.exercise_id = stand_in.id
+    return True
 
 
 async def rebuild_pending(
@@ -1159,11 +1268,17 @@ async def rebuild_pending(
     rebuilt = [workout for week in block for workout in week]
     ids = {exercise.slug: exercise.id for exercise in library}
     picker = Picker(answers, library, plan.block_number, rungs, excluded)
+    kept = await kept_for_build(session, user_id)
     builder = await WeekBuilder.load(session, plan) if any(w.fitted for w in workouts) else None
     for workout in workouts:
+        if workout.edited and await _without_hurting(session, workout, library, picker):
+            continue  # changed by hand: it stays as they made it (ADR 0057)
+        workout.edited = False
         if workout.fitted is not None and builder is not None:  # a week that fits (ADR 0055)
             week = fit_rules.FittedWeek.from_json(workout.fitted)
-            new = builder.build(week, recovery=workout.recovery)[workout.fitted["index"]]
+            new = builder.build(week, recovery=workout.recovery, plain=True)[
+                workout.fitted["index"]
+            ]
         else:
             new = rebuilt[(workout.built_as or workout.position) - 1]
         if new.kind != workout.kind:  # can't happen with the same answers; never guess
@@ -1173,10 +1288,6 @@ async def rebuild_pending(
             # (ADR 0050) in it.
             plain = [e for e in new.exercises if e.track is None and not e.burnout]
             new = replace(new, exercises=tuple(as_test_workout(plain, picker)))
-        # Old rows go first: (workout, part, position) is unique, so inserting the new
-        # rows before the DELETE would clash.
-        workout.exercises = []
-        await session.flush()
-        workout.exercises = _exercise_rows(new, ids)
-        workout.main_minutes = new.main_minutes
-        workout.total_minutes = new.total_minutes
+        else:
+            new = customize.apply(new, kept, answers, picker, library)
+        await set_exercises(session, workout, new, ids)

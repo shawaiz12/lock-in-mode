@@ -223,6 +223,8 @@ class PlannedExercise:
     test: bool = False  # first workout: open target, places the user on the ladder
     track: SkillTrack | None = None  # a skill track's practice sets (ADR 0048)
     burnout: bool = False  # a finisher: as many good reps as they can (ADR 0050)
+    typed: bool = False  # reps or seconds they set for this workout only (ADR 0057)
+    own_pick: bool = False  # an exercise they chose themselves (ADR 0057)
 
 
 @dataclass(frozen=True)
