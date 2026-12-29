@@ -5,7 +5,7 @@
 import app from '../app.json';
 import eas from '../eas.json';
 
-const fs = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8'): string }>('fs');
+const fs = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8' | 'latin1'): string }>('fs');
 const path = jest.requireActual<{ join(...parts: string[]): string }>('path');
 declare const __dirname: string;
 
@@ -16,6 +16,37 @@ it('the app id is the one on Google Play: it can never change after the first up
 it('the Google library’s plugin stays out: without Firebase or an iPhone client id it stops the build', () => {
   const names = (app.expo.plugins as (string | unknown[])[]).map((p) => (Array.isArray(p) ? p[0] : p));
   expect(names).not.toContain('react-native-nitro-google-signin');
+});
+
+it('asks for nothing it doesn’t use: people see the list on Google Play (ADR 0059)', () => {
+  // Expo's template adds all three. Drawing over other apps is only for the developer's red
+  // error box; the storage ones are for old ways of saving files, and we use the share sheet.
+  for (const extra of ['SYSTEM_ALERT_WINDOW', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']) {
+    expect(app.expo.android.blockedPermissions).toContain(`android.permission.${extra}`);
+  }
+});
+
+it('Android doesn’t copy the training data to Google Drive: the privacy policy names every copy', () => {
+  expect(app.expo.android.allowBackup).toBe(false);
+});
+
+it('every icon is there, in the size Android and iPhone want (art/brand/export_icons.py)', () => {
+  const plugin = <T,>(name: string) =>
+    (app.expo.plugins as (string | [string, T])[]).find((p): p is [string, T] => Array.isArray(p) && p[0] === name)?.[1];
+  const { android } = app.expo;
+  // Without its own, a notification shows a plain square and the splash Expo's white grid.
+  const icons: [string | undefined, number][] = [
+    [app.expo.icon, 1024],
+    [android.adaptiveIcon.foregroundImage, 1024],
+    [android.adaptiveIcon.monochromeImage, 1024],
+    [plugin<{ image: string }>('expo-splash-screen')?.image, 1024],
+    [plugin<{ icon: string }>('expo-notifications')?.icon, 96],
+  ];
+  for (const [file, size] of icons) {
+    const png = fs.readFileSync(path.join(__dirname, '..', file ?? 'not set'), 'latin1');
+    const side = (at: number) => [0, 1, 2, 3].reduce((n, i) => n * 256 + png.charCodeAt(at + i), 0);
+    expect([file, side(16), side(20)]).toEqual([file, size, size]);
+  }
 });
 
 it('every kind of build talks to the hosted API, over https', () => {
