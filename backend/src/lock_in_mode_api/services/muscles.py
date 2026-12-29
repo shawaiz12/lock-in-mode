@@ -106,11 +106,13 @@ async def read_bests(session: AsyncSession, user_id: uuid.UUID) -> BestsRead:
             WorkoutSession.finished_at,
             SetLog.session_id,
             PlannedWorkoutExercise.exercise_id,
+            Exercise.slug,
             SetLog.weight_kg,
             SetLog.reps,
             SetLog.seconds,
         )
         .join(PlannedWorkoutExercise, PlannedWorkoutExercise.id == SetLog.planned_exercise_id)
+        .join(Exercise, Exercise.id == PlannedWorkoutExercise.exercise_id)
         .join(WorkoutSession, WorkoutSession.id == SetLog.session_id)
         .where(
             WorkoutSession.user_id == user_id,
@@ -123,9 +125,7 @@ async def read_bests(session: AsyncSession, user_id: uuid.UUID) -> BestsRead:
     for _, same_moment in groupby(rows, key=lambda r: r.finished_at):
         workouts: dict[uuid.UUID, dict[str, list[best_rules.SetValues]]] = defaultdict(dict)
         for row in same_moment:
-            values = best_rules.SetValues(
-                None if row.weight_kg is None else float(row.weight_kg), row.reps, row.seconds
-            )
+            values = best_rules.logged(row.slug, row.weight_kg, row.reps, row.seconds)
             workouts[row.session_id].setdefault(str(row.exercise_id), []).append(values)
         batches.append(list(workouts.values()))
     return BestsRead(total=best_rules.count_bests(batches))

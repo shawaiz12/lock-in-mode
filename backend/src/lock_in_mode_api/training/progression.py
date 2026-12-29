@@ -10,7 +10,7 @@ the new target and what changed:
 - **Double progression:** the top of the rep range on every set → one step up, reps start
   at the bottom again. Weights: one step heavier. Bodyweight: one extra set, then the
   harder move (home only: the next rung of the ladder). Holds: +5 s up to 60 s, then the
-  harder move.
+  harder move. Assisted machines: one step less help (ADR 0058).
 - **"Too easy" once:** aim 2 reps higher next time (holds: +5 s). **"Too hard" once:** no
   step up; repeat the same targets.
 - **First set 3+ reps short** (holds: 10 s short) in two workouts of it running: one step
@@ -104,6 +104,7 @@ class Move:
     `harder_rung` / `easier_rung`: the next difficulty up or down this user's ladder for
     this movement (home, bodyweight); None in the gym, for weights, or at the end of it.
     `can_change_sets`: False in a circuit, where every exercise shares the rounds.
+    `assisted`: the weight is the machine's help (ADR 0058), so harder means less of it.
     """
 
     timed: bool
@@ -111,6 +112,7 @@ class Move:
     harder_rung: int | None = None
     easier_rung: int | None = None
     can_change_sets: bool = True
+    assisted: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,6 +204,13 @@ def step_up(move: Move, target: Target, served: Served, weight: float | None) ->
         if _can_add_a_set(move, target):
             return Step(replace(fresh, set_change=target.set_change + 1), C.EXTRA_SET)
         return Step(fresh)
+    if weight is not None and move.assisted:
+        if weight > move.weight_step:
+            less = replace(fresh, weight_kg=weight - move.weight_step, set_change=0)
+            return Step(less, C.LESS_HELP)
+        if _can_add_a_set(move, target):  # the last pin of help
+            return Step(replace(fresh, set_change=target.set_change + 1), C.EXTRA_SET)
+        return Step(fresh)
     if weight is not None:
         if target.weight_kg is not None and weight < target.weight_kg:
             if _can_add_a_set(move, target):  # stayed lighter than suggested, and got there
@@ -229,6 +238,8 @@ def step_back(move: Move, target: Target, served: Served, weight: float | None) 
         held = served.seconds or 0
         if held - HOLD_STEP_BACK >= HOLD_FLOOR:
             return Step(replace(fresh, seconds=held - HOLD_STEP_BACK), C.SHORTER_HOLD)
+    elif weight is not None and move.assisted:
+        return Step(replace(fresh, weight_kg=weight + move.weight_step), C.MORE_HELP)
     elif weight is not None:
         lighter = min(weight - move.weight_step, _round_down(weight * STEP_BACK_SHARE))
         if lighter > 0:
@@ -264,11 +275,14 @@ def fell_short(move: Move, served: Served, first: Logged) -> bool:
     return served.reps_min is not None and (first.reps or 0) <= served.reps_min - SHORT_REPS
 
 
-def working_weight(target: Target, logged: Mapping[int, Logged]) -> float | None:
-    """The lightest weight they logged (to be safe), else the suggested one, else None."""
+def working_weight(
+    target: Target, logged: Mapping[int, Logged], *, assisted: bool = False
+) -> float | None:
+    """The easiest weight they logged (to be safe): the lightest, or the most help on an
+    assisted machine. Else the suggested one, else None."""
     weights = [s.weight_kg for s in logged.values() if s.weight_kg]
     if weights:
-        return min(weights)
+        return max(weights) if assisted else min(weights)
     return target.weight_kg
 
 
@@ -283,7 +297,7 @@ def after_workout(
     by set number. Nothing logged: nothing learned, only a "too easy" nudge applies.
     """
     target = target or Target()
-    weight = working_weight(target, logged) if not move.timed else None
+    weight = None if move.timed else working_weight(target, logged, assisted=move.assisted)
     first = logged.get(1)
     if first is not None:
         runs = target.short_runs + 1 if fell_short(move, served, first) else 0

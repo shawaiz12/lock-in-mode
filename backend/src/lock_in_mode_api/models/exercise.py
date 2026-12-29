@@ -24,6 +24,7 @@ from lock_in_mode_api.models.enums import (
     MovementSlot,
     MuscleGroup,
 )
+from lock_in_mode_api.training.exercise_rules import ASSISTED
 
 exercise_alternatives = Table(
     "exercise_alternatives",
@@ -83,6 +84,12 @@ class Exercise(Base):
     harder_variant_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("exercises.id", ondelete="SET NULL"), unique=True
     )
+
+    @property
+    def assisted(self) -> bool:
+        """The weight logged is the machine's help, not something lifted (ADR 0058)."""
+        return self.slug in ASSISTED
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

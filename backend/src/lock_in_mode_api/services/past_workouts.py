@@ -17,6 +17,7 @@ from sqlalchemy import Integer, Select, cast, func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import (
+    Exercise,
     ExerciseTarget,
     Plan,
     PlannedWorkout,
@@ -36,6 +37,7 @@ from lock_in_mode_api.schemas.past_workouts import (
 )
 from lock_in_mode_api.services import bests as bests_service
 from lock_in_mode_api.services import plans as plan_service
+from lock_in_mode_api.training.exercise_rules import ASSISTED
 from lock_in_mode_api.training.plan_types import is_weighted
 from lock_in_mode_api.training.progression import weight_step
 
@@ -64,11 +66,16 @@ def _finished(user_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
             PlannedWorkout.week,
             Plan.block_number,
             func.count(SetLog.id).label("sets"),
-            func.coalesce(func.sum(SetLog.weight_kg * cast(SetLog.reps, Integer)), 0).label(
-                "volume"
-            ),
+            func.coalesce(
+                func.sum(SetLog.weight_kg * cast(SetLog.reps, Integer)).filter(
+                    Exercise.slug.not_in(ASSISTED)  # help isn't weight lifted (ADR 0058)
+                ),
+                0,
+            ).label("volume"),
         )
         .join(SetLog, SetLog.session_id == WorkoutSession.id)
+        .join(PlannedWorkoutExercise, PlannedWorkoutExercise.id == SetLog.planned_exercise_id)
+        .join(Exercise, Exercise.id == PlannedWorkoutExercise.exercise_id)
         .join(PlannedWorkout, PlannedWorkout.id == WorkoutSession.planned_workout_id)
         .join(Plan, Plan.id == PlannedWorkout.plan_id)
         .where(WorkoutSession.user_id == user_id, WorkoutSession.finished_at.is_not(None))
@@ -178,13 +185,15 @@ async def read_one(
 # --- fixing a number ------------------------------------------------------------------------
 
 
-async def _lightest(
+async def _easiest(
     session: AsyncSession, session_id: uuid.UUID, row: PlannedWorkoutExercise
 ) -> float | None:
-    """What progression works from (ADR 0019): the lightest planned set with a weight.
+    """What progression works from (ADR 0019): the lightest planned set with a weight, or
+    the most help on an assisted machine (ADR 0058).
     Extra sets don't count: an easy last set isn't what they lift."""
+    easiest = func.max if row.exercise.assisted else func.min
     found = await session.scalar(
-        select(func.min(SetLog.weight_kg)).where(
+        select(easiest(SetLog.weight_kg)).where(
             SetLog.session_id == session_id,
             SetLog.planned_exercise_id == row.id,
             SetLog.set_number <= row.sets,
@@ -254,13 +263,13 @@ async def fix_set(
         raise SetNotLoggedError
     workout = await plan_service.load_workout(session, user_id, workout_id)
     row = next(r for r in workout.exercises if r.id == planned_exercise_id)
-    before = await _lightest(session, workout_session.id, row)
+    before = await _easiest(session, workout_session.id, row)
     await session.execute(
         update(SetLog)
         .where(SetLog.id == log.id)
         .values(**values.model_dump(), logged_at=SetLog.logged_at)
     )
-    after = await _lightest(session, workout_session.id, row)
+    after = await _easiest(session, workout_session.id, row)
     if (
         after != before
         and plan_service.progresses(row)

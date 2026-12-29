@@ -15,6 +15,10 @@ GYM_KIT = frozenset({Equipment.DUMBBELLS, Equipment.PULL_UP_BAR, Equipment.GYM})
 # Jumping and pounding: out for low-intensity plans and the quiet track (KB section 2).
 HIGH_IMPACT = frozenset({Impact.MEDIUM, Impact.HIGH})
 
+# The kg on these machines is help, not load (ADR 0058): less is harder. A test checks each
+# slug exists.
+ASSISTED = frozenset({"assisted-pull-up-machine"})
+
 
 class UserSetup(Protocol):
     """The profile answers these rules read. Profile rows fit."""

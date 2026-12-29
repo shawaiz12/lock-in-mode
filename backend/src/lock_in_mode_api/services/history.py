@@ -49,6 +49,7 @@ async def _sets(session: AsyncSession, user_id: uuid.UUID, *where: Any) -> list[
     rows = await session.execute(
         select(
             PlannedWorkoutExercise.exercise_id,
+            Exercise.slug,
             SetLog.session_id,
             WorkoutSession.finished_at,
             Plan.block_number,
@@ -57,6 +58,7 @@ async def _sets(session: AsyncSession, user_id: uuid.UUID, *where: Any) -> list[
             SetLog.seconds,
         )
         .join(PlannedWorkoutExercise, PlannedWorkoutExercise.id == SetLog.planned_exercise_id)
+        .join(Exercise, Exercise.id == PlannedWorkoutExercise.exercise_id)
         .join(WorkoutSession, WorkoutSession.id == SetLog.session_id)
         .join(PlannedWorkout, PlannedWorkout.id == WorkoutSession.planned_workout_id)
         .join(Plan, Plan.id == PlannedWorkout.plan_id)
@@ -74,9 +76,7 @@ async def _sets(session: AsyncSession, user_id: uuid.UUID, *where: Any) -> list[
 
 
 def _values(row: Any) -> best_rules.SetValues:
-    return best_rules.SetValues(
-        None if row.weight_kg is None else float(row.weight_kg), row.reps, row.seconds
-    )
+    return best_rules.logged(row.slug, row.weight_kg, row.reps, row.seconds)
 
 
 def _workouts_by_exercise(rows: list[Any]) -> dict[uuid.UUID, list[rules.WorkoutSets]]:

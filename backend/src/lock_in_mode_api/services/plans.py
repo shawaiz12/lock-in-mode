@@ -461,6 +461,7 @@ def exercise_read(
             weight_step=weight_step(
                 exercise.equipment, exercise.also_needs, exercise.movement_slot
             ),
+            assisted=exercise.assisted,
         )
         weight = now.weight_kg
     elif pending and ease is not None and row.typed:
@@ -468,7 +469,10 @@ def exercise_read(
             step = weight_step(
                 row.exercise.equipment, row.exercise.also_needs, row.exercise.movement_slot
             )
-            weight = comeback_rules.eased_weight(weight, ease, step)
+            easier = (
+                comeback_rules.eased_help if row.exercise.assisted else comeback_rules.eased_weight
+            )
+            weight = easier(weight, ease, step)
     elif (
         pending
         and ease is not None

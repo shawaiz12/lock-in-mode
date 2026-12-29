@@ -7,6 +7,7 @@ finished BEFORE", the same one best per exercise per workout, weight first.
 
 Each exercise is drawn by one measure, picked from everything ever logged for it:
 - weight: it was ever lifted with a weight → the heaviest set of each workout;
+- help: an assisted machine → the least help in each workout (less is better);
 - reps: done without weight → the most reps in one set;
 - seconds: a hold → the longest hold.
 """
@@ -36,7 +37,7 @@ class Point:
     finished_at: datetime
     value: float  # the workout's top set, in the exercise's measure
     sets: int
-    # All the work in the measure: kg × reps (weight), every rep (reps), every second (holds).
+    # All the work in the measure: kg × reps (weight), every rep (reps, help), every second.
     volume: float
 
 
@@ -66,6 +67,8 @@ def measure_of(workouts: Iterable[WorkoutSets]) -> Measure | None:
     sets = [s for w in workouts for s in w.sets]
     if any(s.weight_kg is not None for s in sets):
         return "weight"
+    if any(s.help_kg is not None for s in sets):
+        return "help"
     if any(s.reps is not None for s in sets):
         return "reps"
     if any(s.seconds is not None for s in sets):
@@ -77,6 +80,8 @@ def value_of(best: Best, measure: Measure) -> float | None:
     match measure:
         case "weight":
             return best.weight_kg
+        case "help":
+            return best.help_kg
         case "reps":
             return None if best.reps is None else float(best.reps)
         case "seconds":
@@ -87,6 +92,8 @@ def _volume(sets: Iterable[SetValues], measure: Measure) -> float:
     match measure:
         case "weight":
             return sum(s.weight_kg * s.reps for s in sets if s.weight_kg is not None and s.reps)
+        case "help":  # nothing is lifted but themselves: every rep
+            return float(sum(s.reps for s in sets if s.help_kg is not None and s.reps))
         case "reps":
             return float(sum(s.reps for s in sets if s.weight_kg is None and s.reps))
         case "seconds":
