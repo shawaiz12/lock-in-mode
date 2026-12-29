@@ -240,6 +240,8 @@ is there, add a second Android client with the SHA-1 from Play Console → App s
 A new build is needed only when a native package changes. Everything else reloads as before.
 
 ## 10. What Google Play asks for (ADR 0052)
+- **Terms of service** (asked for with the trader status, App content): `https://lockinmode.org/terms`.
+  Changing them: `web/terms.html` AND `TERMS_UPDATED`.
 - **Privacy policy:** `https://lockinmode.org/privacy`. **Delete account URL:**
   `https://lockinmode.org/delete-account`. Both show `CONTACT_EMAIL` (default
   modelockin18@gmail.com).

@@ -130,14 +130,17 @@ async def waitlist_page(request: Request) -> HTMLResponse:
 
 # When the privacy policy last changed: change it with the words.
 PRIVACY_UPDATED = "22 December 2026"
+# The same for the terms (ADR 0058).
+TERMS_UPDATED = "29 December 2026"
 
 
-def _document(name: str) -> HTMLResponse:
+def _document(name: str, updated: str = PRIVACY_UPDATED) -> HTMLResponse:
     """A page of text (ADR 0052), locked down like the waitlist page."""
     page = _template(name).substitute(
         version=html.escape(settings.app_version, quote=True),
         email=html.escape(settings.contact_email, quote=True),
-        updated=PRIVACY_UPDATED,
+        updated=updated,
+        trial_days=str(settings.pro_trial_days),
         grace=str(DELETION_GRACE_DAYS),
         guest_days=str(settings.guest_refresh_token_ttl_days),
     )
@@ -147,6 +150,11 @@ def _document(name: str) -> HTMLResponse:
 @router.get("/privacy", response_class=HTMLResponse)
 async def privacy_page() -> HTMLResponse:
     return _document("privacy.html")
+
+
+@router.get("/terms", response_class=HTMLResponse)
+async def terms_page() -> HTMLResponse:
+    return _document("terms.html", TERMS_UPDATED)
 
 
 @router.get("/delete-account", response_class=HTMLResponse)

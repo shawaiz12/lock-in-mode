@@ -1,4 +1,4 @@
-"""The privacy policy and "delete my account" pages, and deleting with Google without the
+"""The privacy policy, terms and "delete my account" pages, and deleting with Google without the
 app (ADR 0052)."""
 
 import re
@@ -104,7 +104,7 @@ async def test_signing_in_still_cancels(client: AsyncClient, google_id_token: Ma
 # --- the pages ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/privacy", "/delete-account"])
+@pytest.mark.parametrize("path", ["/privacy", "/terms", "/delete-account"])
 async def test_the_pages_are_public_locked_down_and_complete(
     client: AsyncClient, path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -135,6 +135,28 @@ async def test_the_policy_says_what_google_play_asks_for(client: AsyncClient) ->
     assert "about 365 days after you last used the app" in page
 
 
+async def test_the_terms_say_what_people_must_know_before_they_pay_or_train(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "pro_trial_days", 9)
+    page = (await client.get("/terms")).text
+
+    assert "<h1>Terms of service</h1>" in page
+    assert f"Last updated {site.TERMS_UPDATED}" in page
+    for said in (
+        "This is not medical advice.",
+        "Stop at once",
+        "at least 13",
+        "It renews by itself.",
+        "9 days on the yearly plan",
+        "Payments &amp; subscriptions",
+        "ask for a refund there",
+        "The law of Pakistan",
+    ):
+        assert said in page
+    assert 'href="/privacy"' in page
+
+
 async def test_the_delete_page_offers_a_way_without_the_app(client: AsyncClient) -> None:
     page = (await client.get("/delete-account")).text
 
@@ -144,15 +166,17 @@ async def test_the_delete_page_offers_a_way_without_the_app(client: AsyncClient)
     assert "What is deleted" in page
 
 
-@pytest.mark.parametrize("path", ["/privacy", "/delete-account"])
-async def test_both_say_that_deleting_doesnt_cancel_pro(client: AsyncClient, path: str) -> None:
+@pytest.mark.parametrize("path", ["/privacy", "/terms", "/delete-account"])
+async def test_they_all_say_that_deleting_doesnt_cancel_pro(client: AsyncClient, path: str) -> None:
     """Google keeps charging someone who only deletes the account (ADR 0054)."""
     assert "doesn&rsquo;t cancel" in (await client.get(path)).text
 
 
-async def test_the_home_page_links_both(client: AsyncClient) -> None:
-    page = (await client.get("/")).text
-    assert 'href="/privacy"' in page and 'href="/delete-account"' in page
+@pytest.mark.parametrize("path", ["/", "/privacy", "/terms", "/delete-account"])
+async def test_every_page_links_all_three(client: AsyncClient, path: str) -> None:
+    footer = (await client.get(path)).text.split('<footer class="foot">')[1]
+    for page in ("/privacy", "/terms", "/delete-account"):
+        assert f'href="{page}"' in footer
 
 
 def test_a_new_table_means_reading_the_policy_again() -> None:
