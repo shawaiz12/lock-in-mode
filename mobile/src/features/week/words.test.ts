@@ -53,6 +53,13 @@ it('new bests read as real progress', () => {
   expect(newBestLine({ exercise: { ...ex, name: 'Plank' }, kind: 'seconds', value: 50, previous: 45 })).toBe(
     'New best: Plank 50 s',
   );
+  const machine = { ...ex, name: 'Assisted pull-up machine' };
+  expect(newBestLine({ exercise: machine, kind: 'help', value: 35, previous: 40 })).toBe(
+    'New best: Assisted pull-up machine, only 35 kg help',
+  );
+  expect(newBestLine({ exercise: machine, kind: 'help', value: 0, previous: 5 })).toBe(
+    'New best: Assisted pull-up machine with no help',
+  );
 });
 
 it('the finish screen says so only when this workout kept the week', () => {

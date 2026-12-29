@@ -12,7 +12,8 @@
  *   Pro and progress  free or Pro, managing the subscription (ADR 0054), "Your progress"
  *   Training        the reminder, the sound check
  *   Sound and feel  rest beep and vibration switches (this phone only)
- *   Your data       "Share usage data", "Download my data", the privacy policy, "Delete account"
+ *   Your data       "Share usage data", "Download my data", the privacy policy and terms,
+ *                   "Delete account"
  *
  * The account card holds "Sign in with Google" for a guest (ADR 0051). "Sign out" shows only
  * for a Google account on an app that can sign back in: a guest who signed out could never
@@ -32,6 +33,7 @@ import { settingsValue } from '@/features/focus/words';
 import { routineLabel } from '@/features/plan/format';
 import { settingsValue as tracksValue } from '@/features/tracks/words';
 import { buddyName } from '@/features/buddy/words';
+import { PRIVACY_URL, TERMS_URL } from '@/features/legal/links';
 import { cleanName } from '@/features/onboarding/flow';
 import { passLine } from '@/features/pro/words';
 import { accountLine, deleteWords, SIGN_OUT, STILL_CHARGED } from '@/features/sign-in/words';
@@ -67,8 +69,6 @@ import { FoundingTag } from '@/ui/shop';
 import { WardrobeSheet } from '@/ui/wardrobe';
 import { ReminderRows } from '@/ui/week';
 
-/** Google Play wants the policy inside the app too (ADR 0052). */
-const PRIVACY_URL = 'https://lockinmode.org/privacy';
 
 export default function Settings() {
   const styles = useStyles();
@@ -252,6 +252,7 @@ export default function Settings() {
           <Row title="Sign out" value="Asks first" onPress={() => setLeaving(true)} />
         ) : null}
         <Row title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} />
+        <Row title="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
         <Row
           title="Delete account"
           value="Asks first"

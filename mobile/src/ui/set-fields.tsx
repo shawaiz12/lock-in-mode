@@ -11,12 +11,15 @@ export function SetFields({
   onChange,
   show,
   kgStep,
+  assisted = false,
   startReps = 0,
 }: {
   entry: Entry;
   onChange: (entry: Entry) => void;
   show: { reps: boolean; weight: boolean; seconds: boolean };
   kgStep: number;
+  /** The kg is the machine's help, not weight lifted (ADR 0058). */
+  assisted?: boolean;
   /** Where the first + starts when no reps are filled in yet. */
   startReps?: number;
 }) {
@@ -33,7 +36,7 @@ export function SetFields({
       ) : null}
       {show.weight ? (
         <Stepper
-          label="Weight"
+          label={assisted ? 'Help' : 'Weight'}
           unit="kg"
           value={entry.weight_kg}
           onStep={(d) => onChange({ ...entry, weight_kg: step(entry.weight_kg, d * kgStep) })}

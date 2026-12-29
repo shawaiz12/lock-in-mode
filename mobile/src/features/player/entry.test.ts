@@ -128,6 +128,8 @@ describe('words', () => {
 
   it('says what one tap will log', () => {
     expect(entryText({ reps: 10, weight_kg: 20, seconds: null })).toBe('10 reps · 20 kg');
+    expect(entryText({ reps: 10, weight_kg: 20, seconds: null }, true)).toBe('10 reps · 20 kg help');
+    expect(entryText({ reps: 10, weight_kg: 0, seconds: null }, true)).toBe('10 reps · no help');
     expect(entryText({ reps: 1, weight_kg: null, seconds: null })).toBe('1 rep');
     expect(entryText({ reps: null, weight_kg: null, seconds: 90 })).toBe('1 min 30 s');
   });

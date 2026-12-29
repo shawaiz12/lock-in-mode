@@ -131,13 +131,13 @@ function Exercise({ exercise, onEdit }: { exercise: PastExercise; onEdit: (set: 
         <Pressable
           key={set.set_number}
           accessibilityRole="button"
-          accessibilityLabel={`${name}, set ${set.set_number}: ${setText(set)}`}
+          accessibilityLabel={`${name}, set ${set.set_number}: ${setText(set, exercise.exercise.assisted)}`}
           accessibilityHint="Fix a wrong number"
           onPress={() => onEdit(set)}
           style={({ pressed }) => [styles.set, pressed && styles.down]}
         >
           <Text style={one ? styles.name : styles.setName}>{one ? name : `Set ${set.set_number}`}</Text>
-          <Text style={styles.value}>{setText(set)}</Text>
+          <Text style={styles.value}>{setText(set, exercise.exercise.assisted)}</Text>
         </Pressable>
       ))}
     </View>
@@ -170,8 +170,14 @@ function FixSheet({ workoutId, editing, onClose }: { workoutId: string; editing:
   return (
     <Sheet visible onClose={onClose}>
       <Title>{exercise.exercise.name}</Title>
-      <Body muted>{`Set ${set.set_number}: ${setText(set)}`}</Body>
-      <SetFields entry={entry} onChange={setEntry} show={show} kgStep={exercise.weight_step} />
+      <Body muted>{`Set ${set.set_number}: ${setText(set, exercise.exercise.assisted)}`}</Body>
+      <SetFields
+        entry={entry}
+        onChange={setEntry}
+        show={show}
+        kgStep={exercise.weight_step}
+        assisted={exercise.exercise.assisted}
+      />
       <Body muted>{FIX_LINE}</Body>
       {save.error ? <Body>{describeError(save.error)}</Body> : null}
       <LockInButton

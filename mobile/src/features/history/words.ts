@@ -3,7 +3,7 @@
  * tested without screens. Numbers are the user's real ones, never rounded up.
  */
 import type { BlockTrend, ExerciseHistory, ExerciseProgress } from '@/api/endpoints';
-import { formatSeconds } from '@/features/plan/format';
+import { formatSeconds, kgText } from '@/features/plan/format';
 import { thousands } from '@/features/xp/words';
 
 export type Measure = ExerciseProgress['measure'];
@@ -14,16 +14,22 @@ function number(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
 
-/** "42.5 kg", "14 reps", "1 rep", "45 s", "1 min 30 s". */
+/** Assisted machines (ADR 0058): the kg is help, so less is better. Everything else: more. */
+export function isBetter(value: number, than: number, measure: Measure): boolean {
+  return measure === 'help' ? value < than : value > than;
+}
+
+/** "42.5 kg", "20 kg help", "14 reps", "1 rep", "45 s", "1 min 30 s". */
 export function valueText(value: number, measure: Measure): string {
   if (measure === 'weight') return `${number(value)} kg`;
+  if (measure === 'help') return kgText(Math.round(value * 10) / 10, true);
   if (measure === 'seconds') return formatSeconds(Math.round(value));
   return `${number(value)} ${value === 1 ? 'rep' : 'reps'}`;
 }
 
-/** "40 → 45 kg" when it grew, "Best 14 reps" when it hasn't yet. */
+/** "40 → 45 kg" ("40 → 25 kg help") when it got better, "Best 14 reps" when it hasn't yet. */
 export function changeLine(e: Pick<ExerciseProgress, 'first' | 'best' | 'measure'>): string {
-  if (e.best <= e.first) return `Best ${valueText(e.best, e.measure)}`;
+  if (!isBetter(e.best, e.first, e.measure)) return `Best ${valueText(e.best, e.measure)}`;
   const unit = valueText(e.best, e.measure);
   // Same unit on both sides, said once: "8 → 14 reps". Holds can change unit (45 s → 1 min).
   if (e.measure === 'seconds') return `${valueText(e.first, e.measure)} → ${unit}`;
@@ -31,7 +37,8 @@ export function changeLine(e: Pick<ExerciseProgress, 'first' | 'best' | 'measure
 }
 
 /** How much it grew, as a share of where it started: to pick the proudest line. */
-export function gainOf(e: Pick<ExerciseProgress, 'first' | 'best'>): number {
+export function gainOf(e: Pick<ExerciseProgress, 'first' | 'best' | 'measure'>): number {
+  if (e.measure === 'help') return e.first > 0 ? (e.first - e.best) / e.first : 0;
   return e.first > 0 ? (e.best - e.first) / e.first : e.best;
 }
 
@@ -56,9 +63,11 @@ export function bestLine(best: Best): string {
 export function sinceFirstLine(history: Pick<ExerciseHistory, 'points' | 'measure'>): string | null {
   const [first] = history.points;
   if (!first || history.points.length < 2) return null;
-  const top = Math.max(...history.points.map((p) => p.value));
-  if (top <= first.value) return null;
-  const gain = top - first.value;
+  const values = history.points.map((p) => p.value);
+  const top = history.measure === 'help' ? Math.min(...values) : Math.max(...values);
+  if (!isBetter(top, first.value, history.measure)) return null;
+  const gain = Math.abs(top - first.value);
+  if (history.measure === 'help') return `Since your first workout: ${number(gain)} kg less help`;
   return `Since your first workout: +${valueText(gain, history.measure)}`;
 }
 

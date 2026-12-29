@@ -38,6 +38,8 @@ export function progressLine(progress: Progress): string {
   switch (progress.change) {
     case 'heavier':
       return `${name}: ${progress.weight_kg ?? 'more'} kg next time`;
+    case 'less_help':
+      return `${name}: less help next time${weight}`;
     case 'extra_set':
       return `${name}: one more set next time`;
     case 'longer_hold':
@@ -48,6 +50,8 @@ export function progressLine(progress: Progress): string {
       return `${name}: aim for 2 more reps next time`;
     case 'lighter':
       return `${name}: a little lighter next time${weight}`;
+    case 'more_help':
+      return `${name}: a little more help next time${weight}`;
     case 'fewer_sets':
       return `${name}: one set fewer next time`;
     case 'shorter_hold':
@@ -58,7 +62,7 @@ export function progressLine(progress: Progress): string {
 }
 
 export function isStepUp(progress: Progress): boolean {
-  return ['heavier', 'extra_set', 'longer_hold', 'harder_move', 'more_reps'].includes(progress.change);
+  return ['heavier', 'less_help', 'extra_set', 'longer_hold', 'harder_move', 'more_reps'].includes(progress.change);
 }
 
 /** "HIIT steps up: 35 s on, 25 s off next time". */

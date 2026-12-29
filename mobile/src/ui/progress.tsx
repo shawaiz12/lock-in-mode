@@ -31,13 +31,14 @@ export function LiftChart({ history }: { history: ExerciseHistory }) {
   const palette = usePalette();
   const width = useChartWidth();
   const values = history.points.map((p) => p.value);
-  const placed = dots(values, { width, height: HEIGHT, pad: PAD });
+  const placed = dots(values, { width, height: HEIGHT, pad: PAD }, history.measure === 'help');
   const bestTimes = new Set(history.bests.map((b) => b.at));
   const first = history.points[0];
   const last = history.points.at(-1);
   if (!first || !last) return null;
-  const low = Math.min(...values);
-  const high = Math.max(...values);
+  // The best on the top line: for help on an assisted machine that's the smallest number.
+  const range = [Math.min(...values), Math.max(...values)] as const;
+  const [low, high] = history.measure === 'help' ? [range[1], range[0]] : range;
   const label = `Graph of ${history.exercise.name}: from ${valueText(first.value, history.measure)} to ${valueText(
     last.value,
     history.measure,

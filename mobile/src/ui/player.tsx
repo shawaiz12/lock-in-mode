@@ -155,7 +155,7 @@ export function PlayerView({
           {working ? (
             <WorkClock player={player} />
           ) : item.kind !== 'practice' ? (
-            <EntryBoxes entry={entry} onEdit={() => setEditing(item)} />
+            <EntryBoxes entry={entry} assisted={item.exercise.exercise.assisted} onEdit={() => setEditing(item)} />
           ) : null}
         </Card>
       ) : null}
@@ -205,10 +205,10 @@ export function PlayerView({
 }
 
 /** The set's numbers, big enough to read mid-set. Tapping any of them changes them. */
-function EntryBoxes({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
+function EntryBoxes({ entry, assisted, onEdit }: { entry: Entry; assisted?: boolean; onEdit: () => void }) {
   const styles = useStyles();
   const boxes: [string, string][] = [];
-  if (entry.weight_kg !== null) boxes.push([String(entry.weight_kg), 'kg']);
+  if (entry.weight_kg !== null) boxes.push([String(entry.weight_kg), assisted ? 'kg help' : 'kg']);
   if (entry.reps !== null) boxes.push([String(entry.reps), entry.reps === 1 ? 'rep' : 'reps']);
   if (entry.seconds !== null) boxes.push([String(entry.seconds), 'seconds']);
   return (
@@ -230,7 +230,7 @@ function EntryBoxes({ entry, onEdit }: { entry: Entry; onEdit: () => void }) {
               key={unit}
               accessibilityRole="button"
               accessibilityLabel="Change the numbers"
-              accessibilityValue={{ text: entryText(entry) }}
+              accessibilityValue={{ text: entryText(entry, assisted) }}
               onPress={onEdit}
               style={({ pressed }) => [styles.box, pressed && styles.boxDown]}
             >
@@ -296,14 +296,14 @@ function MainAction({
       return <LockInButton title="Start the hold" onPress={() => player.start(item)} />;
     case 'open_reps':
       return isReady(item, entry) ? (
-        <LockInButton title={`✓ Save ${entryText(entry)}`} onPress={() => player.tick(item, entry)} />
+        <LockInButton title={`✓ Save ${entryText(entry, item.exercise.exercise.assisted)}`} onPress={() => player.tick(item, entry)} />
       ) : (
         <LockInButton title="How many did you do?" onPress={onEdit} />
       );
     case 'practice':
       return <LockInButton title="✓ Warm-up set done" onPress={() => player.tick(item, entry)} />;
     case 'reps':
-      return <LockInButton title={`✓ ${entryText(entry)}`} onPress={() => player.tick(item, entry)} />;
+      return <LockInButton title={`✓ ${entryText(entry, item.exercise.exercise.assisted)}`} onPress={() => player.tick(item, entry)} />;
   }
 }
 
@@ -398,7 +398,7 @@ function SetList({ player, station, onEdit }: { player: Player; station: Station
             <Text style={[styles.setText, done && styles.setTextDone]} numberOfLines={1}>
               {[name, label].filter(Boolean).join(' · ') || targetText(it)}
             </Text>
-            <Text style={styles.setEntry}>{entryText(player.entryFor(it))}</Text>
+            <Text style={styles.setEntry}>{entryText(player.entryFor(it), it.exercise.exercise.assisted)}</Text>
           </Pressable>
         );
       })}
@@ -442,6 +442,7 @@ export function EditSheet({ player, item, onClose }: { player: Player; item: Ite
         onChange={setEntry}
         show={{ reps: showReps, weight: weighted, seconds: showSeconds }}
         kgStep={kgStep}
+        assisted={item.exercise.exercise.assisted}
         startReps={item.exercise.reps_min ?? 0}
       />
       <LockInButton title={done ? 'Save changes' : 'Save'} onPress={save} disabled={!isReady(item, entry)} />

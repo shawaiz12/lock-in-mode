@@ -41,6 +41,12 @@ export function formatSeconds(total: number): string {
   return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
 }
 
+/** "20 kg". On an assisted machine the kg is help, not weight lifted (ADR 0058): "20 kg help". */
+export function kgText(kg: number, assisted: boolean | undefined): string {
+  if (!assisted) return `${kg} kg`;
+  return kg === 0 ? 'no help' : `${kg} kg help`;
+}
+
 /** What to do, in one line: "3 × 8–12 · 20 kg", "4 × 30 s", "Test: as many good reps as you can". */
 export function formatTarget(exercise: PlannedExercise): string {
   const { sets, reps_min, reps_max, seconds, weight_kg, is_test, is_burnout } = exercise;
@@ -58,7 +64,7 @@ export function formatTarget(exercise: PlannedExercise): string {
   } else {
     what = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
   }
-  if (weight_kg !== null) what += ` · ${weight_kg} kg`;
+  if (weight_kg !== null) what += ` · ${kgText(weight_kg, exercise.exercise.assisted)}`;
   return what;
 }
 

@@ -1,7 +1,7 @@
 /** Words for past workouts (ADR 0056). Pure, tested without screens. Real numbers only. */
 import type { PastExercise, PastSet, PastWorkout, PastWorkoutDetail } from '@/api/endpoints';
 import { valueText } from '@/features/history/words';
-import { formatSeconds } from '@/features/plan/format';
+import { formatSeconds, kgText } from '@/features/plan/format';
 import { thousands } from '@/features/xp/words';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -29,13 +29,13 @@ export function pastLine(w: Pick<PastWorkout, 'minutes' | 'sets' | 'volume_kg'>)
   return pastNumbers(w).map((part) => part.join(' ')).join(' · ');
 }
 
-/** "40 kg × 8", "12 reps", "45 s", "10 kg × 45 s". */
-export function setText(s: Pick<PastSet, 'reps' | 'weight_kg' | 'seconds'>): string {
+/** "40 kg × 8", "40 kg help × 8" (assisted), "12 reps", "45 s", "10 kg × 45 s". */
+export function setText(s: Pick<PastSet, 'reps' | 'weight_kg' | 'seconds'>, assisted?: boolean): string {
   const parts: string[] = [];
   if (s.reps !== null) parts.push(s.weight_kg !== null ? String(s.reps) : `${s.reps} ${s.reps === 1 ? 'rep' : 'reps'}`);
   if (s.seconds !== null) parts.push(formatSeconds(s.seconds));
   const done = parts.join(' · ');
-  return s.weight_kg !== null ? `${s.weight_kg} kg × ${done}` : done;
+  return s.weight_kg !== null ? `${kgText(s.weight_kg, assisted)} × ${done}` : done;
 }
 
 /** "Bench press: 42.5 kg (was 40 kg)", under the label "New best". */
