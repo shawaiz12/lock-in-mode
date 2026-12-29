@@ -173,7 +173,7 @@ async def test_next_workout_has_every_part_in_order(
     assert workout["warm_up"] and workout["main"] and workout["cool_down"]
     assert workout["total_minutes"] <= 30
     first = workout["main"][0]
-    assert set(first["exercise"]) == {"id", "slug", "name", "difficulty"}
+    assert set(first["exercise"]) == {"id", "slug", "name", "difficulty", "assisted"}
 
 
 async def test_plan_and_workouts_answer_304_when_unchanged(

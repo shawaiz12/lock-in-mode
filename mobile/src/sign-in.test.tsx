@@ -549,9 +549,11 @@ it('deleting a Google account says 30 days, and Google is forgotten here too', a
   expect(google.forgotten).toBe(1);
 });
 
-it('Settings opens the privacy policy (Google Play wants it in the app)', async () => {
+it('Settings opens the privacy policy and the terms (Google Play wants both)', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await openSettings();
   await tap('Privacy policy');
-  expect(open).toHaveBeenCalledWith('https://lockinmode.org/privacy');
+  expect(open).toHaveBeenLastCalledWith('https://lockinmode.org/privacy');
+  await tap('Terms of service');
+  expect(open).toHaveBeenLastCalledWith('https://lockinmode.org/terms');
 });

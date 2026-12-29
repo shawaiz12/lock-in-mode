@@ -1876,7 +1876,7 @@ export interface components {
          */
         ExerciseHistory: {
             exercise: components["schemas"]["ExerciseRef"];
-            /** @description How it's measured: "weight" (kg, the heaviest set), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
+            /** @description How it's measured: "weight" (kg, the heaviest set), "help" (kg of help on an assisted machine, the least: less is better), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
             measure: components["schemas"]["Measure"];
             /**
              * Points
@@ -1909,7 +1909,7 @@ export interface components {
          */
         ExerciseProgress: {
             exercise: components["schemas"]["ExerciseRef"];
-            /** @description How it's measured: "weight" (kg, the heaviest set), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
+            /** @description How it's measured: "weight" (kg, the heaviest set), "help" (kg of help on an assisted machine, the least: less is better), "reps" (the most reps in a set without weight) or "seconds" (the longest hold). */
             measure: components["schemas"]["Measure"];
             /**
              * First
@@ -1948,6 +1948,12 @@ export interface components {
             name: string;
             /** Difficulty */
             difficulty: number;
+            /**
+             * Assisted
+             * @description weight_kg is the machine's help, not weight lifted: less is harder.
+             * @default false
+             */
+            assisted?: boolean;
         };
         /**
          * ExerciseSummary
@@ -2393,7 +2399,7 @@ export interface components {
          */
         Location: "home" | "gym";
         /** @enum {string} */
-        Measure: "weight" | "reps" | "seconds";
+        Measure: "weight" | "help" | "reps" | "seconds";
         /** MoveCodeRead */
         MoveCodeRead: {
             /**
@@ -2498,10 +2504,10 @@ export interface components {
             exercise: components["schemas"]["ExerciseRef"];
             /**
              * Kind
-             * @description Heaviest weight, most reps (no weight) or longest hold.
+             * @description Heaviest weight, least help (assisted machines), most reps (no weight) or longest hold.
              * @enum {string}
              */
-            kind: "weight" | "reps" | "seconds";
+            kind: "weight" | "help" | "reps" | "seconds";
             /**
              * Value
              * @description The new best: kg, reps or seconds.
@@ -3079,7 +3085,7 @@ export interface components {
          * @description What progression changed for one exercise after a workout (ADR 0019).
          * @enum {string}
          */
-        ProgressChange: "heavier" | "extra_set" | "longer_hold" | "harder_move" | "more_reps" | "lighter" | "fewer_sets" | "shorter_hold" | "easier_move";
+        ProgressChange: "heavier" | "extra_set" | "longer_hold" | "less_help" | "harder_move" | "more_reps" | "lighter" | "more_help" | "fewer_sets" | "shorter_hold" | "easier_move";
         /**
          * ProgressSummary
          * @description What a guest would lose (ADR 0026): "Your plan knows you: …". Real counts only.

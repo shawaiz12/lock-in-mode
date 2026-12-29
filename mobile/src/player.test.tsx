@@ -264,6 +264,17 @@ it('changes a set before ticking it: − / + by a real weight step', async () =>
   expect(api.logSet).toHaveBeenCalledWith(expect.anything(), { reps: 10, weight_kg: 42.5, seconds: null, logged_at: AT });
 });
 
+it('an assisted machine: the kg is help, everywhere it is shown (ADR 0058)', async () => {
+  const machine = row('a', 'Assisted pull-up machine', { sets: 1, weight_kg: 40 });
+  setUp(workout({ main: [{ ...machine, exercise: { ...machine.exercise, assisted: true } }] }));
+  await openPlayer();
+  await tap(await find('kg help'));
+  expect(screen.queryByLabelText('Weight')).toBeNull();
+  await fireEvent.press(await screen.findByLabelText('Less help'));
+  await tap('Save');
+  expect(await find('✓ 8 reps · 37.5 kg help')).toBeOnTheScreen();
+});
+
 it('runs HIIT by itself after one Start: work, rest, next move, every round', async () => {
   setUp(
     workout({

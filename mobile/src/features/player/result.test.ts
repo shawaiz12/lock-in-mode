@@ -40,6 +40,8 @@ describe('finish screen words', () => {
     expect(progressLine(change('harder_move'))).toBe('Goblet squat: ready for a harder version');
     expect(progressLine(change('more_reps'))).toBe('Goblet squat: aim for 2 more reps next time');
     expect(progressLine(change('lighter', { weight_kg: 12 }))).toBe('Goblet squat: a little lighter next time (12 kg)');
+    expect(progressLine(change('less_help', { weight_kg: 35 }))).toBe('Goblet squat: less help next time (35 kg)');
+    expect(progressLine(change('more_help', { weight_kg: 45 }))).toBe('Goblet squat: a little more help next time (45 kg)');
     expect(progressLine(change('fewer_sets'))).toBe('Goblet squat: one set fewer next time');
     expect(progressLine(change('shorter_hold', { seconds: 30 }))).toBe('Goblet squat: hold 30 s next time');
     expect(progressLine(change('easier_move'))).toBe('Goblet squat: an easier version next time');
@@ -48,6 +50,8 @@ describe('finish screen words', () => {
   it('splits steps up from steps back', () => {
     expect(isStepUp(change('heavier'))).toBe(true);
     expect(isStepUp(change('more_reps'))).toBe(true);
+    expect(isStepUp(change('less_help'))).toBe(true);
+    expect(isStepUp(change('more_help'))).toBe(false);
     expect(isStepUp(change('lighter'))).toBe(false);
     expect(isStepUp(change('easier_move'))).toBe(false);
   });

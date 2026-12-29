@@ -55,11 +55,12 @@ from lock_in_mode_api.training.progression import (
     step_up,
     streak_fires,
     weight_step,
+    working_weight,
 )
 
 C = ProgressChange
-UP = frozenset({C.HEAVIER, C.EXTRA_SET, C.LONGER_HOLD, C.HARDER_MOVE})
-BACK = frozenset({C.LIGHTER, C.FEWER_SETS, C.SHORTER_HOLD, C.EASIER_MOVE})
+UP = frozenset({C.HEAVIER, C.LESS_HELP, C.EXTRA_SET, C.LONGER_HOLD, C.HARDER_MOVE})
+BACK = frozenset({C.LIGHTER, C.MORE_HELP, C.FEWER_SETS, C.SHORTER_HOLD, C.EASIER_MOVE})
 STREAK_LOOKBACK = 20  # feedback taps read to find the current run
 
 
@@ -111,6 +112,7 @@ class _Ladders:
             harder_rung=harder,
             easier_rung=easier,
             can_change_sets=not circuit,
+            assisted=exercise.assisted,
         )
 
 
@@ -302,10 +304,9 @@ async def after_finish(
 
 def _with_streak(item: _Item, step: Step, streak: Feedback | None) -> Step:
     """A pair of taps moves every exercise one notch, unless it already moved that way."""
-    logged_weights = [s.weight_kg for s in item.logged.values() if s.weight_kg]
-    weight = None if item.move.timed else (min(logged_weights) if logged_weights else None)
-    if weight is None and not item.move.timed:
-        weight = step.target.weight_kg
+    weight = None
+    if not item.move.timed:
+        weight = working_weight(step.target, item.logged, assisted=item.move.assisted)
     if step.change in BACK:
         return step  # falling short wins: it's what they actually did
     if streak == Feedback.TOO_EASY and step.change not in UP:

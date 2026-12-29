@@ -9,8 +9,9 @@ export type Dot = { x: number; y: number; value: number };
 
 /** Each value as a dot, oldest on the left, the best at the top. A flat line (or one
  * workout) sits in the middle rather than on an edge. The y range starts a little below
- * the lowest value, so small gains still look like gains without faking a zero. */
-export function dots(values: number[], box: Box): Dot[] {
+ * the lowest value, so small gains still look like gains without faking a zero.
+ * `lowIsBest`: help on an assisted machine, where the line climbs as the kg goes down. */
+export function dots(values: number[], box: Box, lowIsBest = false): Dot[] {
   if (values.length === 0) return [];
   const inner = { w: box.width - box.pad * 2, h: box.height - box.pad * 2 };
   const low = Math.min(...values);
@@ -18,7 +19,7 @@ export function dots(values: number[], box: Box): Dot[] {
   const span = high - low;
   return values.map((value, i) => {
     const x = values.length === 1 ? box.width / 2 : box.pad + (inner.w * i) / (values.length - 1);
-    const y = span === 0 ? box.height / 2 : box.pad + inner.h * (1 - (value - low) / span);
+    const y = span === 0 ? box.height / 2 : box.pad + inner.h * (lowIsBest ? value - low : high - value) / span;
     return { x: round(x), y: round(y), value };
   });
 }

@@ -461,6 +461,7 @@ def exercise_read(
             weight_step=weight_step(
                 exercise.equipment, exercise.also_needs, exercise.movement_slot
             ),
+            assisted=exercise.assisted,
         )
         weight = now.weight_kg
     elif pending and ease is not None and row.typed:
@@ -468,7 +469,10 @@ def exercise_read(
             step = weight_step(
                 row.exercise.equipment, row.exercise.also_needs, row.exercise.movement_slot
             )
-            weight = comeback_rules.eased_weight(weight, ease, step)
+            easier = (
+                comeback_rules.eased_help if row.exercise.assisted else comeback_rules.eased_weight
+            )
+            weight = easier(weight, ease, step)
     elif (
         pending
         and ease is not None
@@ -1175,6 +1179,8 @@ async def set_exercises(
     workout.exercises = []
     await session.flush()
     workout.exercises = exercise_rows(new, ids)
+    if workout.format != new.format:  # a cardio day became stretches, or back (ADR 0058)
+        workout.format, workout.title = new.format, new.title
     workout.main_minutes = new.main_minutes
     workout.total_minutes = new.total_minutes
 

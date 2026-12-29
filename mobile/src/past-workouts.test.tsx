@@ -305,6 +305,16 @@ it('fixes a wrong number, and everything read from it asks again', async () => {
   expect(api.getWorkout).toHaveBeenCalled(); // the next workout: its weight and "last time"
 });
 
+it('an assisted machine: help, not kg lifted (ADR 0058)', async () => {
+  const machine = { ...PUSH.exercises[1]!, exercise: { ...ref('x-m', 'Assisted pull-up machine'), assisted: true } };
+  api.getPastWorkout.mockResolvedValue({ ...PUSH, exercises: [machine], new_bests: [] });
+  await openAt('/my-workouts/w-push');
+  await fireEvent.press(await findLabel('Assisted pull-up machine, set 2: 40 kg help × 8'));
+  expect(screen.getByText('40 kg help × 8')).toBeOnTheScreen();
+  expect(await screen.findByLabelText('Help')).toBeOnTheScreen();
+  expect(screen.getByText('Set 2: 40 kg help × 8')).toBeOnTheScreen();
+});
+
 it('a fix that can’t be sent says so and keeps what was typed', async () => {
   api.fixPastSet.mockRejectedValue(new TypeError('Network request failed'));
   await openAt('/my-workouts/w-push');

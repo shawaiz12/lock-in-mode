@@ -9,6 +9,7 @@
  */
 import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { Linking } from 'react-native';
 
 import type {
   BlockTrend,
@@ -372,6 +373,43 @@ it('Pro: a lift’s graph with every best, and how each block compares', async (
   expect(screen.getByText('14 reps (was 12 reps)')).toBeOnTheScreen();
   expect(screen.getByText('12 reps (was 8 reps)')).toBeOnTheScreen();
   expect(screen.getByText('Every workout · 4 workouts')).toBeOnTheScreen();
+});
+
+it('an assisted machine: the graph climbs as the help goes down (ADR 0058)', async () => {
+  const at = (day: number) => new Date(2026, 11, day, 18).toISOString();
+  const machine = { ...LIFT.exercise, id: 'x-m', name: 'Assisted pull-up machine', assisted: true };
+  const point = (day: number, value: number) => ({ finished_at: at(day), value, sets: 3, volume: 30 });
+  api.getHistory.mockResolvedValue({
+    pro: true,
+    exercises: [{ exercise: machine, measure: 'help', first: 40, best: 25, workouts: 3, last_trained_at: at(9) }],
+  });
+  api.getExerciseHistory.mockResolvedValue({
+    exercise: machine,
+    measure: 'help',
+    points: [point(1, 40), point(5, 30), point(9, 25)],
+    bests: [{ at: at(9), kind: 'help', value: 25, previous: 30 }],
+  });
+  await openProgress();
+  await tap(screen.getByLabelText('Assisted pull-up machine, 40 → 25 kg help, 3 workouts'));
+
+  const graph = await findLabel(/^Graph of Assisted pull-up machine: from 40 kg help to 25 kg help .* best 25 kg help$/);
+  expect(screen.getByText('Least help each workout (less is better)')).toBeOnTheScreen();
+  expect(screen.getByText('Since your first workout: 15 kg less help')).toBeOnTheScreen();
+  expect(screen.getByText('25 kg help (was 30 kg help)')).toBeOnTheScreen();
+  const heights = [...JSON.stringify(graph).matchAll(/"cy":"?([\d.]+)/g)].map((m) => Number(m[1]));
+  expect(heights).toHaveLength(3);
+  expect(heights[2]).toBeLessThan(heights[0]!); // a smaller y is higher up
+});
+
+it('the Pro screen links the terms and the privacy policy', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await renderRouter('./src/app');
+  await tap(await findLabel('Settings'));
+  await tap(await find('Lock In Pro'));
+  await tap(await find('Terms of service'));
+  expect(open).toHaveBeenLastCalledWith('https://lockinmode.org/terms');
+  await tap('Privacy policy');
+  expect(open).toHaveBeenLastCalledWith('https://lockinmode.org/privacy');
 });
 
 it('a lift opened after Pro ended: a way to Pro, never a blank screen', async () => {

@@ -50,6 +50,9 @@ export function lastWeekLine(week: Pick<Week, 'last_week' | 'streak'>): string |
 export function newBestLine(best: NewBest): string {
   const value = Number.isInteger(best.value) ? String(best.value) : best.value.toFixed(1);
   if (best.kind === 'weight') return `New best: ${best.exercise.name} ${value} kg`;
+  if (best.kind === 'help') {
+    return best.value === 0 ? `New best: ${best.exercise.name} with no help` : `New best: ${best.exercise.name}, only ${value} kg help`;
+  }
   if (best.kind === 'seconds') return `New best: ${best.exercise.name} ${value} s`;
   return `New best: ${value} reps of ${best.exercise.name}`;
 }

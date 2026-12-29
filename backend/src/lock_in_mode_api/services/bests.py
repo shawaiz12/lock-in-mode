@@ -28,6 +28,7 @@ async def new_bests(
     rows = await session.execute(
         select(
             PlannedWorkoutExercise.exercise_id,
+            Exercise.slug,
             SetLog.session_id,
             WorkoutSession.finished_at,
             SetLog.weight_kg,
@@ -35,6 +36,7 @@ async def new_bests(
             SetLog.seconds,
         )
         .join(PlannedWorkoutExercise, PlannedWorkoutExercise.id == SetLog.planned_exercise_id)
+        .join(Exercise, Exercise.id == PlannedWorkoutExercise.exercise_id)
         .join(WorkoutSession, WorkoutSession.id == SetLog.session_id)
         .where(
             WorkoutSession.user_id == user_id,
@@ -46,8 +48,8 @@ async def new_bests(
     here: dict[uuid.UUID, list[rules.SetValues]] = {}
     before: dict[uuid.UUID, list[rules.SetValues]] = {}
     order: list[uuid.UUID] = []
-    for exercise_id, set_session, set_finished, weight, reps, seconds in rows:
-        values = rules.SetValues(None if weight is None else float(weight), reps, seconds)
+    for exercise_id, slug, set_session, set_finished, weight, reps, seconds in rows:
+        values = rules.logged(slug, weight, reps, seconds)
         if set_session == session_id:
             if exercise_id not in here:
                 order.append(exercise_id)

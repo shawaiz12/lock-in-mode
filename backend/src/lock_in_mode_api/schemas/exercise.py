@@ -46,6 +46,10 @@ class ExerciseRef(BaseModel):
     slug: str
     name: str
     difficulty: int
+    assisted: bool = Field(
+        default=False,
+        description="weight_kg is the machine's help, not weight lifted: less is harder.",
+    )
 
 
 class ExerciseSummary(BaseModel):

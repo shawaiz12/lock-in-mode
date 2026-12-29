@@ -21,9 +21,10 @@ from lock_in_mode_api.models.enums import SessionKind as S
 from lock_in_mode_api.seed.schema import SeedExercise, load_library
 from lock_in_mode_api.training import conditioning
 from lock_in_mode_api.training.exercise_rules import can_do, cautions
-from lock_in_mode_api.training.plan_types import ALLOWED_IMPACT, Workout, is_weighted
-from lock_in_mode_api.training.routine import choose_routine
-from lock_in_mode_api.training.sessions import build_block
+from lock_in_mode_api.training.picker import Picker
+from lock_in_mode_api.training.plan_types import ALLOWED_IMPACT, TITLES, Workout, is_weighted
+from lock_in_mode_api.training.routine import PlannedSession, choose_routine
+from lock_in_mode_api.training.sessions import build_block, build_session
 
 LIBRARY: Sequence[SeedExercise] = load_library().exercises
 BY_SLUG = {e.slug: e for e in LIBRARY}
@@ -249,3 +250,37 @@ def test_every_workout_part_is_safe_and_fits_the_total_time(goal: Goal) -> None:
                     problems.append((answers, workout.title, f"{move.slug} too jumpy"))
 
     assert problems == []
+
+
+# --- a cardio day whose moves hurt (ADR 0058) ---------------------------------------------
+
+
+@pytest.mark.parametrize("kind", [S.EASY_CARDIO, S.STEADY_CARDIO, S.LONG_CARDIO])
+def test_a_cardio_day_is_never_empty(kind: S) -> None:
+    """Swap out whatever it asks for, again and again: a gentle move on the spot when the
+    usual ones are gone, stretches at the very end."""
+    answers = Answers(location=Location.HOME, equipment=())
+    excluded: set[str] = set()
+    seen: list[str] = []
+    while True:
+        picker = Picker(answers, LIBRARY, excluded=excluded)
+        workout = build_session(answers, PlannedSession(kind), "", picker)
+        assert workout.exercises and workout.main_minutes > 0
+        if workout.format == WorkoutFormat.FLOW:
+            break
+        [move] = workout.exercises
+        assert move.slug in conditioning.steady_moves(kind)
+        seen.append(move.slug)
+        excluded.add(move.slug)
+    assert tuple(seen[-4:]) == conditioning.GENTLE_MOVES
+    assert workout.kind == kind and workout.title == TITLES[S.MOBILITY]
+    assert len(workout.exercises) > 1
+
+
+def test_when_walking_hurts_the_plan_never_asks_to_run() -> None:
+    def asked(excluded: set[str]) -> set[str]:
+        picker = Picker(Answers(), LIBRARY, excluded=excluded)
+        return {conditioning.steady(picker, S.STEADY_CARDIO, None)[0].slug for _ in range(9)}
+
+    assert "jog" in asked({"cycling"})
+    assert "jog" not in asked({"cycling", "brisk-walk"})

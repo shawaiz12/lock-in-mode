@@ -8,10 +8,11 @@ from pydantic import BaseModel, Field
 
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 
-type Measure = Literal["weight", "reps", "seconds"]
+type Measure = Literal["weight", "help", "reps", "seconds"]
 
 MEASURE = (
-    'How it\'s measured: "weight" (kg, the heaviest set), "reps" (the most reps in a set '
+    'How it\'s measured: "weight" (kg, the heaviest set), "help" (kg of '
+    'help on an assisted machine, the least: less is better), "reps" (the most reps in a set '
     'without weight) or "seconds" (the longest hold).'
 )
 

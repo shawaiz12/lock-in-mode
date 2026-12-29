@@ -56,6 +56,8 @@ it('the outcome in their own numbers: the lift that grew most, or nothing yet', 
   expect(outcomeLine([])).toBeNull();
   expect(outcomeLine([lift('Plank', 30, 30, 'seconds')])).toBeNull();
   expect(outcomeLine([lift('Goblet squat', 20, 24, 'weight'), lift('Push-up', 8, 14)])).toBe('Push-up: 8 → 14 reps');
+  expect(outcomeLine([lift('Assisted pull-up machine', 40, 25, 'help')])).toBe('Assisted pull-up machine: 40 → 25 kg help');
+  expect(outcomeLine([lift('Assisted pull-up machine', 40, 45, 'help')])).toBeNull();
 });
 
 it('Settings: free, Pro, or Pro until a day', () => {

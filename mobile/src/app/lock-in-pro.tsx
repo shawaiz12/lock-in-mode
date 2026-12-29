@@ -33,6 +33,7 @@ import {
   subscriptionLine,
   trialSteps,
 } from '@/features/pro/words';
+import { PRIVACY_URL, TERMS_URL } from '@/features/legal/links';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
 import { MANAGE_URL, storeKey } from '@/state/store';
@@ -156,6 +157,10 @@ export default function ProScreen() {
         </>
       )}
       <Body muted>{FREE_STAYS_FREE}</Body>
+      <View style={styles.legal}>
+        <TextButton title="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
+        <TextButton title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} />
+      </View>
     </Screen>
   );
 }
@@ -182,4 +187,5 @@ const useStyles = makeStyles((p) => ({
   soon: { backgroundColor: p.chip, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   soonText: { fontFamily: font.bold, color: p.chipText, fontSize: 11 },
   plans: { gap: space.s },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: 24, flexWrap: 'wrap' },
 }));

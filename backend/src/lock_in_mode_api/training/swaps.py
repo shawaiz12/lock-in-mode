@@ -26,8 +26,14 @@ def _fits(candidate: ExerciseInfo, current: ExerciseInfo, used: Collection[str])
     )
 
 
-def _options(picker: Picker, current: ExerciseInfo, used: Collection[str]) -> list[ExerciseInfo]:
-    return [c for c in picker.by_movement.get(current.movement_slot, []) if _fits(c, current, used)]
+def _options(
+    picker: Picker, current: ExerciseInfo, used: Collection[str], only: Collection[str] | None
+) -> list[ExerciseInfo]:
+    return [
+        c
+        for c in picker.by_movement.get(current.movement_slot, [])
+        if _fits(c, current, used) and (only is None or c.slug in only)
+    ]
 
 
 def _plan_order(picker: Picker, exercise: ExerciseInfo) -> tuple[object, ...]:
@@ -37,15 +43,19 @@ def _plan_order(picker: Picker, exercise: ExerciseInfo) -> tuple[object, ...]:
 
 
 def replacement(
-    picker: Picker, painful: ExerciseInfo, used: Collection[str]
+    picker: Picker,
+    painful: ExerciseInfo,
+    used: Collection[str],
+    only: Collection[str] | None = None,
 ) -> ExerciseInfo | None:
     """The best stand-in for an exercise that hurt. None: nothing safe is left.
 
     Same or easier first (it just hurt), then right for this user's level or rung, then
     the same main muscle, then the closest difficulty, then the plan's own preference.
+    `only`: the moves that can do this job at all (a long cardio day, ADR 0058).
     """
     return min(
-        _options(picker, painful, used),
+        _options(picker, painful, used, only),
         key=lambda c: (
             c.difficulty > painful.difficulty,
             picker.misfit(c) > 0,
@@ -57,11 +67,16 @@ def replacement(
     )
 
 
-def another(picker: Picker, current: ExerciseInfo, used: Collection[str]) -> ExerciseInfo | None:
+def another(
+    picker: Picker,
+    current: ExerciseInfo,
+    used: Collection[str],
+    only: Collection[str] | None = None,
+) -> ExerciseInfo | None:
     """ "Show another": the next option after the current one, in a fixed order, so tapping
     again walks through every option instead of bouncing between two. None: no other.
     """
-    options = _options(picker, current, used)
+    options = _options(picker, current, used, only)
     if not options:
         return None
     ordered = sorted([*options, current], key=lambda c: _plan_order(picker, c))

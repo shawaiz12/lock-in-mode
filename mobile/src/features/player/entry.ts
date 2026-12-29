@@ -13,7 +13,7 @@
  */
 import type { PlannedExercise } from '@/api/endpoints';
 import type { components } from '@/api/schema';
-import { formatSeconds } from '@/features/plan/format';
+import { formatSeconds, kgText } from '@/features/plan/format';
 
 import type { Item } from './steps';
 
@@ -131,11 +131,11 @@ export function targetText(item: Item): string {
   }
 }
 
-/** "10 reps · 20 kg", "45 s". What one tap will log. */
-export function entryText(entry: Entry): string {
+/** "10 reps · 20 kg", "10 reps · 20 kg help" (assisted), "45 s". What one tap will log. */
+export function entryText(entry: Entry, assisted?: boolean): string {
   const parts: string[] = [];
   if (entry.reps !== null) parts.push(`${entry.reps} ${entry.reps === 1 ? 'rep' : 'reps'}`);
   if (entry.seconds !== null) parts.push(formatSeconds(entry.seconds));
-  if (entry.weight_kg !== null) parts.push(`${entry.weight_kg} kg`);
+  if (entry.weight_kg !== null) parts.push(kgText(entry.weight_kg, assisted));
   return parts.join(' · ');
 }

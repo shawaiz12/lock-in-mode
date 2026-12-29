@@ -82,8 +82,11 @@ async def _tick(
     assert (await client.put(url, json=values, headers=headers)).status_code == 200
 
 
-async def _finish(client: AsyncClient, headers: Headers, session_id: str) -> Json:
-    done = await client.post(f"{SESSIONS}/{session_id}/finish", json={}, headers=headers)
+async def _finish(
+    client: AsyncClient, headers: Headers, session_id: str, feedback: str | None = None
+) -> Json:
+    body = {} if feedback is None else {"feedback": feedback}
+    done = await client.post(f"{SESSIONS}/{session_id}/finish", json=body, headers=headers)
     assert done.status_code == 200, done.text
     return dict(done.json())
 
@@ -110,6 +113,7 @@ async def _lift(
     headers: Headers,
     sets: Sequence[tuple[float | None, int]],
     exercise_id: str | None = None,
+    feedback: str | None = None,
 ) -> tuple[str, str, str, Json]:
     """The next workout with these (kg, reps) sets on its first lift.
     Returns (workout id, planned exercise id, exercise id, the finish result)."""
@@ -118,7 +122,7 @@ async def _lift(
     session_id = await _open(client, headers, workout)
     for number, (kg, reps) in enumerate(sets, start=1):
         await _tick(client, headers, session_id, row["id"], number, {"weight_kg": kg, "reps": reps})
-    result = await _finish(client, headers, session_id)
+    result = await _finish(client, headers, session_id, feedback)
     return workout["id"], row["id"], exercise_id or str(row["exercise"]["id"]), result
 
 

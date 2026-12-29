@@ -85,6 +85,12 @@ def eased_weight(weight: float, ease: Ease, step: float) -> float:
     return min(weight, max(step, round(lighter, 2)))
 
 
+def eased_help(help_kg: float, ease: Ease, step: float) -> float:
+    """An assisted machine (ADR 0058): easier is more help. One step for every 20% that
+    weights come down, rounded up."""
+    return help_kg + math.ceil((1 - ease.weight) / 0.2 - 1e-9) * step
+
+
 def eased_seconds(seconds: int, ease: Ease) -> int:
     """A shorter hold, never under 10 s (or longer than before)."""
     return min(seconds, max(HOLD_FLOOR, seconds - ease.hold_cut))
@@ -102,6 +108,7 @@ def ease(
     planned_reps_min: int | None,
     timed: bool,
     weight_step: float,
+    assisted: bool = False,
 ) -> Served:
     """One strength exercise's numbers for a comeback week.
 
@@ -117,7 +124,8 @@ def ease(
         seconds = eased_seconds(seconds, ease)
     weight = served.weight_kg
     if weight is not None:
-        weight = eased_weight(weight, ease, weight_step)
+        lighter = eased_help if assisted else eased_weight
+        weight = lighter(weight, ease, weight_step)
     return Served(
         sets=eased_sets(served.sets, ease),
         reps_min=reps_min,

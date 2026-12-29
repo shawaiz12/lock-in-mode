@@ -348,10 +348,12 @@ class ProgressChange(StrEnum):
     HEAVIER = "heavier"  # suggested weight up one step; reps start at the bottom again
     EXTRA_SET = "extra_set"  # one more set (or a set given back after a step back)
     LONGER_HOLD = "longer_hold"  # holds: +5 s, up to 60 s
+    LESS_HELP = "less_help"  # assisted machines: one step less help (ADR 0058)
     HARDER_MOVE = "harder_move"  # the next rung of the ladder (home, bodyweight)
     MORE_REPS = "more_reps"  # one "too easy": aim 2 reps higher next time
     # Back
     LIGHTER = "lighter"  # about 10% lighter
+    MORE_HELP = "more_help"  # assisted machines: one step more help
     FEWER_SETS = "fewer_sets"  # an extra set taken away, or one set fewer
     SHORTER_HOLD = "shorter_hold"  # holds: -10 s
     EASIER_MOVE = "easier_move"  # one rung down the ladder

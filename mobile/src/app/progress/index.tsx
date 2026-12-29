@@ -17,7 +17,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { type BlockTrend, type ExerciseProgress, getBlockTrends, getHistory, getPastWorkouts } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
-import { blockLine, blockTitle, changeLine, workoutsLine } from '@/features/history/words';
+import { blockLine, blockTitle, changeLine, isBetter, workoutsLine } from '@/features/history/words';
 import { keys } from '@/state/startup';
 import { BackButton, Body, Card, ErrorView, Label, Loading, OutlineButton, Screen, Title } from '@/ui/kit';
 import { PastWorkoutList } from '@/ui/past-workouts';
@@ -147,7 +147,7 @@ function LiftRow({
         <Text style={styles.name}>{lift.exercise.name}</Text>
         <Text style={styles.meta}>{workoutsLine(lift.workouts)}</Text>
       </View>
-      <Text style={[styles.change, lift.best > lift.first && { color: palette.goldText }]}>{changeLine(lift)}</Text>
+      <Text style={[styles.change, isBetter(lift.best, lift.first, lift.measure) && { color: palette.goldText }]}>{changeLine(lift)}</Text>
       {pro ? <Text style={styles.chevron}>›</Text> : <LockIcon color={palette.muted} />}
     </Pressable>
   );

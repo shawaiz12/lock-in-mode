@@ -6,7 +6,7 @@
  * person's own numbers. Free stays free, and the screen says so.
  */
 import type { ExerciseProgress, Pro, ProPlacement, ProPlan } from '@/api/endpoints';
-import { changeLine, gainOf } from '@/features/history/words';
+import { changeLine, gainOf, isBetter } from '@/features/history/words';
 
 type Plan = Pro['plans'][number];
 
@@ -142,7 +142,7 @@ export function claimByEmail(userId: string): string {
 /** The outcome in their own numbers: the lift that grew most, "Push-up: 8 → 14 reps".
  * null until something has grown (a first workout has nothing to show yet). */
 export function outcomeLine(exercises: ExerciseProgress[]): string | null {
-  const grown = exercises.filter((e) => e.best > e.first);
+  const grown = exercises.filter((e) => isBetter(e.best, e.first, e.measure));
   if (grown.length === 0) return null;
   const top = grown.reduce((a, b) => (gainOf(b) > gainOf(a) ? b : a));
   return `${top.exercise.name}: ${changeLine(top)}`;

@@ -124,8 +124,9 @@ class NewBest(BaseModel):
     """A personal best set in this workout (ADR 0034): "New best: 14 push-ups"."""
 
     exercise: ExerciseRef
-    kind: Literal["weight", "reps", "seconds"] = Field(
-        description="Heaviest weight, most reps (no weight) or longest hold."
+    kind: Literal["weight", "help", "reps", "seconds"] = Field(
+        description="Heaviest weight, least help (assisted machines), most reps (no weight) "
+        "or longest hold."
     )
     value: float = Field(description="The new best: kg, reps or seconds.")
     previous: float = Field(description="The best before this workout.")

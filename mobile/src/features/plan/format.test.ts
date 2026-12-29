@@ -50,6 +50,12 @@ describe('formatTarget', () => {
     expect(formatTarget(exercise({ weight_kg: 22.5 }))).toBe('3 × 8–12 · 22.5 kg');
   });
 
+  it('an assisted machine: the kg is help (ADR 0058)', () => {
+    const machine = { ...exercise({}).exercise, assisted: true };
+    expect(formatTarget(exercise({ exercise: machine, weight_kg: 40 }))).toBe('3 × 8–12 · 40 kg help');
+    expect(formatTarget(exercise({ exercise: machine, weight_kg: 0 }))).toBe('3 × 8–12 · no help');
+  });
+
   it('explains an open strength-test set', () => {
     expect(formatTarget(exercise({ is_test: true, reps_min: null, reps_max: null }))).toMatch(
       /as many good reps as you can/,

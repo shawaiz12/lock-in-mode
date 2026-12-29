@@ -19,6 +19,7 @@ import { makeStyles } from '@/ui/theme';
 
 const MEASURE_LABEL = {
   weight: 'Heaviest set each workout',
+  help: 'Least help each workout (less is better)',
   reps: 'Most reps in a set each workout',
   seconds: 'Longest hold each workout',
 } as const;
