@@ -13,6 +13,7 @@ from lock_in_mode_api.api.v1 import (
     swaps,
     waitlist,
     webhooks,
+    workout_edit,
 )
 from lock_in_mode_api.schemas.problem import Problem, ValidationProblem
 
@@ -40,6 +41,7 @@ router.include_router(exercises.router)
 router.include_router(plans.router)
 router.include_router(sessions.router)
 router.include_router(swaps.router)
+router.include_router(workout_edit.router)
 router.include_router(comeback.router)
 router.include_router(waitlist.router)
 router.include_router(webhooks.router)

@@ -115,6 +115,7 @@ async def _insert_after(
         group_number=row.group_number,
         practice_sets=0,
         is_test=row.is_test,
+        typed=row.typed,
     )
     _take(new, exercise)
     session.add(new)

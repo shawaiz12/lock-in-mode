@@ -113,6 +113,7 @@ it('what isn’t built yet says so; what is: deeper progress, the wardrobe, focu
     'Focus blocks',
     'A bigger freeze bank',
     'Your own split',
+    'Your own workouts',
     'Skill tracks',
     'Your own finishers',
   ]);

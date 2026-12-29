@@ -310,3 +310,15 @@ async def account_moved(session: AsyncSession, user_id: uuid.UUID, platform: str
 async def finishers_set(session: AsyncSession, user_id: uuid.UUID, days: dict[str, str]) -> None:
     """Their finishers saved (ADR 0050): which days and moves people pick."""
     await _record(session, user_id, EventName.FINISHERS_SET, {"days": days})
+
+
+async def workout_edited(
+    session: AsyncSession, user_id: uuid.UUID, *, day: str, every_week: bool, exercises: int
+) -> None:
+    """They changed a workout themselves (ADR 0057): once, or for every week (Pro)."""
+    await _record(
+        session,
+        user_id,
+        EventName.WORKOUT_EDITED,
+        {"day": day, "every_week": every_week, "exercises": exercises},
+    )

@@ -93,9 +93,10 @@ class _Ladders:
         self.home = answers.location == Location.HOME
         self.picker = Picker(answers, library, excluded=excluded)
 
-    def move(self, exercise: Exercise, circuit: bool) -> Move:
+    def move(self, exercise: Exercise, circuit: bool, own_pick: bool) -> Move:
+        """`own_pick`: they chose this exercise (ADR 0057). It never turns into another one."""
         easier = harder = None
-        if self.home and not is_weighted(exercise):
+        if self.home and not is_weighted(exercise) and not own_pick:
             ladder = [
                 e.difficulty
                 for e in self.picker.by_movement.get(exercise.movement_slot, [])
@@ -221,6 +222,7 @@ async def _rest_of_plan(
             PlannedWorkoutExercise.reps_in_reserve.is_not(None),
             PlannedWorkoutExercise.is_test.is_(False),
             PlannedWorkoutExercise.is_burnout.is_(False),
+            PlannedWorkoutExercise.typed.is_(False),
         )
         .options(selectinload(PlannedWorkoutExercise.exercise))
         .order_by(PlannedWorkout.position, PlannedWorkoutExercise.position)
@@ -277,7 +279,7 @@ async def after_finish(
         served = plan_service.served(row, workout, target)
         item = _Item(
             exercise=row.exercise,
-            move=ladders.move(row.exercise, circuit),
+            move=ladders.move(row.exercise, circuit, row.own_pick),
             served=served,
             target=target,
             weight=None,
@@ -336,7 +338,7 @@ async def _step_the_rest(
             continue  # never done: nothing to step from
         stepped.add(row.exercise_id)
         target = targets.get(row.exercise_id)
-        move = ladders.move(row.exercise, workout.format == WorkoutFormat.CIRCUIT)
+        move = ladders.move(row.exercise, workout.format == WorkoutFormat.CIRCUIT, row.own_pick)
         served = plan_service.served(row, workout, target)
         weight = None
         if not move.timed:

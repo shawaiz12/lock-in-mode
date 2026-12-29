@@ -131,6 +131,8 @@ class PlannedWorkout(Base):
     # was generated, once a fitted week moved it; NULL while that is still `position`.
     fitted: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     built_as: Mapped[int | None] = mapped_column(SmallInteger)
+    # They changed this one workout themselves (ADR 0057): rebuilding the block leaves it.
+    edited: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     plan: Mapped[Plan] = relationship(back_populates="workouts", lazy="raise")
     exercises: Mapped[list["PlannedWorkoutExercise"]] = relationship(
@@ -189,6 +191,11 @@ class PlannedWorkoutExercise(Base):
     skill_track: Mapped[SkillTrack | None] = mapped_column(enum_column(SkillTrack))
     # A finisher they picked (ADR 0050): as many good reps as they can, never progressed.
     is_burnout: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # ADR 0057. `typed`: reps or seconds they set for this workout only, shown exactly as
+    # typed and never a step in their progress. `own_pick`: an exercise they chose, so doing
+    # well in it never swaps it for a harder one.
+    typed: Mapped[bool] = mapped_column(default=False, server_default=false())
+    own_pick: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     workout: Mapped[PlannedWorkout] = relationship(back_populates="exercises", lazy="raise")
     exercise: Mapped[Exercise] = relationship(lazy="raise")

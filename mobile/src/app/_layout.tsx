@@ -203,6 +203,8 @@ function Navigator() {
           name="workout/[id]/index"
           options={{ headerShown: true, title: '', animation: 'slide_from_right' }}
         />
+        {/* A stray swipe shouldn't throw away what they changed: the back key asks first. */}
+        <Stack.Screen name="workout/[id]/edit" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
         {/* The player has its own "Leave" button; a stray swipe mid-set shouldn't leave. */}
         <Stack.Screen
           name="workout/[id]/play"

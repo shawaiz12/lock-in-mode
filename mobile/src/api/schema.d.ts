@@ -1218,6 +1218,59 @@ export interface paths {
         patch: operations["say_where_it_hurts_api_v1_me_swapped_out__exercise_id__patch"];
         trace?: never;
     };
+    "/api/v1/workouts/{workout_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Edit
+         * @description The edit screen: can it be changed, can it be kept, and every exercise they can put in
+         *     with the numbers the plan would give it. Free. 409 `session_in_progress` once started.
+         */
+        get: operations["read_edit_api_v1_workouts__workout_id__edit_get"];
+        /**
+         * Save Edit
+         * @description Change the main block of a workout still to do. Free for this workout; with
+         *     `every_week` it's kept for this day in every week and block (403 `pro_required` when
+         *     free). Warm-up, cool-down and minutes follow. 409 `edit_not_possible` says what doesn't
+         *     work.
+         */
+        put: operations["save_edit_api_v1_workouts__workout_id__edit_put"];
+        post?: never;
+        /**
+         * Undo Edit
+         * @description One step back: this workout's own change if it has one (`edited`), else the way this
+         *     day is `kept` every week. Neither: nothing changes. Free.
+         */
+        delete: operations["undo_edit_api_v1_workouts__workout_id__edit_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{workout_id}/edit/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Edit
+         * @description How long it takes this way, and friendly notes. Saves nothing. Free.
+         */
+        post: operations["check_edit_api_v1_workouts__workout_id__edit_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/comeback": {
         parameters: {
             query?: never;
@@ -1672,6 +1725,84 @@ export interface components {
             days: components["schemas"]["SplitArea"][][];
             /** @description Also change their time per workout (ADR 0049), e.g. to `fits_in`. Leave it out to keep it; null = no limit. */
             minutes_per_session?: components["schemas"]["SessionMinutes"] | null;
+        };
+        /** EditCheck */
+        EditCheck: {
+            /** Exercises */
+            exercises: components["schemas"]["EditItem"][];
+        };
+        /** EditCheckRead */
+        EditCheckRead: {
+            /**
+             * Minutes
+             * @description The whole workout with these exercises.
+             */
+            minutes: number;
+            /**
+             * Tips
+             * @description Friendly notes. They never stop a save.
+             */
+            tips: string[];
+        };
+        /**
+         * EditChoice
+         * @description An exercise they can put in, with the numbers the plan would give it.
+         */
+        EditChoice: {
+            exercise: components["schemas"]["ExerciseRef"];
+            muscle: components["schemas"]["MuscleGroup"] | null;
+            movement: components["schemas"]["MovementSlot"];
+            /** Is Timed */
+            is_timed: boolean;
+            /**
+             * Hard
+             * @description Harder than the plan would pick at their level.
+             */
+            hard: boolean;
+            /**
+             * Cautions
+             * @description Sore areas it can bother. A warning, not a no.
+             */
+            cautions: components["schemas"]["Caution"][];
+            /** Sets */
+            sets: number;
+            /** Reps Min */
+            reps_min: number | null;
+            /** Reps Max */
+            reps_max: number | null;
+            /** Seconds */
+            seconds: number | null;
+            /** Rest Seconds */
+            rest_seconds: number;
+        };
+        /**
+         * EditItem
+         * @description One exercise of the main block, in the order they want it.
+         */
+        EditItem: {
+            /**
+             * Planned Exercise Id
+             * @description The row it comes from, also when they picked another exercise for it. null: added. The strength test, a skill track and a finisher must come back as they were; their numbers here are ignored.
+             */
+            planned_exercise_id?: string | null;
+            /**
+             * Exercise Id
+             * Format: uuid
+             */
+            exercise_id: string;
+            /**
+             * Sets
+             * @description Rounds in a circuit: the same for all.
+             */
+            sets: number;
+            /** Reps Min */
+            reps_min?: number | null;
+            /** Reps Max */
+            reps_max?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Rest Seconds */
+            rest_seconds: number;
         };
         /**
          * Equipment
@@ -3944,6 +4075,64 @@ export interface components {
             finisher: components["schemas"]["PlannedExerciseRead"][];
             /** Cool Down */
             cool_down: components["schemas"]["PlannedExerciseRead"][];
+        };
+        /** WorkoutEdit */
+        WorkoutEdit: {
+            /** Exercises */
+            exercises: components["schemas"]["EditItem"][];
+            /**
+             * Every Week
+             * @description Keep it for this day in every week and block (Pro).
+             * @default false
+             */
+            every_week?: boolean;
+        };
+        /**
+         * WorkoutEditRead
+         * @description The edit screen of one workout. Its rows are `main` of GET /workouts/{id}.
+         */
+        WorkoutEditRead: {
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Why Not
+             * @description Said when it can't be changed.
+             */
+            why_not: string | null;
+            /**
+             * Day
+             * @description "Push": the day "every week" is about.
+             */
+            day: string;
+            /**
+             * Can Keep
+             * @description May it be kept for every week (with Pro)?
+             */
+            can_keep: boolean;
+            /** Why Not Keep */
+            why_not_keep: string | null;
+            /** Pro */
+            pro: boolean;
+            /**
+             * Edited
+             * @description This one workout was changed by them.
+             */
+            edited: boolean;
+            /**
+             * Kept
+             * @description This day is kept their way every week, now.
+             */
+            kept: boolean;
+            /**
+             * Circuit
+             * @description Everyone does the same number of rounds.
+             */
+            circuit: boolean;
+            /**
+             * Choices
+             * @description Best first. Empty when it can't be changed.
+             */
+            choices: components["schemas"]["EditChoice"][];
         };
         /**
          * WorkoutFormat
@@ -6905,6 +7094,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhereResult"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_edit_api_v1_workouts__workout_id__edit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutEditRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_edit_api_v1_workouts__workout_id__edit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDetail"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_edit_api_v1_workouts__workout_id__edit_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDetail"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_edit_api_v1_workouts__workout_id__edit_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditCheckRead"];
                 };
             };
             /** @description Request body or parameters are invalid */

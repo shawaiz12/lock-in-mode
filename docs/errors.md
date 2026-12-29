@@ -239,6 +239,12 @@ a finished workout of this user, or nothing was ticked in it
 ([ADR 0056](decisions/0056-workout-history-and-extra-sets.md)). Also for fixing a set that
 wasn't ticked: a fix never adds one.
 
+## edit_not_possible
+Changing a workout ([ADR 0057](decisions/0057-change-a-workout-yourself.md)): it's done, not a
+strength day, or can't be kept for every week; or an exercise can't be used, a locked one is
+missing, the numbers don't fit the exercise, or a circuit's rounds differ. The detail says
+which, in words the app shows.
+
 ## exercise_changed
 `POST /api/v1/workouts/{id}/exercises/{planned_exercise_id}/swap` when the row no longer
 holds the `exercise_id` sent: the first tap of a double tap already swapped it (or it was

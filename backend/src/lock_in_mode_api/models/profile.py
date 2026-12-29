@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -90,6 +91,10 @@ class Profile(Base):
     # {"chest+triceps": "push-up"} (training/finishers.py day_key). Built in while Pro; kept
     # when Pro ends. Not a plan answer: saving rebuilds the workouts still to do.
     finishers: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    # ADR 0057: workouts they changed for every week (Lock In Pro), one per day of their plan:
+    # {"push": [{"slug": "...", "sets": 3, ...}]} (training/customize.py). Built in while Pro;
+    # kept when Pro ends. Not a plan answer: saving rebuilds the workouts still to do.
+    kept_workouts: Mapped[dict[str, list[dict[str, Any]]] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
