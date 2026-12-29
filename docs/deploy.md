@@ -240,6 +240,10 @@ is there, add a second Android client with the SHA-1 from Play Console → App s
 A new build is needed only when a native package changes. Everything else reloads as before.
 
 ## 10. What Google Play asks for (ADR 0052)
+- **Store graphics:** `art/store/` (icon, feature graphic, 7 phone screenshots in order; its README
+  has the alt texts). The app's own icons: `python3 art/brand/export_icons.py`.
+- **Permissions** (ADR 0059): internet, vibration, sound, notifications and starting with the phone
+  (for reminders). Anything else in Play's list came from a new package: block it in `app.json`.
 - **Terms of service** (asked for with the trader status, App content): `https://lockinmode.org/terms`.
   Changing them: `web/terms.html` AND `TERMS_UPDATED`.
 - **Privacy policy:** `https://lockinmode.org/privacy`. **Delete account URL:**
