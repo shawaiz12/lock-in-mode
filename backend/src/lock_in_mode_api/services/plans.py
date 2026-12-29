@@ -1175,6 +1175,8 @@ async def set_exercises(
     workout.exercises = []
     await session.flush()
     workout.exercises = exercise_rows(new, ids)
+    if workout.format != new.format:  # a cardio day became stretches, or back (ADR 0058)
+        workout.format, workout.title = new.format, new.title
     workout.main_minutes = new.main_minutes
     workout.total_minutes = new.total_minutes
 

@@ -20,10 +20,17 @@ from lock_in_mode_api.models import (
     SwappedOutExercise,
     WorkoutSession,
 )
-from lock_in_mode_api.models.enums import BodyArea, BodyLimit, SwapReason
+from lock_in_mode_api.models.enums import (
+    BodyArea,
+    BodyLimit,
+    SwapReason,
+    WorkoutFormat,
+    WorkoutPart,
+)
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.schemas.swap import SwappedOutRead, SwapResult, WhereResult
 from lock_in_mode_api.services import plans as plan_service
+from lock_in_mode_api.training.conditioning import steady_moves
 from lock_in_mode_api.training.picker import Picker
 from lock_in_mode_api.training.plan_types import PlanAnswers
 from lock_in_mode_api.training.swaps import another, replacement
@@ -166,7 +173,11 @@ async def swap(
     )
     used = {r.exercise.slug for r in workout.exercises if r.id != row.id and not r.swapped_out}
     choose = replacement if reason == SwapReason.HURTS else another
-    picked = choose(picker, old, used)
+    only = None
+    if row.part == WorkoutPart.MAIN and workout.format == WorkoutFormat.CONTINUOUS:
+        # One move for the whole workout. A warm-up may have had a minute of it already.
+        only, used = steady_moves(workout.kind), set()
+    picked = choose(picker, old, used, only)
     if picked is None and reason == SwapReason.ANOTHER:
         raise NoOtherExerciseError
     by_slug = {exercise.slug: exercise for exercise in library}
@@ -190,7 +201,11 @@ async def swap(
     await session.flush()
 
     if reason == SwapReason.HURTS:
-        await plan_service.rebuild_pending(session, user_id, keep={workout.id})
+        # Today stays as they see it, unless its only move just went (ADR 0058).
+        empty = left_out and not any(
+            r.part == WorkoutPart.MAIN and r.id != row.id for r in workout.exercises
+        )
+        await plan_service.rebuild_pending(session, user_id, keep=set() if empty else {workout.id})
     await session.commit()
     return SwapResult(
         workout=await plan_service.get_workout(session, user_id, workout.id),

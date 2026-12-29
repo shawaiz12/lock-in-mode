@@ -502,6 +502,10 @@ def build_session(
         fmt, main = WorkoutFormat.FLOW, conditioning.mobility(picker, main_budget)
     else:
         fmt, main = CARDIO_FORMATS[kind], conditioning.steady(picker, kind, main_budget)
+    if not main and kind not in STRENGTH_KINDS:
+        # Every move of this day hurts (ADR 0020): stretches instead of an empty workout.
+        title = TITLES[S.MOBILITY]
+        fmt, main = WorkoutFormat.FLOW, conditioning.mobility(picker, main_budget)
 
     finisher = conditioning.finisher(picker, finisher_min) if finisher_min else []
     if recovery:

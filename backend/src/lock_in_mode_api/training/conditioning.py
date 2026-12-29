@@ -88,6 +88,8 @@ STEADY_MOVES = (
     "stair-climbing",
 )
 EASY_MOVES = ("brisk-walk", "cycling", "exercise-bike", "elliptical")
+# When none of those is left (each one hurt): gentle, on the spot, fine for many minutes.
+GENTLE_MOVES = ("march-in-place", "shadow-boxing", "side-steps", "step-jacks")
 MOBILITY_FLOW = (
     "cat-cow",
     "world-s-greatest-stretch",
@@ -286,6 +288,12 @@ def hiit(picker: Picker, main_budget_seconds: int | None) -> list[PlannedExercis
     ]
 
 
+def steady_moves(kind: SessionKind) -> tuple[str, ...]:
+    """Everything this cardio day may ask for, the usual moves first. Swaps pick from these
+    too (ADR 0058): not every conditioning move can go on for half an hour."""
+    return (EASY_MOVES if kind == S.EASY_CARDIO else STEADY_MOVES) + GENTLE_MOVES
+
+
 def steady(
     picker: Picker, kind: SessionKind, main_budget_seconds: int | None
 ) -> list[PlannedExercise]:
@@ -298,8 +306,12 @@ def steady(
         slugs, effort, default_minutes = STEADY_MOVES, LONG_EFFORT, 45
     else:
         slugs, effort, default_minutes = STEADY_MOVES, STEADY_EFFORT, 30
+    if "brisk-walk" in picker.excluded:  # walking hurts: running isn't the answer (ADR 0058)
+        allowed.discard("jog")
     # Walking first: everyone can do it, anywhere. Machines rotate in for gym users.
     move = picker.from_list(f"cardio:{kind.value}", [s for s in slugs if s in allowed], set())
+    if move is None:
+        move = next((picker.by_slug[s] for s in GENTLE_MOVES if s in picker.by_slug), None)
     if move is None:
         return []
     seconds = default_minutes * 60

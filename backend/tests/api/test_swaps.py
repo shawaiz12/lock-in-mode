@@ -10,8 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from lock_in_mode_api.models import Exercise, SwappedOutExercise
+from lock_in_mode_api.models.enums import SessionKind
 from lock_in_mode_api.seed.loader import load_exercises
 from lock_in_mode_api.seed.schema import load_library
+from lock_in_mode_api.training.conditioning import steady_moves
+from lock_in_mode_api.training.plan_types import TITLES
 
 PLANS = "/api/v1/plans"
 CURRENT = "/api/v1/plans/current"
@@ -90,6 +93,60 @@ async def _past_the_test(client: AsyncClient, headers: Headers) -> Json:
                                  headers=headers)).json()  # fmt: skip
     await client.post(f"/api/v1/sessions/{session['id']}/finish", json={}, headers=headers)
     return await _next(client, headers)
+
+
+# --- a cardio day (ADR 0058) ---------------------------------------------------------------
+
+
+async def _to_cardio(client: AsyncClient, headers: Headers) -> Json:
+    """Home, no kit, for stamina: skip to the first day that is one long move."""
+    home = GYM | {"goal": "stamina", "location": "home", "days_per_week": 5}
+    assert (await client.put("/api/v1/me/profile", json=home, headers=headers)).is_success
+    workout = await _next(client, headers)
+    while workout["format"] != "continuous":
+        skip = await client.post(f"/api/v1/workouts/{workout['id']}/skip", headers=headers)
+        assert skip.is_success, skip.text
+        workout = await _next(client, headers)
+    return workout
+
+
+async def test_a_cardio_day_that_hurts_never_ends_up_empty(
+    client: AsyncClient, guest: Headers
+) -> None:
+    workout = await _to_cardio(client, guest)
+    title, first = workout["title"], workout["main"][0]["exercise"]
+    moves = steady_moves(SessionKind(workout["kind"]))
+    for _ in moves:
+        [row] = workout["main"]
+        result = (await _swap(client, guest, workout, row)).json()
+        workout = result["workout"]
+        assert workout["main"]
+        if result["left_out"]:
+            break
+        assert result["swapped_in"]["slug"] in moves  # something you can keep up for long
+        [now] = workout["main"]  # the same row: today wasn't built again under them
+        assert (now["id"], now["exercise"]) == (row["id"], result["swapped_in"])
+    assert result["left_out"] is True
+    assert (workout["format"], workout["title"]) == ("flow", TITLES[SessionKind.MOBILITY])
+    assert len(workout["main"]) > 1
+
+    back = await client.delete(f"{SWAPPED}/{first['id']}", headers=guest)
+
+    assert back.status_code == 204
+    again = await _next(client, guest)
+    assert (again["format"], again["title"]) == ("continuous", title)
+    assert again["main"][0]["exercise"] == first
+
+
+async def test_show_another_on_a_cardio_day_stays_with_long_moves(
+    client: AsyncClient, guest: Headers
+) -> None:
+    workout = await _to_cardio(client, guest)
+    moves = steady_moves(SessionKind(workout["kind"]))
+    for _ in range(len(moves) + 1):
+        result = (await _swap(client, guest, workout, workout["main"][0], "another")).json()
+        workout = result["workout"]
+        assert workout["main"][0]["exercise"]["slug"] in moves
 
 
 # --- this hurts -----------------------------------------------------------------------------
