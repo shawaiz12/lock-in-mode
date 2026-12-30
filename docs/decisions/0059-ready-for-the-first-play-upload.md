@@ -1,7 +1,7 @@
 # 0059 – Ready for the first Google Play upload
 
 **Date:** 2026-12-29
-**Status:** Accepted
+**Status:** Accepted (points 1 and 5 changed by ADR 0060)
 
 ## Context
 Before the first upload, the generated Android project was read line by line. It would have shown
