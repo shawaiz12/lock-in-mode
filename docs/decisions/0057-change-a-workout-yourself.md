@@ -1,7 +1,7 @@
 # 0057 – Change a workout yourself
 
 **Date:** 2026-12-28
-**Status:** Accepted
+**Status:** Accepted. One workout a month is free since [ADR 0061](0061-changing-a-workout-while-you-train.md); it can also be changed after it's started.
 
 ## Context
 A tester wanted to customize his workouts, not only the split. Until now an exercise could only

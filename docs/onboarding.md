@@ -84,6 +84,12 @@ Onboarding's first screen has it below the question, for someone back on a new p
 account opens at once. Someone new who taps it is saved and carries on with the questions.
 After that it's in Settings and on the finish screen's offer. Never in the way of workout 1.
 
+## The tour (ADR 0061)
+After the plan reveal, Home shows four things with a spotlight: the week, the buddy, Settings,
+and the button that starts workout 1. "Skip the tour" ends it for good. One more stop is shown on
+the first workout's page and three at its first exercise, never while a timer runs. Words:
+`mobile/src/features/tour/words.ts`.
+
 ## Sign-in prompts after that
 - At milestones only: first level-up, 3-day streak, trying to join a squad (squads need an
   account).
