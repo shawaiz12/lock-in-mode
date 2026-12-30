@@ -315,6 +315,37 @@ RevenueCat not answering: everyone keeps the Pro they have, and a missed renewal
 when the person opens the app. Someone says "I paid and I'm not Pro": search their account
 number in RevenueCat, then have them tap Restore purchases on the Pro screen.
 
+## 12. Ads for free accounts (ADR 0062)
+`ADS_MODE` in Vercel is the switch: `off`, `test` or `real`. Change it, then CI → Run workflow.
+It works at once for everyone, without an app update.
+
+**Never tap our own real ads**, and ask nobody to: Google closes accounts for it. Every try-out
+happens with `test`, whose ads say "Test Ad".
+
+1. **Now:** `ADS_MODE=test`, and an app build that has the ad library. Try all three places.
+2. **AdMob** (admob.google.com, with the Play account's Google sign-in; one account per person):
+   add the Android app ("not listed yet" is fine) and three ad units: *Interstitial*, *Native
+   advanced* and *Rewarded* (reward: 1 "workout change").
+   - **Privacy & messaging:** create the European regulations message and the US states message for
+     this app. Without them people there get no ads.
+   - **Blocking controls:** block weight loss, cosmetic procedures and body modification, dating,
+     references to sex, significant skin exposure and gambling; ad content rating PG.
+3. **`mobile/app.json`:** replace Google's sample `androidAppId` (3940256099942544 is Google's own
+   number) with our app id, the one with `~`. Commit, then a new EAS build.
+4. **Vercel**, the ad units, the ones with `/` (public, not secrets):
+
+   | Name | Ad unit |
+   |---|---|
+   | `ADMOB_FULL_SCREEN_UNIT` | Interstitial |
+   | `ADMOB_CARD_UNIT` | Native advanced |
+   | `ADMOB_VIDEO_UNIT` | Rewarded |
+
+   https://lockinmode.org/app-ads.txt then names our account.
+5. **Play Console → App content:** "contains ads" yes, advertising ID yes (advertising), and the
+   data safety form as in the answer sheet.
+6. **Once the app is public:** link it to its store page in AdMob and wait for the review (a few
+   days). Then `ADS_MODE=real`. Vercel Pro first: the free plan is for non-commercial use.
+
 ## Free-plan limits to watch (ADR 0031)
 - **Vercel Hobby**: non-commercial use only: **move to Pro ($20/month) or a container
   host before the app earns money.** 1M invocations, 4 h of active CPU and 360 GB-h of
