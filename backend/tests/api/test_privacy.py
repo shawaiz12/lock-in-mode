@@ -135,6 +135,23 @@ async def test_the_policy_says_what_google_play_asks_for(client: AsyncClient) ->
     assert "about 365 days after you last used the app" in page
 
 
+async def test_the_policy_tells_the_truth_about_ads(client: AsyncClient) -> None:
+    """ADR 0062: what Google gets, what it never gets, and the ways to say no."""
+    page = (await client.get("/privacy")).text
+
+    assert "No ads" not in page
+    for said in (
+        "<strong>Google AdMob</strong>",
+        "advertising ID",
+        "Never while you train.",
+        "What we never give Google for ads:",
+        "Google does see that you use this app.",
+        "Settings &rarr; Personalized ads",
+        "Settings &rarr; Ad privacy choices",
+    ):
+        assert said in page
+
+
 async def test_the_terms_say_what_people_must_know_before_they_pay_or_train(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
