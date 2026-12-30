@@ -217,6 +217,7 @@ class EventName(StrEnum):
     WEEK_FITTED = "week_fitted"  # ADR 0055: {workouts, split, done} one week changed
     WORKOUT_EDITED = "workout_edited"  # ADR 0057: {day, every_week, exercises}
     WORKOUT_CHANGED_LIVE = "workout_changed_live"  # ADR 0061: {what: replaced | added}
+    VIDEO_WATCHED = "video_watched"  # ADR 0062: an ad video, to change one more workout
     FINISHERS_SET = "finishers_set"  # ADR 0050: {days: {day key: move}} their finishers
 
 

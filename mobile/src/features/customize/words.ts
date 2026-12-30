@@ -7,8 +7,8 @@
  */
 import type { Customizing } from '@/api/endpoints';
 
-/** pro · mine: this workout has the month's change · left: still to use · used: another
- * workout had it · unknown: not loaded (first open without signal): the server decides. */
+/** pro · mine: this workout is open for changes · left: the month's change is still to use ·
+ * used: another workout had it · unknown: not loaded (first open without signal): the server decides. */
 export type Right = 'pro' | 'mine' | 'left' | 'used' | 'unknown';
 
 /** `today`: the phone's date, "2027-01-03". A copy saved last month doesn't count: the new
@@ -18,7 +18,15 @@ export function rightTo(read: Customizing | undefined, workoutId: string, today:
   if (read.pro) return 'pro';
   if (today >= read.next_on) return 'left';
   if (read.workout_ids.includes(workoutId)) return 'mine';
-  return read.workout_ids.length === 0 ? 'left' : 'used';
+  // A copy saved by an app from before ADR 0062 has no `free_used`.
+  return (read.free_used ?? read.workout_ids.length > 0) ? 'used' : 'left';
+}
+
+/** They just used the month's change on this workout: known on the phone at once, so another
+ * workout doesn't offer it again before the server answers. */
+export function afterUse(now: Customizing | undefined, workoutId: string): Customizing | undefined {
+  if (!now || now.pro || now.workout_ids.includes(workoutId)) return now;
+  return { ...now, free_used: true, workout_ids: [...now.workout_ids, workoutId] };
 }
 
 /** The phone's own date as the server writes dates. */
@@ -62,5 +70,5 @@ export const USED = {
 /** On the edit screen, for a free account. */
 export function editLine(right: Right): string | null {
   if (right === 'left') return 'This is your free change for this month. Undo it before you start and you get it back.';
-  return right === 'mine' ? 'This month’s free change: change it as often as you like.' : null;
+  return right === 'mine' ? 'This workout is open for changes: change it as often as you like.' : null;
 }

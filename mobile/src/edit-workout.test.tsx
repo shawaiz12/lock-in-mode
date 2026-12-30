@@ -259,7 +259,7 @@ async function findLabel(label: string | RegExp, withinMs = 1500) {
 beforeEach(() => {
   api.getWorkout.mockResolvedValue(PUSH);
   api.getWorkoutEdit.mockResolvedValue(EDIT);
-  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: [], next_on: '2100-01-01' });
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: [], free_used: false, videos_left: 0, next_on: '2100-01-01' });
   api.checkWorkoutEdit.mockResolvedValue({ minutes: 52, tips: [] });
   api.saveWorkoutEdit.mockResolvedValue(PUSH);
   api.undoWorkoutEdit.mockResolvedValue(PUSH);
@@ -503,7 +503,7 @@ it('free: says this is the month’s change, and the button says one is left', a
 });
 
 it('the month is used: said before they spend time on it, with the way to Pro', async () => {
-  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], next_on: '2100-02-01' });
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], free_used: true, videos_left: 0, next_on: '2100-02-01' });
   await renderRouter('./src/app');
   await findLabel(/^All time/);
   await act(async () => router.push('/workout/w1' as Href));
@@ -518,7 +518,7 @@ it('the month is used: said before they spend time on it, with the way to Pro', 
 });
 
 it('the workout that has the month’s change opens like for Pro', async () => {
-  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w1'], next_on: '2100-02-01' });
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w1'], free_used: true, videos_left: 0, next_on: '2100-02-01' });
   await openEdit();
-  expect(await find('This month’s free change: change it as often as you like.')).toBeOnTheScreen();
+  expect(await find('This workout is open for changes: change it as often as you like.')).toBeOnTheScreen();
 });

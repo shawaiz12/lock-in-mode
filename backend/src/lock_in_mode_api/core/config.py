@@ -13,6 +13,7 @@ from sqlalchemy import URL
 logger = logging.getLogger(__name__)
 
 GOOGLE_CLIENT_ID = re.compile(r"[\w-]+\.apps\.googleusercontent\.com")
+AD_UNIT = re.compile(r"ca-app-pub-\d{16}/\d{10}")
 # RevenueCat's keys say what they are: goog_ / test_ ones are public, sk_ ones are secret.
 STORE_PUBLIC_KEY = re.compile(r"(?:goog|test)_\w+")
 STORE_SECRET_KEY = re.compile(r"sk_\w+")
@@ -146,6 +147,16 @@ class Settings(BaseSettings):
     # time zone). Empty: everyone on it, until launch day sets it.
     waitlist_founding_until: AwareDatetime | None = None
 
+    # Ads for free accounts (ADR 0062), in the Android app only. ADS_MODE is the switch, and
+    # it works at once, without an app update: "off", "test" (Google's own test ads: safe to
+    # tap, nobody earns) or "real" (the AdMob units below). Anything else is off.
+    ads_mode: Literal["off", "test", "real"] = "off"
+    # AdMob's ad units (ca-app-pub-.../...), public by nature. One that's missing or wrong
+    # only switches that kind of ad off.
+    admob_full_screen_unit: str | None = None
+    admob_card_unit: str | None = None
+    admob_video_unit: str | None = None
+
     # Move to another phone (ADR 0042): how long a move code works, and how many codes
     # one account may make per hour (each new one replaces the last).
     move_code_ttl_seconds: int = Field(default=600, ge=60, le=3600)
@@ -195,6 +206,27 @@ class Settings(BaseSettings):
             logger.warning("REVENUECAT_WEBHOOK_AUTH is under 24 characters: the webhook is off")
             return None
         return value.strip()
+
+    @field_validator("ads_mode", mode="before")
+    @classmethod
+    def _ads_mode(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        mode = value.strip(" \"'\n").lower()
+        if mode not in {"", "off", "test", "real"}:
+            logger.warning("ADS_MODE is off, test or real: ads are off")
+        return mode if mode in {"test", "real"} else "off"
+
+    @field_validator("admob_full_screen_unit", "admob_card_unit", "admob_video_unit", mode="before")
+    @classmethod
+    def _ad_unit(cls, value: object) -> object:
+        """An app id (with ~) is a different thing: asking for an ad with it gets none."""
+        if not isinstance(value, str):
+            return value
+        found = AD_UNIT.fullmatch(value.strip(" \"'\n"))
+        if found is None and value.strip():
+            logger.warning("An ADMOB_..._UNIT isn't an ad unit (ca-app-pub-.../...): it's off")
+        return found.group() if found else None
 
     @field_validator("waitlist_founding_until", mode="before")
     @classmethod

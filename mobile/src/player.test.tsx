@@ -155,7 +155,7 @@ function setUp(w: WorkoutDetail = BENCH, open: Session | null = null) {
     seconds: body.seconds ?? null,
   }));
   api.finishSession.mockResolvedValue(result());
-  api.getCustomizing.mockResolvedValue({ pro: true, workout_ids: [], next_on: '2100-01-01' });
+  api.getCustomizing.mockResolvedValue({ pro: true, workout_ids: [], free_used: false, videos_left: 0, next_on: '2100-01-01' });
 }
 
 beforeEach(() => {
@@ -764,7 +764,7 @@ const CHOICES = {
   trains: [{ exercise_id: 'x-a', muscle: 'chest' as const, heads: ['chest_mid' as const], movement: 'horizontal_push' as const }],
   choices: [pickable('x-sq', 'Goblet squat', 'quads'), pickable('x-a', 'Dumbbell bench press'), pickable('x-fly', 'Machine press')],
 };
-const FREE = { pro: false, workout_ids: [], next_on: '2100-01-01' };
+const FREE = { pro: false, workout_ids: [], free_used: false, videos_left: 0, next_on: '2100-01-01' };
 
 it('picks another exercise in the middle of a set: same muscle first, the sets left on the new one', async () => {
   setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2, rest_seconds: 0 })] }));
@@ -852,7 +852,7 @@ it('free: asks once before using the month’s change, then anything goes in thi
 
 it('free, and the month is used: says when the next one comes; swaps stay free', async () => {
   setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2 })] }));
-  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], next_on: '2100-02-01' });
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], free_used: true, videos_left: 0, next_on: '2100-02-01' });
   api.swapExercise.mockResolvedValue({
     workout: workout({ main: [row('b', 'Floor press')] }),
     swapped_out: { id: 'x-a', slug: 'a', name: 'Dumbbell bench press', difficulty: 2 },

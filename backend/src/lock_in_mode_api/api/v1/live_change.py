@@ -13,6 +13,7 @@ from lock_in_mode_api.api.errors import (
     FreeChangeUsed,
     NotFound,
     NotNextWorkout,
+    NoVideoLeft,
 )
 from lock_in_mode_api.schemas.plan import WorkoutDetail
 from lock_in_mode_api.schemas.workout_edit import (
@@ -33,6 +34,16 @@ def used_up(exc: customizing.FreeChangeUsedError) -> FreeChangeUsed:
     day = exc.next_on
     return FreeChangeUsed(
         f"You changed a workout this month. The next free change is on {day.day} {day:%B}."
+    )
+
+
+def _shown(found: customizing.Customizing) -> CustomizingRead:
+    return CustomizingRead(
+        pro=found.pro,
+        workout_ids=found.workout_ids,
+        free_used=found.free_used,
+        videos_left=found.videos_left,
+        next_on=found.next_on,
     )
 
 
@@ -61,7 +72,21 @@ async def read_customizing(user: CurrentUser, session: DbSession) -> Customizing
     """May they change a workout now? Pro always; free: one workout a month, and anything in
     that one. The app keeps it on the phone, for the gym without signal."""
     found = await customizing.read(session, user.id)
-    return CustomizingRead(pro=found.pro, workout_ids=found.workout_ids, next_on=found.next_on)
+    return _shown(found)
+
+
+@router.post("/workouts/{workout_id}/watched-video")
+async def open_by_video(
+    user: CurrentUser, workout_id: uuid.UUID, session: DbSession
+) -> CustomizingRead:
+    """They watched a video, by choice, to change this workout too (ADR 0062). Safe to send
+    again. 409 `no_video_left` when this month's are used."""
+    async with _errors():
+        workout = await plan_service.load_workout(session, user.id, workout_id)
+        try:
+            return _shown(await customizing.open_by_video(session, user.id, workout))
+        except customizing.NoVideoLeftError as exc:
+            raise NoVideoLeft("You can open more workouts with a video next month") from exc
 
 
 @router.get("/workouts/{workout_id}/choices")

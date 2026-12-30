@@ -136,6 +136,9 @@ class PlannedWorkout(Base):
     # When this workout used the month's free change (ADR 0061). NULL: changed with Pro, or
     # not at all.
     free_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When watching a video opened this workout for changes (ADR 0062): once more than the
+    # month's free one. It stays open, whatever happens to the change.
+    ad_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     plan: Mapped[Plan] = relationship(back_populates="workouts", lazy="raise")
     exercises: Mapped[list["PlannedWorkoutExercise"]] = relationship(
