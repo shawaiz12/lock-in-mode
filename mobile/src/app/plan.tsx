@@ -45,9 +45,11 @@ import { saveProfileChanges } from '@/state/profile';
 import { useReadyOffline } from '@/state/ready';
 import { useAccountSync, useMe } from '@/state/reminders';
 import { keys } from '@/state/startup';
+import { useTour } from '@/state/tours';
 import {
   Body,
   Card,
+  ChevronIcon,
   Choice,
   ErrorView,
   Gap,
@@ -61,6 +63,8 @@ import {
   Title,
 } from '@/ui/kit';
 import { MuscleMapCard } from '@/ui/muscles';
+import { Spot } from '@/ui/stage';
+import { TourStage } from '@/ui/tour';
 import { ResultView } from '@/ui/player';
 import { chunky, font, makeStyles, space } from '@/ui/theme';
 import { SubscriptionCard } from '@/ui/shop';
@@ -146,6 +150,8 @@ function Week({ plan }: { plan: Plan }) {
   const ready = useReadyOffline(next?.id);
   const me = useMe();
   useAccountSync(me.data);
+  const tour = useTour('home');
+  const focused = useIsFocused();
 
   // The journal (ADR 0033): a workout in progress on this phone, or one finished here
   // and still to be sent. The next workout waits for that one.
@@ -198,68 +204,74 @@ function Week({ plan }: { plan: Plan }) {
   }
 
   const waiting = sending ? 1 : 0;
+  // The tour (ADR 0061): before their first workout, or when they asked to see it again.
+  const isNew = plan.block_number === 1 && !journal && plan.workouts.every((w) => w.status === 'pending');
   return (
-    <Screen footer={footer}>
-      <Hud />
-      {!online ? <OfflineCard nextPosition={next?.position ?? null} ready={ready === 'ready'} journal={journal} /> : null}
-      <JournalCard journal={journal} online={online} syncing={syncing} />
-      <SubscriptionCard />
-      <WorldCard waiting={waiting} />
-      <Tiles waiting={waiting} />
-      <LifetimeRow />
-      <MuscleMapCard />
-      <TracksCard />
+    <TourStage name="home" when={tour.due && focused && (isNew || tour.asked)}>
+      <Screen footer={footer ? <Spot name="start">{footer}</Spot> : null}>
+        <Hud />
+        {!online ? <OfflineCard nextPosition={next?.position ?? null} ready={ready === 'ready'} journal={journal} /> : null}
+        <JournalCard journal={journal} online={online} syncing={syncing} />
+        <SubscriptionCard />
+        <Spot name="buddy">
+          <WorldCard waiting={waiting} />
+        </Spot>
+        <Tiles waiting={waiting} />
+        <LifetimeRow />
+        <MuscleMapCard />
+        <TracksCard />
 
-      <Gap size="s" />
-      <Label>
-        {`Your plan · block ${plan.block_number} · ${plan.weeks} weeks${planFocusLine(plan.focus)}`}
-      </Label>
-      <Title>{routineLabel(plan.routine_kind)}</Title>
-      <SplitLink />
+        <Gap size="s" />
+        <Label>
+          {`Your plan · block ${plan.block_number} · ${plan.weeks} weeks${planFocusLine(plan.focus)}`}
+        </Label>
+        <Title>{routineLabel(plan.routine_kind)}</Title>
+        <SplitLink />
 
-      {comeback ? (
-        <Card>
-          <Label>Welcome back</Label>
-          <Body>
-            Your next {comeback.workouts_left} workouts are a little lighter while you settle back
-            in.
+        {comeback ? (
+          <Card>
+            <Label>Welcome back</Label>
+            <Body>
+              Your next {comeback.workouts_left} workouts are a little lighter while you settle back
+              in.
+            </Body>
+          </Card>
+        ) : null}
+
+        {plan.block_complete ? (
+          <Card>
+            <Label>Block complete</Label>
+            <Body>Every workout of this block is done. Well locked in.</Body>
+            <OutlineButton
+              title="See how this block compares ›"
+              onPress={() => router.push('/progress?from=block_complete' as Href)}
+            />
+            {online ? <FocusLink nextBlock={plan.block_number + 1} /> : null}
+            {plan.level_up ? <ReadyForMore plan={plan} nextBlock={nextBlock} online={online} /> : null}
+            {nextBlock.isError ? <Body>{describeError(nextBlock.error)}</Body> : null}
+          </Card>
+        ) : null}
+
+        {online ? <Choices plan={plan} /> : null}
+
+        {groupByWeek(plan.workouts).map((group) => (
+          <View key={group.week} style={styles.week}>
+            <Label>{weekLabel(group.week, plan.fitted_week)}</Label>
+            {group.workouts.map((workout) => (
+              <WorkoutRow key={workout.id} workout={workout} isNext={workout.id === next?.id} />
+            ))}
+          </View>
+        ))}
+
+        <Gap />
+        <Label>Why this plan</Label>
+        {plan.reasons.map((reason) => (
+          <Body key={reason} muted>
+            {reason}
           </Body>
-        </Card>
-      ) : null}
-
-      {plan.block_complete ? (
-        <Card>
-          <Label>Block complete</Label>
-          <Body>Every workout of this block is done. Well locked in.</Body>
-          <TextButton
-            title="See how this block compares ›"
-            onPress={() => router.push('/progress?from=block_complete' as Href)}
-          />
-          {online ? <FocusLink nextBlock={plan.block_number + 1} /> : null}
-          {plan.level_up ? <ReadyForMore plan={plan} nextBlock={nextBlock} online={online} /> : null}
-          {nextBlock.isError ? <Body>{describeError(nextBlock.error)}</Body> : null}
-        </Card>
-      ) : null}
-
-      {online ? <Choices plan={plan} /> : null}
-
-      {groupByWeek(plan.workouts).map((group) => (
-        <View key={group.week} style={styles.week}>
-          <Label>{weekLabel(group.week, plan.fitted_week)}</Label>
-          {group.workouts.map((workout) => (
-            <WorkoutRow key={workout.id} workout={workout} isNext={workout.id === next?.id} />
-          ))}
-        </View>
-      ))}
-
-      <Gap />
-      <Label>Why this plan</Label>
-      {plan.reasons.map((reason) => (
-        <Body key={reason} muted>
-          {reason}
-        </Body>
-      ))}
-    </Screen>
+        ))}
+      </Screen>
+    </TourStage>
   );
 }
 
@@ -346,6 +358,7 @@ function WorkoutRow({ workout, isNext }: { workout: WorkoutSummary; isNext: bool
         </Text>
       </View>
       {status ? <Text style={styles.status}>{status}</Text> : null}
+      <ChevronIcon />
     </Pressable>
   );
 }
@@ -364,7 +377,7 @@ function TracksCard() {
           <Body muted>{progressLine(t)}</Body>
         </View>
       ))}
-      <TextButton title="See your tracks ›" onPress={() => router.push('/skill-tracks' as Href)} />
+      <OutlineButton title="See your tracks ›" onPress={() => router.push('/skill-tracks' as Href)} />
     </Card>
   );
 }
@@ -374,7 +387,7 @@ function SplitLink() {
   const profile = useQuery({ queryKey: keys.profile, queryFn: getProfileOrNull, staleTime: Infinity });
   const goal = profile.data?.goal;
   if (goal !== 'build_muscle' && goal !== 'strength') return null;
-  return <TextButton title="Change my split ›" onPress={() => router.push('/my-split' as Href)} />;
+  return <OutlineButton title="Change my split ›" onPress={() => router.push('/my-split' as Href)} />;
 }
 
 /** Block complete: pick the next block's focus (ADR 0046). Before "start block", so a
@@ -382,7 +395,7 @@ function SplitLink() {
 function FocusLink({ nextBlock }: { nextBlock: number }) {
   const picker = useQuery({ queryKey: keys.focus, queryFn: getFocus });
   return (
-    <TextButton
+    <OutlineButton
       title={nextBlockLink(nextBlock, picker.data)}
       onPress={() => router.push('/focus-block?from=block_complete' as Href)}
     />
@@ -522,7 +535,7 @@ const useStyles = makeStyles((p) => ({
     alignItems: 'center',
     gap: space.m,
     backgroundColor: p.card,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     borderRadius: 18,
     padding: 14,
   },

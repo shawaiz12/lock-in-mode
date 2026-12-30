@@ -59,6 +59,7 @@ import {
   TextButton,
   Title,
 } from '@/ui/kit';
+import { Spot } from '@/ui/stage';
 import { chunky, font, makeStyles, type Palette, usePalette } from '@/ui/theme';
 import { WardrobeSheet } from '@/ui/wardrobe';
 
@@ -107,9 +108,11 @@ export function Hud() {
         <Flame palette={palette} />
         <Text style={styles.streakNumber}>{week.data?.streak ?? 0}</Text>
       </View>
-      <IconButton label="Settings" onPress={() => router.push('/settings')}>
-        <GearIcon />
-      </IconButton>
+      <Spot name="settings">
+        <IconButton label="Settings" onPress={() => router.push('/settings')}>
+          <GearIcon />
+        </IconButton>
+      </Spot>
     </View>
   );
 }
@@ -590,17 +593,17 @@ const useStyles = makeStyles((p) => ({
   tile: {
     ...chunky,
     backgroundColor: p.card,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     borderRadius: 20,
     padding: 12,
     minHeight: 84,
   },
-  tileWide: { flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tileWide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   tileSmall: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tileLine: { fontFamily: font.bold, color: p.text, fontSize: 15, marginTop: 2 },
   tileNumber: { fontFamily: font.heavy, color: p.goldText, fontSize: 30 },
   tileSmallText: { fontFamily: font.bold, color: p.muted, fontSize: 12, marginTop: 4 },
-  tileLink: { fontFamily: font.bold, color: p.brand, fontSize: 12, marginTop: 4 },
+  tileLink: { fontFamily: font.bold, color: p.linkText, fontSize: 13, marginTop: 4 },
   lifetime: {
     ...chunky,
     flexDirection: 'row',
@@ -609,7 +612,7 @@ const useStyles = makeStyles((p) => ({
     gap: 8,
     minHeight: 48,
     backgroundColor: p.card,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -629,7 +632,9 @@ export function Tiles({ waiting = 0 }: { waiting?: number }) {
   const styles = useStyles();
   return (
     <View style={styles.tiles}>
-      <WeekTile waiting={waiting} />
+      <Spot name="week" grow={1.4}>
+        <WeekTile waiting={waiting} />
+      </Spot>
       <BestsTile />
     </View>
   );

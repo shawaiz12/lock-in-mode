@@ -55,6 +55,9 @@ export type PastSet = Schemas['PastSet'];
 export type WorkoutEditRead = Schemas['WorkoutEditRead'];
 export type EditChoice = Schemas['EditChoice'];
 export type EditItem = Schemas['EditItem'];
+export type EditTrains = Schemas['EditTrains'];
+export type LiveChoices = Schemas['LiveChoices'];
+export type Customizing = Schemas['CustomizingRead'];
 export type EditCheckRead = Schemas['EditCheckRead'];
 export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
@@ -479,6 +482,42 @@ export async function skipWorkout(workoutId: string): Promise<void> {
 /** "This hurts, swap it" (for good) or "Show another" (today only), ADR 0020.
  * 409 exercise_changed: a double tap already swapped it. 409 no_other_exercise: "Show
  * another" has nothing else. */
+/** May they change a workout now (ADR 0061)? Pro always; free: one workout a month. */
+export async function getCustomizing(): Promise<Customizing> {
+  return unwrap(await api.GET('/api/v1/me/customizing'));
+}
+
+/** While they train: every exercise they can pick instead, or add. */
+export async function getLiveChoices(workoutId: string): Promise<LiveChoices> {
+  return unwrap(
+    await api.GET('/api/v1/workouts/{workout_id}/choices', { params: { path: { workout_id: workoutId } } }),
+  );
+}
+
+/** Another exercise in this place, today only. The sets already done stay with the old one. */
+export async function pickExercise(
+  workoutId: string,
+  row: { id: string; exerciseId: string },
+  pick: string,
+): Promise<WorkoutDetail> {
+  return unwrap(
+    await api.POST('/api/v1/workouts/{workout_id}/exercises/{planned_exercise_id}/pick', {
+      params: { path: { workout_id: workoutId, planned_exercise_id: row.id } },
+      body: { exercise_id: row.exerciseId, pick },
+    }),
+  );
+}
+
+/** One more exercise at the end of the main block, today only. */
+export async function addExercise(workoutId: string, pick: string): Promise<WorkoutDetail> {
+  return unwrap(
+    await api.POST('/api/v1/workouts/{workout_id}/exercises', {
+      params: { path: { workout_id: workoutId } },
+      body: { pick },
+    }),
+  );
+}
+
 export async function swapExercise(
   workoutId: string,
   plannedExerciseId: string,

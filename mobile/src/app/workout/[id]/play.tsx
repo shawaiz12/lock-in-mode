@@ -11,12 +11,21 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { type BodyLimit, getProfileOrNull } from '@/api/endpoints';
+import {
+  type BodyLimit,
+  type EditChoice,
+  getLiveChoices,
+  getProfileOrNull,
+  type PlannedExercise,
+  type WorkoutDetail,
+} from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { JournalLostError, NeedsConnectionError, usePlayer } from '@/state/player';
 import { saveProfileChanges } from '@/state/profile';
 import { keys } from '@/state/startup';
 import { useAlerts } from '@/ui/alerts';
+import { useChangeGate } from '@/ui/change-gate';
+import { ExercisePicker } from '@/ui/exercise-picker';
 import { ErrorView, Loading } from '@/ui/kit';
 import { FeedbackView, PlayerView, ResultView, SavedView } from '@/ui/player';
 
@@ -47,6 +56,10 @@ export default function PlayScreen() {
   const player = usePlayer(id, alerts);
   const [finishing, setFinishing] = useState(false);
   const limit = useLimitOffer(player.suggestLimit);
+  const gate = useChangeGate(id);
+  /** Picking from the library (ADR 0061): instead of this row, or one more. The workout and
+   * its rest keep running underneath. */
+  const [picking, setPicking] = useState<{ row: PlannedExercise | null } | null>(null);
 
   if (player.loading) return <Loading message="Getting your workout ready…" />;
   if (player.error) {
@@ -93,10 +106,62 @@ export default function PlayScreen() {
       />
     );
   }
-  if (finishing || player.finished || player.position === null) {
-    return <FeedbackView player={player} onBack={player.position === null ? null : () => setFinishing(false)} />;
+  if (picking && !player.finished) {
+    return (
+      <PickLive
+        workoutId={id}
+        workout={player.workout}
+        row={picking.row}
+        onClose={() => setPicking(null)}
+        onPick={(choice) => {
+          player.change(picking.row, choice);
+          setPicking(null);
+          setFinishing(false); // added at the end: back into the workout, to do it
+        }}
+      />
+    );
   }
-  return <PlayerView player={player} onLeave={() => router.back()} onFinishNow={() => setFinishing(true)} />;
+  const onPick = (row: PlannedExercise | null) => setPicking({ row });
+  if (finishing || player.finished || player.position === null) {
+    const back = player.position === null ? null : () => setFinishing(false);
+    return <FeedbackView player={player} gate={gate} onBack={back} onPick={onPick} />;
+  }
+  return (
+    <PlayerView player={player} gate={gate} onLeave={() => router.back()} onFinishNow={() => setFinishing(true)} onPick={onPick} />
+  );
+}
+
+/** The library while they train. Read when it opens, kept while the workout lasts. */
+function PickLive({
+  workoutId,
+  workout,
+  row,
+  onPick,
+  onClose,
+}: {
+  workoutId: string;
+  workout: WorkoutDetail | undefined;
+  row: PlannedExercise | null;
+  onPick: (choice: EditChoice) => void;
+  onClose: () => void;
+}) {
+  const live = useQuery({ queryKey: keys.liveChoices(workoutId), queryFn: () => getLiveChoices(workoutId) });
+  if (live.data === undefined) {
+    if (live.isPending) return <Loading message="Getting your exercises…" />;
+    return <ErrorView message={describeError(live.error)} retryTitle="Back to my workout" onRetry={onClose} />;
+  }
+  const inIt = (workout?.main ?? []).filter((r) => !r.swapped_out).map((r) => r.exercise.id);
+  return (
+    <ExercisePicker
+      choices={live.data.choices}
+      trains={live.data.trains}
+      used={new Set(inIt)}
+      circuit={live.data.circuit}
+      instead={row ? { exerciseId: row.exercise.id, name: row.exercise.name } : null}
+      onPick={onPick}
+      onClose={onClose}
+    />
+  );
 }
 
 /** "Go easy on your knees in every workout?" after a "this hurts" swap (ADR 0020

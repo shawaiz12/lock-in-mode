@@ -24,6 +24,9 @@ export type Palette = {
   card: string;
   /** A card's 2 px edge and its thicker bottom "lip" (the chunky, pressable look). */
   edge: string;
+  /** The edge of a quiet key (Cancel, Not now): 3:1 against the card, so it reads as
+   * something to press, not as text (ADR 0061). */
+  keyEdge: string;
   /** Thin dividers inside a card. */
   line: string;
   /** The empty part of a bar or a ring. */
@@ -45,6 +48,8 @@ export type Palette = {
   /** A picked answer or a tag. */
   chip: string;
   chipText: string;
+  /** A link as text: the brand's orange, dark enough on cream to read. */
+  linkText: string;
   danger: string;
   scrim: string;
   /** The world card on Home. */
@@ -56,6 +61,7 @@ export const LIGHT: Palette = {
   ground: '#FFE9BD',
   card: '#FFF6E3',
   edge: '#EBCB8F',
+  keyEdge: '#A37A35',
   line: '#F3E2BF',
   track: '#F3D9A4',
   text: '#2B2118',
@@ -69,6 +75,7 @@ export const LIGHT: Palette = {
   outline: '#2B2118',
   chip: '#FBD3B5',
   chipText: '#7A2802',
+  linkText: '#A33203',
   danger: '#B3261E',
   scrim: 'rgba(43, 33, 24, 0.55)',
   world: { sky: '#FFD7AE', sun: '#FFC94D', hill: '#8CC46A', hillBack: '#B7D98C', cloud: '#FFF6E3' },
@@ -79,6 +86,7 @@ export const DARK: Palette = {
   ground: '#000000',
   card: '#141414',
   edge: '#2A2A2A',
+  keyEdge: '#6E6E6E',
   line: '#1F1F1F',
   track: '#262626',
   text: '#FFFFFF',
@@ -92,6 +100,7 @@ export const DARK: Palette = {
   outline: '#262626',
   chip: '#2A1206',
   chipText: '#FFB48A',
+  linkText: '#FF9A66',
   danger: '#FF6B5E',
   scrim: 'rgba(0, 0, 0, 0.7)',
   world: { sky: '#2A1408', sun: '#FFB45C', hill: '#2E4A26', hillBack: '#3D5E32', cloud: '#1E1E1E' },

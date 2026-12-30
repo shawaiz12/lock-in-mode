@@ -66,6 +66,10 @@ export const keys = {
   thisWeek: ['me', 'this-week'] as const,
   /** Not under ['workout']: saving refreshes those, this one is read fresh when opened. */
   workoutEdit: (id: string) => ['workout-edit', id] as const,
+  /** May they change a workout (GET /me/customizing, ADR 0061)? Kept on the phone. */
+  customizing: ['me', 'customizing'] as const,
+  /** What they can pick or add while training (GET /workouts/{id}/choices, ADR 0061). */
+  liveChoices: (id: string) => ['live-choices', id] as const,
   /** Skill tracks (GET /me/tracks, ADR 0048). */
   tracks: ['me', 'tracks'] as const,
   finishers: ['me', 'finishers'] as const,

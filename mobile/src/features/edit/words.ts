@@ -63,8 +63,3 @@ export function undoAsk(edit: Pick<WorkoutEditRead, 'edited' | 'day'>): string {
     ? 'This workout goes back to how it was before you changed it.'
     : `${edit.day} goes back to the app’s exercises, in every week.`;
 }
-
-/** The formats that can be changed: strength, not what runs on a timer. */
-export function canChangeFormat(format: string): boolean {
-  return !['intervals', 'continuous', 'flow'].includes(format);
-}

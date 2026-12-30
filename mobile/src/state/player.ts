@@ -22,18 +22,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   type BodyLimit,
+  addExercise,
   type BodyArea,
   type ExerciseDetail,
   type Feedback,
   getExercise,
+  type EditChoice,
   getWorkout,
+  pickExercise,
   type PlannedExercise,
   sayWhereItHurts,
   swapExercise,
   type SwapReason,
   type WorkoutDetail,
 } from '@/api/endpoints';
-import { isApiError } from '@/api/problem';
+import { describeError, isApiError } from '@/api/problem';
 import { nodsAfter } from '@/features/buddy/words';
 import { hasProgress, type Lost, loggedSets, setKey, waiting } from '@/features/offline/journal';
 import {
@@ -51,7 +54,9 @@ import {
 import { type Entry, isWeighted, prefill, prefillExtra } from '@/features/player/entry';
 import {
   buildStations,
+  canAddExercise,
   canAddSet,
+  canPick,
   extraSets,
   type Item,
   type Station,
@@ -72,10 +77,14 @@ export type Phase =
   /** Resting after `after`. `chain`: when it ends, the next timed move starts by itself. */
   | { name: 'rest'; after: string; clock: Clock; chain: boolean };
 
-/** One line to show for a few seconds: what a swap did, a save that failed. */
-export type Notice = { text: string };
+/** One line to show for a few seconds: what a swap did, a save that failed. `undo`: a
+ * button that takes it back ("Warm-up ended"). */
+export type Notice = { text: string; undo?: () => void };
 
 const TICK_MS = 250;
+/** "Start", "Stop", "End warm-up" and "✓ 8 reps" come up in the same place one after the
+ * other, so a double tap would hit two of them: a tap right after counts as the same tap. */
+const DOUBLE_TAP_MS = 500;
 /** How long opening waits for the server's copy of the session before going on without. */
 const OPEN_WAIT_MS = 4_000;
 /** How long "How did that feel?" waits for the results before saying "saved here". */
@@ -178,7 +187,6 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
    * the journal, so it survives leaving and is sent like any other. */
   const [added, setAdded] = useState<ReadonlyMap<string, number>>(new Map());
   const [phase, setPhase] = useState<Phase>(READY);
-  const [nowMs, setNowMs] = useState(now);
   const [notice, setNotice] = useState<Notice | null>(null);
   /** The buddy's nod after an exercise's last set (ADR 0039): a fresh key each time, gone
    * after a moment so the player is calm again. */
@@ -191,6 +199,8 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   const [askWhere, setAskWhere] = useState<{ exerciseId: string; name: string } | null>(null);
   const [suggestLimit, setSuggestLimit] = useState<BodyLimit | null>(null);
   const [finishing, setFinishing] = useState(false);
+  /** When "Start", "Stop" or "End" was last tapped (isDoubleTap). */
+  const lastTurn = useRef(-Infinity);
 
   const logged = useMemo(
     () => new Map((mine ? loggedSets(mine) : []).map((s) => [setKey(s.planned_exercise_id, s.set_number), s])),
@@ -243,7 +253,6 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
   /** After `item` is done (or passed over): rest, start the next timed move, or wait. */
   function moveOn(item: Item, done: { logged: ReadonlySet<string>; local: ReadonlySet<string> }, chain: boolean) {
     const t = now();
-    setNowMs(t);
     const next = nextPosition(stations, done.logged, done.local, passed);
     const nextItem = next ? stations[next.station]?.items[next.item] : undefined;
     const sameStation = next !== null && position !== null && next.station === position.station;
@@ -278,17 +287,30 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     moveOn(item, { logged: new Set(loggedKeys).add(item.key), local: localDone }, chain);
   }
 
+  /** The second half of a double tap? If not, this tap is the one to remember. */
+  function isDoubleTap(): boolean {
+    const t = now();
+    if (t - lastTurn.current < DOUBLE_TAP_MS) return true;
+    lastTurn.current = t;
+    return false;
+  }
+
+  /** ✓ tapped (not a timer that ended): never as the second half of "End warm-up". */
+  function tickTapped(item: Item, entry: Entry) {
+    if (now() - lastTurn.current >= DOUBLE_TAP_MS) tick(item, entry);
+  }
+
   /** "Start": a countdown for timed moves, a stopwatch for a strength-test hold. */
   function start(item: Item) {
+    if (isDoubleTap()) return;
     const t = now();
-    setNowMs(t);
     const clock = item.kind === 'open_hold' ? stopwatch(t) : countdown(item.exercise.seconds ?? 0, t);
     setPhase({ name: 'work', key: item.key, clock });
   }
 
   /** "Stop" on a running move: log the seconds really done (nothing if under a second). */
   function stop() {
-    if (phase.name !== 'work') return;
+    if (phase.name !== 'work' || isDoubleTap()) return;
     const item = findItem(phase.key);
     const seconds = secondsDone(phase.clock, now());
     if (!item || seconds < 1) {
@@ -298,18 +320,48 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     tick(item, { ...entryFor(item), seconds });
   }
 
-  /** Pass over the current move without logging it (warm-up, a HIIT move). */
-  function skipItem(item: Item) {
+  /** The seconds done of a warm-up move or stretch that's being left early. Nothing under a
+   * second. Not a HIIT move: a short one would count as "too hard" and make the next workout
+   * easier (ADR 0023). */
+  function logPartly(item: Item, station: Station) {
+    if (station.layout !== 'sequence' || phase.name !== 'work' || phase.key !== item.key) return;
+    const seconds = secondsDone(phase.clock, now());
+    if (seconds >= 1) save(item, { ...entryFor(item), seconds });
+  }
+
+  /** "Next move": on to the next one, which starts by itself. */
+  function skipItem(item: Item, station: Station) {
+    logPartly(item, station);
     const local = withKey(localDone, item.key);
     setLocalDone(local);
     const running = phase.name === 'work' && phase.key === item.key;
     moveOn({ ...item, restAfter: 0 }, { logged: loggedKeys, local }, running && item.autoNext);
   }
 
-  /** "Skip exercise": leave this screen's remaining sets undone (half counts). */
-  function skipStation(station: Station) {
+  /** "End warm-up" / "End HIIT": one tap leaves the whole part, whatever is left of it. Hit
+   * by mistake: "Go back". */
+  function endPart(station: Station, name: string) {
+    if (isDoubleTap()) return;
+    if (currentItem) logPartly(currentItem, station);
+    leave(station, `${name} ended.`);
+  }
+
+  function leave(station: Station, text: string) {
     setPassed((set) => withKey(set, station.key));
     setPhase(READY);
+    setNotice({
+      text,
+      undo: () => {
+        setPassed((set) => new Set([...set].filter((key) => key !== station.key)));
+        setPhase(READY);
+        setNotice(null);
+      },
+    });
+  }
+
+  /** "Skip exercise": leave this screen's remaining sets undone (half counts). */
+  function skipStation(station: Station) {
+    leave(station, `${station.title} skipped.`);
   }
 
   // --- extra sets (ADR 0056) -------------------------------------------------------------
@@ -368,7 +420,6 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     const nextItem = next ? stations[next.station]?.items[next.item] : undefined;
     if (phase.chain && nextItem?.autoNext) {
       const t = now();
-      setNowMs(t);
       setPhase({ name: 'work', key: nextItem.key, clock: countdown(nextItem.exercise.seconds ?? 0, t) });
     } else {
       setPhase(READY);
@@ -387,13 +438,6 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     setPhase((p) => (p.name === 'rest' ? { ...p, clock: addSeconds(p.clock, seconds, now()) } : p));
 
   // --- the clock -----------------------------------------------------------------------
-  const running = phase.name !== 'ready';
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNowMs(now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, [running, now]);
-
   // Act on the clock with the latest state (the functions above change every render).
   // Written in an effect of its own, before the one that reads it: they run in order.
   const latest = useRef({ phase, tick, endRest, findItem, entryFor, alerts });
@@ -401,7 +445,16 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     latest.current = { phase, tick, endRest, findItem, entryFor, alerts };
   });
   const lastReading = useRef<{ key: string; ms: number } | null>(null);
+  // The digits redraw themselves (ui/player.tsx `useNow`): the whole screen drawn 4 times a
+  // second made a slow phone miss taps (ADR 0061).
+  const running = phase.name !== 'ready';
   useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => onTick(now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, [running, now]);
+
+  function onTick(nowMs: number) {
     const { phase: p, alerts: a } = latest.current;
     if (p.name === 'ready' || p.clock.kind !== 'countdown') {
       lastReading.current = null;
@@ -420,7 +473,7 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     }
     const item = latest.current.findItem(p.key);
     if (item) latest.current.tick(item, { ...latest.current.entryFor(item), seconds: item.exercise.seconds }, item.autoNext);
-  }, [nowMs]);
+  }
 
   // --- swaps (ADR 0020) ----------------------------------------------------------------
   const swap = useMutation({
@@ -454,6 +507,39 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
         setNotice({ text: "Couldn't swap it. Check your connection and try again." });
       }
     },
+  });
+
+  // --- their own choice (ADR 0061) --------------------------------------------------------
+  const change = useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ row, choice }: { row: PlannedExercise | null; choice: EditChoice }) => {
+      await store.sync(); // the sets left are worked out from what the server has
+      const now_ = store.current();
+      if (!onlineManager.isOnline() || !now_ || now_.sessionId === null || waiting(now_) > 0) {
+        throw new NeedsConnectionError('swap');
+      }
+      const pick = choice.exercise.id;
+      return row === null
+        ? addExercise(workoutId, pick)
+        : pickExercise(workoutId, { id: row.id, exerciseId: row.exercise.id }, pick);
+    },
+    onSuccess: (changed, { row, choice }) => {
+      queryClient.setQueryData(keys.workout(workoutId), changed);
+      void queryClient.invalidateQueries({ queryKey: keys.liveChoices(workoutId) });
+      if (row !== null) setPhase(READY);
+      const picked = choice.exercise.name;
+      setNotice({ text: row === null ? `${picked} is added.` : `${row.exercise.name} → ${picked}` });
+    },
+    onError: (error) => {
+      if (error instanceof NeedsConnectionError) {
+        setNotice({ text: 'Changing an exercise needs a connection. Your sets are safe on this phone.' });
+        return;
+      }
+      if (isApiError(error, 'exercise_changed')) void queryClient.invalidateQueries({ queryKey: keys.workout(workoutId) });
+      setNotice({ text: describeError(error) });
+    },
+    // Used, refused or never sent: ask the server how the month stands (ADR 0061).
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.customizing }),
   });
 
   const where = useMutation({
@@ -505,7 +591,7 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     currentItem,
     totals,
     phase,
-    nowMs,
+    now,
     isDone: (item: Item) => isDone(item, loggedKeys, localDone),
     isTimed,
     detail: (exerciseId: string) => details.byId.get(exerciseId),
@@ -525,10 +611,11 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
       else where.mutate({ exerciseId: askWhere.exerciseId, area });
     },
     suggestLimit,
-    tick,
+    tick: tickTapped,
     start,
     stop,
     skipItem,
+    endPart,
     skipStation,
     untick,
     /** "+ Add a set" on the screen that's open. */
@@ -547,6 +634,12 @@ export function usePlayer(workoutId: string, alerts: Alerts, now: () => number =
     addRest,
     swap: (row: PlannedExercise, reason: SwapReason) => swap.mutate({ row, reason }),
     swapping: swap.isPending,
+    /** May this exercise make room for another of their choice (ADR 0061)? */
+    canPick: (station: Station, row: PlannedExercise) => workout.data !== undefined && canPick(workout.data, station, row),
+    canAddExercise: workout.data !== undefined && canAddExercise(workout.data),
+    /** Another exercise instead of `row`, or (null) one more. */
+    change: (row: PlannedExercise | null, choice: EditChoice) => change.mutate({ row, choice }),
+    changing: change.isPending,
     finish,
     finishing,
     /** Finished on this phone. */

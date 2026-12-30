@@ -1233,10 +1233,10 @@ export interface paths {
         get: operations["read_edit_api_v1_workouts__workout_id__edit_get"];
         /**
          * Save Edit
-         * @description Change the main block of a workout still to do. Free for this workout; with
-         *     `every_week` it's kept for this day in every week and block (403 `pro_required` when
-         *     free). Warm-up, cool-down and minutes follow. 409 `edit_not_possible` says what doesn't
-         *     work.
+         * @description Change the main block of a workout still to do. A free account changes one workout a
+         *     month (409 `free_change_used`); with `every_week` it's kept for this day in every week and
+         *     block (403 `pro_required` when free). Warm-up, cool-down and minutes follow. 409
+         *     `edit_not_possible` says what doesn't work.
          */
         put: operations["save_edit_api_v1_workouts__workout_id__edit_put"];
         post?: never;
@@ -1265,6 +1265,91 @@ export interface paths {
          * @description How long it takes this way, and friendly notes. Saves nothing. Free.
          */
         post: operations["check_edit_api_v1_workouts__workout_id__edit_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/customizing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Customizing
+         * @description May they change a workout now? Pro always; free: one workout a month, and anything in
+         *     that one. The app keeps it on the phone, for the gym without signal.
+         */
+        get: operations["read_customizing_api_v1_me_customizing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{workout_id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Choices
+         * @description Every exercise they can pick or add in the workout they're doing, with the numbers the
+         *     plan would give it. Free to look at.
+         */
+        get: operations["read_choices_api_v1_workouts__workout_id__choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{workout_id}/exercises/{planned_exercise_id}/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Exercise
+         * @description Another exercise in this place, today only. Sets already done stay with the old one;
+         *     the new one gets the sets left. 409 `free_change_used` for a free account that changed
+         *     another workout this month ("this hurts" and "show another" stay free: `/swap`).
+         */
+        post: operations["pick_exercise_api_v1_workouts__workout_id__exercises__planned_exercise_id__pick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workouts/{workout_id}/exercises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Exercise
+         * @description One more exercise at the end of the main block, today only. It goes in their history
+         *     and bests; it pays no XP, and leaving it undone costs none. 409 `free_change_used`.
+         */
+        post: operations["add_exercise_api_v1_workouts__workout_id__exercises_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1726,6 +1811,25 @@ export interface components {
             /** @description Also change their time per workout (ADR 0049), e.g. to `fits_in`. Leave it out to keep it; null = no limit. */
             minutes_per_session?: components["schemas"]["SessionMinutes"] | null;
         };
+        /**
+         * CustomizingRead
+         * @description May they change a workout (ADR 0061)? Pro always; free: one workout a month.
+         */
+        CustomizingRead: {
+            /** Pro */
+            pro: boolean;
+            /**
+             * Workout Ids
+             * @description The workout that has this month's free change: in it, anything goes. Empty: still free to use.
+             */
+            workout_ids: string[];
+            /**
+             * Next On
+             * Format: date
+             * @description The day the next free change comes.
+             */
+            next_on: string;
+        };
         /** EditCheck */
         EditCheck: {
             /** Exercises */
@@ -1751,6 +1855,11 @@ export interface components {
         EditChoice: {
             exercise: components["schemas"]["ExerciseRef"];
             muscle: components["schemas"]["MuscleGroup"] | null;
+            /**
+             * Heads
+             * @description Which parts of the muscles it trains.
+             */
+            heads: components["schemas"]["MuscleHead"][];
             movement: components["schemas"]["MovementSlot"];
             /** Is Timed */
             is_timed: boolean;
@@ -1803,6 +1912,21 @@ export interface components {
             seconds?: number | null;
             /** Rest Seconds */
             rest_seconds: number;
+        };
+        /**
+         * EditTrains
+         * @description What an exercise in the workout trains now: offer the same muscles first.
+         */
+        EditTrains: {
+            /**
+             * Exercise Id
+             * Format: uuid
+             */
+            exercise_id: string;
+            muscle: components["schemas"]["MuscleGroup"] | null;
+            /** Heads */
+            heads: components["schemas"]["MuscleHead"][];
+            movement: components["schemas"]["MovementSlot"];
         };
         /**
          * Equipment
@@ -2393,6 +2517,47 @@ export interface components {
              */
             milestone: boolean;
         };
+        /** LiveAdd */
+        LiveAdd: {
+            /**
+             * Pick
+             * Format: uuid
+             */
+            pick: string;
+        };
+        /**
+         * LiveChoices
+         * @description While they train (ADR 0061): what they can pick instead, or add.
+         */
+        LiveChoices: {
+            /**
+             * Circuit
+             * @description Everyone does the same number of rounds.
+             */
+            circuit: boolean;
+            /** Trains */
+            trains: components["schemas"]["EditTrains"][];
+            /**
+             * Choices
+             * @description Best first.
+             */
+            choices: components["schemas"]["EditChoice"][];
+        };
+        /** LivePick */
+        LivePick: {
+            /**
+             * Exercise Id
+             * Format: uuid
+             * @description The exercise in that place now. Another one there: 409 `exercise_changed`.
+             */
+            exercise_id: string;
+            /**
+             * Pick
+             * Format: uuid
+             * @description The one they want instead, from `choices`.
+             */
+            pick: string;
+        };
         /**
          * Location
          * @enum {string}
@@ -2815,6 +2980,12 @@ export interface components {
              * @description Swapped mid-workout (ADR 0020): its logged sets stay here, the next exercise replaces it. Show it as done/greyed.
              */
             swapped_out: boolean;
+            /**
+             * Added
+             * @description They added it while training (ADR 0061). Not part of what the workout asks for: count it once a set of it is done.
+             * @default false
+             */
+            added?: boolean;
             /**
              * Weight Kg
              * @description Suggested weight for every set: their progress (ADR 0019), else the last weight they logged. null: no weight involved yet, or let them pick.
@@ -4134,6 +4305,8 @@ export interface components {
              * @description Everyone does the same number of rounds.
              */
             circuit: boolean;
+            /** Trains */
+            trains: components["schemas"]["EditTrains"][];
             /**
              * Choices
              * @description Best first. Empty when it can't be changed.
@@ -7276,6 +7449,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditCheckRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_customizing_api_v1_me_customizing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomizingRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_choices_api_v1_workouts__workout_id__choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChoices"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pick_exercise_api_v1_workouts__workout_id__exercises__planned_exercise_id__pick_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+                planned_exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LivePick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDetail"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_exercise_api_v1_workouts__workout_id__exercises_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDetail"];
                 };
             };
             /** @description Request body or parameters are invalid */
