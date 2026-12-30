@@ -376,6 +376,7 @@ async def test_an_exercise_they_picked_never_turns_into_a_harder_one(
 async def test_a_rebuild_leaves_their_workout_alone_except_what_hurts(
     client: AsyncClient, db_session: AsyncSession, guest: Headers
 ) -> None:
+    await _make_pro(client, db_session, guest)  # two changed workouts in a month (ADR 0061)
     later = (await _queue(client, guest))[1]
     choices = await _choices(client, guest, later)
     mine = [_new(choices[s], sets=5) for s in ("leg-press", "calf-raise", "plank") if s in choices]

@@ -245,6 +245,11 @@ strength day, or can't be kept for every week; or an exercise can't be used, a l
 missing, the numbers don't fit the exercise, or a circuit's rounds differ. The detail says
 which, in words the app shows.
 
+## free_change_used
+A free account changes one workout a month ([ADR 0061](decisions/0061-changing-a-workout-while-you-train.md)),
+and another workout had it. The detail says when the next one comes, in words the app shows.
+Swapping (`hurts`, `another`) never answers this.
+
 ## exercise_changed
 `POST /api/v1/workouts/{id}/exercises/{planned_exercise_id}/swap` when the row no longer
 holds the `exercise_id` sent: the first tap of a double tap already swapped it (or it was

@@ -260,28 +260,49 @@ export function nextPosition(
   localDone: ReadonlySet<string>,
   passed: ReadonlySet<string>,
 ): Position | null {
+  // Once a set of the workout is done, a warm-up that was ended early stays behind them,
+  // also after leaving and coming back (ADR 0061).
+  const working = stations.some((s) => s.part !== 'warm_up' && s.items.some((it) => logged.has(it.key)));
   for (let s = 0; s < stations.length; s++) {
     const station = stations[s];
-    if (!station || passed.has(station.key)) continue;
+    if (!station || passed.has(station.key) || (working && station.part === 'warm_up')) continue;
     const i = station.items.findIndex((it) => !isDone(it, logged, localDone));
     if (i !== -1) return { station: s, item: i };
   }
   return null;
 }
 
-/** How much is done, for the progress bar: real sets only. An extra set counts once it's
- * done: adding one and leaving it never turns a finished workout into "half". */
+/** How much is done, for the progress bar: real sets only. An extra set, or a set of an
+ * exercise they added (ADR 0061), counts once it's done: adding one and leaving it never turns a finished workout into "half". */
 export function progress(stations: readonly Station[], logged: ReadonlySet<string>): { done: number; total: number } {
   let done = 0;
   let total = 0;
   for (const station of stations) {
     for (const it of station.items) {
-      if (it.kind === 'practice' || (it.extra && !logged.has(it.key))) continue;
+      const own = it.extra || it.exercise.added === true;
+      if (it.kind === 'practice' || (own && !logged.has(it.key))) continue;
       total += 1;
       if (logged.has(it.key)) done += 1;
     }
   }
   return { done, total };
+}
+
+/** One "Start" runs the whole screen (warm-up, HIIT, cool-down), so one tap must end it
+ * too (ADR 0061), not a stop per move. */
+export function runsByItself(station: Pick<Station, 'items'>): boolean {
+  return station.items.some((it) => it.autoNext);
+}
+
+/** Can they put another exercise of their choice in this place (ADR 0061)? Strength work,
+ * except the test, a skill track's practice and a finisher: those have rules of their own. */
+export function canPick(workout: Pick<WorkoutDetail, 'format'>, station: Station, row: PlannedExercise): boolean {
+  return canAddExercise(workout) && station.part === 'main' && !row.is_test && !row.skill_track && !row.is_burnout;
+}
+
+/** Can they add an exercise? Not on days that run on a timer: cardio, HIIT, mobility. */
+export function canAddExercise(workout: Pick<WorkoutDetail, 'format'>): boolean {
+  return !['intervals', 'continuous', 'flow'].includes(workout.format);
 }
 
 // --- extra sets (ADR 0056) --------------------------------------------------------------

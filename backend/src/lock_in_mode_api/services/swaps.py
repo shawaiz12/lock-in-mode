@@ -73,7 +73,7 @@ def _take(row: PlannedWorkoutExercise, exercise: Exercise) -> None:
                 row.reps_min, row.reps_max = OPEN_TEST_REPS
 
 
-async def _sets_done(
+async def sets_done(
     session: AsyncSession, workout_id: uuid.UUID, row: PlannedWorkoutExercise
 ) -> int:
     done = await session.scalar(
@@ -88,9 +88,9 @@ async def _sets_done(
     return done or 0
 
 
-async def _insert_after(
+async def insert_after(
     session: AsyncSession, row: PlannedWorkoutExercise, exercise: Exercise, sets: int
-) -> None:
+) -> PlannedWorkoutExercise:
     """A new row right after `row` for the sets that were left. Later rows move down one:
     first far away, then back to one place further, so no two rows share a position."""
     same_part = (
@@ -126,6 +126,7 @@ async def _insert_after(
     )
     _take(new, exercise)
     session.add(new)
+    return new
 
 
 async def swap(
@@ -183,7 +184,7 @@ async def swap(
     by_slug = {exercise.slug: exercise for exercise in library}
     stand_in = None if picked is None else by_slug[picked.slug]
 
-    done = await _sets_done(session, workout.id, row)
+    done = await sets_done(session, workout.id, row)
     left_out = stand_in is None
     if done == 0:
         if stand_in is None:
@@ -197,7 +198,7 @@ async def swap(
         if sets_left <= 0:
             stand_in, left_out = None, False  # nothing left to do today
         elif stand_in is not None:
-            await _insert_after(session, row, stand_in, sets_left)
+            await insert_after(session, row, stand_in, sets_left)
     await session.flush()
 
     if reason == SwapReason.HURTS:

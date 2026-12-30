@@ -17,12 +17,13 @@ import {
   skipWorkout,
 } from '@/api/endpoints';
 import { describeError, isApiError } from '@/api/problem';
-import { canChangeFormat } from '@/features/edit/words';
 import { formatDetails, formatTarget } from '@/features/plan/format';
+import { canAddExercise } from '@/features/player/steps';
 import { useJournal } from '@/state/journal';
 import { useOnline } from '@/state/online';
 import { offlineReady } from '@/state/persist';
 import { keys } from '@/state/startup';
+import { useTour } from '@/state/tours';
 import {
   Body,
   ErrorView,
@@ -35,7 +36,10 @@ import {
   TextButton,
   Title,
 } from '@/ui/kit';
+import { useChangeGate } from '@/ui/change-gate';
+import { Spot } from '@/ui/stage';
 import { chunky, font, makeStyles } from '@/ui/theme';
+import { TourStage } from '@/ui/tour';
 
 export default function WorkoutPreview() {
   const styles = useStyles();
@@ -46,6 +50,8 @@ export default function WorkoutPreview() {
   const online = useOnline();
   const { journal } = useJournal();
   const [openedAt] = useState(Date.now);
+  const gate = useChangeGate(id);
+  const tour = useTour('workout');
 
   if (workout.isPending) {
     if (!online) {
@@ -86,6 +92,7 @@ export default function WorkoutPreview() {
   } else if (w.status === 'done') {
     footer = <LockInButton title="See what you did" onPress={() => router.push(`/my-workouts/${w.id}` as Href)} />;
   }
+  const canChange = w.status === 'pending' && canAddExercise(w) && !started && !here && open.isSuccess && online;
   const sections: [string, PlannedExercise[]][] = [
     ['Warm-up', w.warm_up],
     ['Main', w.main],
@@ -94,27 +101,36 @@ export default function WorkoutPreview() {
   ];
 
   return (
-    <Screen footer={footer}>
-      <Stack.Screen options={{ title: `Workout ${w.position}` }} />
-      <Label>
-        Week {w.week} · {w.total_minutes} min{w.recovery ? ' · lighter week' : ''}
-      </Label>
-      <Title>{w.title}</Title>
-      {w.status === 'pending' && canChangeFormat(w.format) && !started && !here && open.isSuccess && online ? (
-        <OutlineButton title="Change this workout" onPress={() => router.push(`/workout/${w.id}/edit` as Href)} />
-      ) : null}
-      {sections
-        .filter(([, exercises]) => exercises.length > 0)
-        .map(([name, exercises]) => (
-          <View key={name} style={styles.section}>
-            <Label>{name}</Label>
-            {exercises.map((exercise) => (
-              <ExerciseRow key={exercise.id} exercise={exercise} />
-            ))}
-          </View>
-        ))}
-      {isNext && !started && !here && open.isSuccess && online ? <SkipWorkout workoutId={w.id} /> : null}
-    </Screen>
+    <TourStage name="workout" when={tour.due && canChange && isNext}>
+      <Screen footer={footer}>
+        <Stack.Screen options={{ title: `Workout ${w.position}` }} />
+        <Label>
+          Week {w.week} · {w.total_minutes} min{w.recovery ? ' · lighter week' : ''}
+        </Label>
+        <Title>{w.title}</Title>
+        {canChange ? (
+          <Spot name="change">
+            <OutlineButton
+              title="Change this workout"
+              tag={gate.tag}
+              onPress={() => gate.ask(() => router.push(`/workout/${w.id}/edit` as Href), { confirm: false })}
+            />
+          </Spot>
+        ) : null}
+        {sections
+          .filter(([, exercises]) => exercises.length > 0)
+          .map(([name, exercises]) => (
+            <View key={name} style={styles.section}>
+              <Label>{name}</Label>
+              {exercises.map((exercise) => (
+                <ExerciseRow key={exercise.id} exercise={exercise} />
+              ))}
+            </View>
+          ))}
+        {isNext && !started && !here && open.isSuccess && online ? <SkipWorkout workoutId={w.id} /> : null}
+        {gate.sheets}
+      </Screen>
+    </TourStage>
   );
 }
 

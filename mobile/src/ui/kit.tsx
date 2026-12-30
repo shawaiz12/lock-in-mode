@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useStageScroll } from '@/ui/stage';
 import { chunky, font, makeStyles, space, type, usePalette } from '@/ui/theme';
 
 export { space, usePalette };
@@ -42,10 +43,11 @@ export function Screen({
   header?: ReactNode;
 }) {
   const styles = useStyles();
+  const scroll = useStageScroll();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       {header ? <View style={styles.header}>{header}</View> : null}
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView {...scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -123,26 +125,44 @@ export function LockInButton({
   );
 }
 
-/** A quieter button: back, skip, small choices. */
+/** The quiet button: cancel, skip, not now. Quiet, but plainly a button (ADR 0061): plain
+ * words on the screen were taken for text. */
 export function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12}>
-      {({ pressed }) => <Text style={[styles.textButton, pressed && styles.muted]}>{title}</Text>}
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [styles.quiet, pressed && styles.keyDown]}
+    >
+      <Text style={styles.quietText}>{title}</Text>
     </Pressable>
   );
 }
 
-/** A second action next to the main one ("+15 s", "Skip rest"): a chunky card-coloured
- * key, big enough for a sweaty thumb. */
+/** A web page (terms, privacy): underlined like a link, in the brand's orange. */
+export function LinkText({ title, onPress }: { title: string; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={12} style={styles.link}>
+      {({ pressed }) => <Text style={[styles.linkText, pressed && styles.muted]}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+/** A second action next to the main one ("+15 s", "Change this workout"): orange, so it's
+ * seen, big enough for a sweaty thumb. `tag`: a small mark beside it ("Pro", "1 free"). */
 export function OutlineButton({
   title,
   onPress,
   disabled,
+  tag,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  tag?: string;
 }) {
   const styles = useStyles();
   return (
@@ -154,6 +174,11 @@ export function OutlineButton({
       style={({ pressed }) => [styles.outline, disabled && styles.off, pressed && styles.keyDown]}
     >
       <Text style={styles.outlineText}>{title}</Text>
+      {tag ? (
+        <View style={styles.tag}>
+          <Text style={styles.tagText}>{tag}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -454,7 +479,18 @@ export function Row({
       {icon}
       <Text style={[styles.rowTitle, danger && styles.danger]}>{title}</Text>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+      <ChevronIcon />
     </Pressable>
+  );
+}
+
+/** "This opens something": the end of a row you can tap. */
+export function ChevronIcon() {
+  const palette = usePalette();
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path d="M9 5l7 7-7 7" stroke={palette.brand} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
 }
 
@@ -529,7 +565,8 @@ export function ErrorView({
 const useStyles = makeStyles((p) => ({
   screen: { flex: 1, backgroundColor: p.ground },
   header: { paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.xs },
-  body: { padding: space.m, gap: 12, flexGrow: 1 },
+  // As tall as what's in it: with room to grow, a button on a short screen became a huge box.
+  body: { padding: space.m, gap: 12 },
   footer: { paddingHorizontal: space.m, paddingBottom: space.m, paddingTop: space.s, gap: space.s },
   center: { alignItems: 'center', justifyContent: 'center', gap: space.m },
   padded: { padding: space.l },
@@ -559,13 +596,29 @@ const useStyles = makeStyles((p) => ({
   primaryDetail: { fontFamily: font.semibold, color: p.onButton, fontSize: 13, marginTop: 2, textAlign: 'center' },
   off: { opacity: 0.4 },
   keyDown: { borderBottomWidth: 2, marginTop: 3 },
-  textButton: { fontFamily: font.semibold, color: p.text, fontSize: 16, paddingVertical: space.s },
+  quiet: {
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: p.keyEdge,
+    backgroundColor: p.card,
+    borderRadius: 16,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.m,
+    paddingVertical: 8,
+  },
+  quietText: { fontFamily: font.bold, color: p.text, fontSize: 16, textAlign: 'center' },
+  link: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
+  linkText: { fontFamily: font.semibold, color: p.linkText, fontSize: 16, textDecorationLine: 'underline' },
+  tag: { backgroundColor: p.button, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
+  tagText: { fontFamily: font.heavy, color: p.onButton, fontSize: 12 },
   choice: {
     ...chunky,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     backgroundColor: p.card,
     borderRadius: 18,
     minHeight: 62,
@@ -593,23 +646,26 @@ const useStyles = makeStyles((p) => ({
   chipText: { fontFamily: font.bold, color: p.chipText, fontSize: 13 },
   outline: {
     ...chunky,
-    borderColor: p.edge,
-    backgroundColor: p.card,
+    flexDirection: 'row',
+    gap: space.s,
+    borderColor: p.brand,
+    backgroundColor: p.chip,
     borderRadius: 18,
     minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space.m,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexGrow: 1,
   },
-  outlineText: { fontFamily: font.bold, color: p.text, fontSize: 16 },
+  outlineText: { fontFamily: font.bold, color: p.chipText, fontSize: 16, textAlign: 'center', flexShrink: 1 },
   smallKey: {
     height: 44,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 2,
     borderBottomWidth: 4,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     backgroundColor: p.card,
     alignItems: 'center',
     justifyContent: 'center',
@@ -621,7 +677,7 @@ const useStyles = makeStyles((p) => ({
     borderRadius: 14,
     borderWidth: 2,
     borderBottomWidth: 4,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     backgroundColor: p.card,
     alignItems: 'center',
     justifyContent: 'center',

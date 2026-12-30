@@ -337,6 +337,15 @@ class EditNotPossible(ApiError):
     title = "Can't change it like that"
 
 
+class FreeChangeUsed(ApiError):
+    """A free account changes one workout a month (ADR 0061). The detail says when the next
+    one is. Lock In Pro has no limit."""
+
+    status_code = 409
+    code = "free_change_used"
+    title = "This month's free change is used"
+
+
 class ExerciseChanged(ApiError):
     """The row holds a different exercise now: a double tap already swapped it (ADR 0020)."""
 

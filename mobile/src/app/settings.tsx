@@ -2,6 +2,7 @@
  * Settings (ADR 0036), from the gear on Home:
  *
  *   You             the account, the optional name, who they train with (ADR 0038)
+ *   How the app works  the guide, and the tour again (ADR 0061)
  *   Your plan       "This week": fewer or more workouts, just this once (ADR 0055);
  *                   "Change my answers": goal, where, days, time, sore areas (ADR 0043);
  *                   "Your split": switch or build your own (ADR 0047);
@@ -148,6 +149,10 @@ export default function Settings() {
             last
           />
         ) : null}
+      </RowGroup>
+
+      <RowGroup>
+        <Row title="How the app works" value="Every feature" onPress={() => router.push('/how-it-works' as Href)} last />
       </RowGroup>
 
       <Label>Your plan</Label>

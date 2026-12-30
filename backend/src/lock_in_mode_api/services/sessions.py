@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, DateTime, ScalarSelect, delete, func, literal, select
+from sqlalchemy import ColumnElement, DateTime, ScalarSelect, delete, exists, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,7 +51,7 @@ from lock_in_mode_api.schemas.xp import XpGained
 from lock_in_mode_api.services import bests as bests_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import comeback as comeback_service
-from lock_in_mode_api.services import events, sign_in_offer
+from lock_in_mode_api.services import customizing, events, sign_in_offer
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.services import progress as progress_service
@@ -224,6 +224,22 @@ class _Closed:
     tracks: list[TrackMoment]
 
 
+async def _drop_untouched(session: AsyncSession, workout_session: WorkoutSession) -> None:
+    """An exercise they added and never started (ADR 0061) isn't part of what they did."""
+    await session.execute(
+        delete(PlannedWorkoutExercise)
+        .where(
+            PlannedWorkoutExercise.planned_workout_id == workout_session.planned_workout_id,
+            PlannedWorkoutExercise.added.is_(True),
+            ~exists().where(
+                SetLog.session_id == workout_session.id,
+                SetLog.planned_exercise_id == PlannedWorkoutExercise.id,
+            ),
+        )
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def _close(
     session: AsyncSession,
     workout_session: WorkoutSession,
@@ -239,6 +255,7 @@ async def _close(
     `finished_at`: the phone's time for a workout finished offline (ADR 0033), kept
     after its start and its last ticked set.
     """
+    await _drop_untouched(session, workout_session)
     # Read while it's still open: how many sets each exercise really asked for today.
     # Progress or a comeback can make it more or fewer than the plan's own number.
     asked = await plan_service.asked_sets(
@@ -262,7 +279,9 @@ async def _close(
     workout.status_changed_at = now
     plan_id, week = workout.plan_id, workout.week
     main = [row for row in workout.exercises if row.part == WorkoutPart.MAIN]
-    sets_planned = sum(asked[row.id] for row in workout.exercises if not row.swapped_out)
+    sets_planned = sum(
+        asked[row.id] for row in workout.exercises if not (row.swapped_out or row.added)
+    )
     await session.flush()  # this feedback counts in the streak and the week below
 
     await events.workout_finished(session, workout_session, workout.kind)
@@ -447,12 +466,13 @@ async def _continue_after_break(
 
 async def _check_exercise(
     session: AsyncSession, workout_session: WorkoutSession, planned_exercise_id: uuid.UUID
-) -> None:
+) -> PlannedWorkoutExercise:
     if workout_session.finished_at is not None:
         raise SessionFinishedError
     row = await session.get(PlannedWorkoutExercise, planned_exercise_id)
     if row is None or row.planned_workout_id != workout_session.planned_workout_id:
         raise PlannedExerciseNotFoundError
+    return row
 
 
 async def log_set(
@@ -469,7 +489,13 @@ async def log_set(
     Without it, the server's time.
     """
     workout_session = await _load(session, user_id, session_id)
-    await _check_exercise(session, workout_session, planned_exercise_id)
+    row = await _check_exercise(session, workout_session, planned_exercise_id)
+    workout_id = workout_session.planned_workout_id
+    if set_number > row.sets and row.part == WorkoutPart.MAIN:
+        # Progress can ask for more sets than the plan's own number: those aren't extra.
+        asked = await plan_service.asked_sets(session, user_id, workout_id)
+        if set_number > asked[planned_exercise_id]:
+            await customizing.note_extra_set(session, user_id, workout_id)
     fields = values.model_dump(exclude={"logged_at"})
     phone = values.logged_at
     when = (

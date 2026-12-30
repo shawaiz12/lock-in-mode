@@ -149,3 +149,31 @@ def test_banning_every_option_leaves_nothing(answers: PlanAnswers) -> None:
     banned = Picker(answers, LIBRARY, excluded=others)
 
     assert replacement(banned, painful, set()) is None
+
+
+def test_the_same_main_muscle_while_there_is_one() -> None:
+    """ADR 0061: a hamstring hinge never becomes a glute one while another hamstring move is
+    free. After pain, "not harder" still goes first."""
+    drifted = 0
+    placed = [{}, *({slot: rung for slot in MovementSlot} for rung in range(1, 6))]  # the test
+    for answers, rungs in itertools.product(PROFILES, placed):
+        picker = Picker(answers, LIBRARY, rungs=rungs)
+        for current in itertools.chain.from_iterable(picker.by_movement.values()):
+            alike = [
+                c
+                for c in picker.by_movement[current.movement_slot]
+                if c.slug != current.slug
+                and c.is_timed == current.is_timed
+                and IMPACT_ORDER[c.impact] <= IMPACT_ORDER[current.impact]
+                and c.primary_muscle == current.primary_muscle
+            ]
+            shown = another(picker, current, set())
+            if alike:
+                assert shown is not None and shown.primary_muscle == current.primary_muscle
+            elif shown is not None:
+                drifted += 1  # nothing else for this muscle: another one beats nothing
+            if any(c.difficulty <= current.difficulty for c in alike):
+                stand_in = replacement(picker, current, set())
+                assert stand_in is not None
+                assert stand_in.primary_muscle == current.primary_muscle
+    assert drifted  # the library has such cases, so both sides were looked at

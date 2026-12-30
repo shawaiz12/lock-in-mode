@@ -7,6 +7,7 @@ from lock_in_mode_api.api.v1 import (
     auth,
     comeback,
     exercises,
+    live_change,
     me,
     plans,
     sessions,
@@ -42,6 +43,7 @@ router.include_router(plans.router)
 router.include_router(sessions.router)
 router.include_router(swaps.router)
 router.include_router(workout_edit.router)
+router.include_router(live_change.router)
 router.include_router(comeback.router)
 router.include_router(waitlist.router)
 router.include_router(webhooks.router)

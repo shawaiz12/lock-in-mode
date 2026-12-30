@@ -5,6 +5,7 @@
  *   PlayerView    one station at a time: the current set, the timer or rest, the demo, the sets
  *   EditSheet     − / + for reps, kg, seconds (a set before or after it's ticked)
  *   AddSetSheet   one more set of something already done (ADR 0056)
+ *   SwapSheet     this hurts, show another, or pick one yourself (ADR 0061)
  *   MoreSheet     how to do it, "this hurts", "show another", skip, finish now
  *   FeedbackView  "How did that feel?" (one tap, or skip)
  *   ResultView    what moved up or back, the strength test, what's next
@@ -27,16 +28,17 @@ import {
   placementLine,
   progressLine,
 } from '@/features/player/result';
-import { addedWord, type Item, type Station } from '@/features/player/steps';
+import { addedWord, type Item, runsByItself, type Station } from '@/features/player/steps';
 import { coachLine, LIGHTER_WEEK_LINE, partLabel, SAFETY_LINE, setLabel, upNext, waitingLine } from '@/features/player/words';
 import { OFFER_ELSEWHERE, OFFER_LINE, SAVED_LINE } from '@/features/sign-in/words';
 import { lifetimeLine, MILESTONE_LINE } from '@/features/totals/words';
 import { momentLines, playerPill, TRACK_NAMES } from '@/features/tracks/words';
 import { keptNowLine, newBestLine } from '@/features/week/words';
 import { CAPPED_LINE, levelLine, levelShare, thousands, xpItemLine } from '@/features/xp/words';
-import type { Player } from '@/state/player';
+import type { Notice, Player } from '@/state/player';
 import { useMe } from '@/state/reminders';
 import { useGoogleClientId } from '@/state/sign-in';
+import { useTour } from '@/state/tours';
 import {
   Body,
   Card,
@@ -55,22 +57,31 @@ import {
 } from '@/ui/kit';
 import { font, makeStyles, space, usePalette } from '@/ui/theme';
 import { FinishBuddy, NodBuddy, useBuddy } from '@/ui/buddy';
+import type { ChangeGate } from '@/ui/change-gate';
 import { DemoCard } from '@/ui/demo';
 import { SignInWithGoogle } from '@/ui/google';
 import { SetFields } from '@/ui/set-fields';
 import { celebrate, Confetti, CountUp, FadeIn, FillBar, useSteps } from '@/ui/reveal';
+import { Spot } from '@/ui/stage';
+import { TourStage } from '@/ui/tour';
 import { ReminderOffer } from '@/ui/week';
 
 // --- the player --------------------------------------------------------------------------
 
 export function PlayerView({
   player,
+  gate,
   onLeave,
   onFinishNow,
+  onPick,
 }: {
   player: Player;
+  /** The month's free change, or Pro (ADR 0061). */
+  gate: ChangeGate;
   onLeave: () => void;
   onFinishNow: () => void;
+  /** Open the library: instead of this exercise, or (null) for one more. */
+  onPick: (row: PlannedExercise | null) => void;
 }) {
   const styles = useStyles();
   const { current: station, currentItem: item, phase, totals } = player;
@@ -78,6 +89,8 @@ export function PlayerView({
   const [more, setMore] = useState(false);
   const [howTo, setHowTo] = useState<PlannedExercise | null>(null);
   const [adding, setAdding] = useState(false);
+  const [swapping, setSwapping] = useState<PlannedExercise | null>(null);
+  const tour = useTour('player');
   const buddy = useBuddy();
   const nodding = buddy.data?.enabled && buddy.data.buddy ? buddy.data : null;
   if (!station || !item) return null;
@@ -86,121 +99,164 @@ export function PlayerView({
   const working = phase.name === 'work' && phase.key === item.key ? phase : null;
   const entry = player.entryFor(item);
 
+  // The tour waits for the first exercise: nothing to learn while the warm-up timer runs.
+  const calm = station.part === 'main' && phase.name === 'ready' && !player.notice && player.canAddExercise;
   return (
-    <Screen
-      footer={
-        <MainAction
-          player={player}
-          station={station}
-          item={item}
-          entry={entry}
-          working={working !== null}
-          onEdit={() => setEditing(item)}
-        />
-      }
-    >
-      <View style={styles.topBar}>
-        <SmallKey title="‹ Leave" onPress={onLeave} />
-        <View style={styles.countRow}>
-          {/* The buddy nods after the last set of each exercise (ADR 0039); the slot is
-              kept so nothing jumps. Never over the exercise's own instructions. */}
-          {nodding ? (
-            <View style={styles.nodSlot}>
-              {player.cheer ? <NodBuddy key={player.cheer} buddy={nodding} /> : null}
-            </View>
-          ) : null}
-          <Text style={styles.count}>
-            {totals.done} of {totals.total} sets
-          </Text>
+    <TourStage name="player" when={tour.due && calm}>
+      <Screen
+        footer={
+          <Spot name="sets">
+            <MainAction
+              player={player}
+              station={station}
+              item={item}
+              entry={entry}
+              working={working !== null}
+              onEdit={() => setEditing(item)}
+            />
+          </Spot>
+        }
+      >
+        <View style={styles.topBar}>
+          <SmallKey title="‹ Leave" onPress={onLeave} />
+          <View style={styles.countRow}>
+            {/* The buddy nods after the last set of each exercise (ADR 0039); the slot is
+                kept so nothing jumps. Never over the exercise's own instructions. */}
+            {nodding ? (
+              <View style={styles.nodSlot}>
+                {player.cheer ? <NodBuddy key={player.cheer} buddy={nodding} /> : null}
+              </View>
+            ) : null}
+            <Text style={styles.count}>
+              {totals.done} of {totals.total} sets
+            </Text>
+          </View>
+          <Spot name="more">
+            <SmallKey title="More" onPress={() => setMore(true)} />
+          </Spot>
         </View>
-        <SmallKey title="More" onPress={() => setMore(true)} />
+        <ProgressBar value={totals.total === 0 ? 0 : totals.done / totals.total} />
+
+        {player.waitingSets > 0 ? (
+          <Card>
+            <Body muted>{waitingLine(player.waitingSets)}</Body>
+            {player.online ? <TextButton title="Try now" onPress={player.syncNow} /> : null}
+          </Card>
+        ) : null}
+
+        {player.notice ? (
+          <NoticeCard notice={player.notice} onClose={player.clearNotice} />
+        ) : null}
+
+        {player.askWhere ? <WhereItHurts name={player.askWhere.name} onAnswer={player.answerWhere} /> : null}
+
+        {resting ? (
+          <RestCard player={player} gate={gate} station={station} item={item} />
+        ) : null}
+
+        <Label>{partLabel(station.part)}</Label>
+        <Title>{station.title}</Title>
+        {station.exercises.length > 1 ? (
+          <Body muted>{station.exercises.map((row) => row.exercise.name).join(' · ')}</Body>
+        ) : null}
+
+        {!resting ? (
+          <Card style={styles.current}>
+            {station.exercises.length > 1 || station.layout === 'sequence' ? (
+              <Text style={styles.exerciseName}>{item.exercise.exercise.name}</Text>
+            ) : null}
+            {setLabel(item, station) ? <Label>{setLabel(item, station)}</Label> : null}
+            {item.exercise.skill_track ? <Body muted>{playerPill(item.exercise.skill_track, item.exercise)}</Body> : null}
+            <Text style={styles.target}>{targetText(item)}</Text>
+            {coachLine(item) ? <Body muted>{coachLine(item)}</Body> : null}
+            {working ? (
+              <WorkClock player={player} />
+            ) : item.kind !== 'practice' ? (
+              <EntryBoxes entry={entry} assisted={item.exercise.exercise.assisted} onEdit={() => setEditing(item)} />
+            ) : null}
+          </Card>
+        ) : null}
+
+        {/* How it's done (ADR 0044): below the set's numbers so they stay in reach, above
+            the sets. "Coming soon" opens the steps that already exist. */}
+        <DemoCard
+          key={item.exercise.exercise.slug}
+          slug={item.exercise.exercise.slug}
+          name={item.exercise.exercise.name}
+          onSteps={() => setHowTo(item.exercise)}
+        />
+
+        <SetList player={player} station={station} onEdit={setEditing} />
+        {/* Their own changes, in reach while they train (his ask, ADR 0061). Not while a
+            timer runs: nothing should jump under a hand that's busy. */}
+        {station.part === 'main' && !working ? (
+          <View style={styles.actions}>
+            <View style={styles.pair}>
+              {player.canAddHere ? (
+                <View style={styles.half}>
+                  <OutlineButton
+                    title={`+ Add a ${addedWord(station)}`}
+                    tag={gate.tag}
+                    onPress={() => gate.ask(() => player.addSet(station))}
+                  />
+                </View>
+              ) : null}
+              <Spot name="swap" grow={1}>
+                <OutlineButton title="Swap exercise" onPress={() => setSwapping(item.exercise)} />
+              </Spot>
+            </View>
+            {player.canAddExercise ? (
+              <OutlineButton title="+ Add an exercise" tag={gate.tag} disabled={!player.online || player.changing} onPress={() => gate.ask(() => onPick(null))} />
+            ) : null}
+            {player.canAddHere && isLighter(player) ? <Body muted>{LIGHTER_WEEK_LINE}</Body> : null}
+          </View>
+        ) : null}
+
+        <Body muted>{SAFETY_LINE}</Body>
+
+        <EditSheet player={player} item={editing} onClose={() => setEditing(null)} />
+        <MoreSheet
+          visible={more}
+          station={station}
+          player={player}
+          onClose={() => setMore(false)}
+          onHowTo={(row) => {
+            setMore(false);
+            setHowTo(row);
+          }}
+          onAddSet={() => {
+            setMore(false);
+            setAdding(true);
+          }}
+          gate={gate}
+          onPick={onPick}
+          onFinishNow={() => {
+            setMore(false);
+            onFinishNow();
+          }}
+        />
+        <SwapSheet player={player} gate={gate} station={station} row={swapping} onPick={onPick} onClose={() => setSwapping(null)} />
+        <HowToSheet player={player} row={howTo} onClose={() => setHowTo(null)} />
+        <AddSetSheet player={player} gate={gate} visible={adding} onClose={() => setAdding(false)} />
+        {gate.sheets}
+      </Screen>
+    </TourStage>
+  );
+}
+
+/** What just happened, with a way back when there is one. */
+function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () => void }) {
+  const styles = useStyles();
+  return (
+    <Card>
+      <Body>{notice.text}</Body>
+      <View style={styles.row}>
+        {notice.undo ? <OutlineButton title="Go back" onPress={notice.undo} /> : null}
+        <View style={styles.grow}>
+          <TextButton title="OK" onPress={onClose} />
+        </View>
       </View>
-      <ProgressBar value={totals.total === 0 ? 0 : totals.done / totals.total} />
-
-      {player.waitingSets > 0 ? (
-        <Card>
-          <Body muted>{waitingLine(player.waitingSets)}</Body>
-          {player.online ? <TextButton title="Try now" onPress={player.syncNow} /> : null}
-        </Card>
-      ) : null}
-
-      {player.notice ? (
-        <Card>
-          <Body>{player.notice.text}</Body>
-          <TextButton title="OK" onPress={player.clearNotice} />
-        </Card>
-      ) : null}
-
-      {player.askWhere ? <WhereItHurts name={player.askWhere.name} onAnswer={player.answerWhere} /> : null}
-
-      {resting ? (
-        <RestCard player={player} station={station} item={item} />
-      ) : null}
-
-      <Label>{partLabel(station.part)}</Label>
-      <Title>{station.title}</Title>
-      {station.exercises.length > 1 ? (
-        <Body muted>{station.exercises.map((row) => row.exercise.name).join(' · ')}</Body>
-      ) : null}
-
-      {!resting ? (
-        <Card style={styles.current}>
-          {station.exercises.length > 1 || station.layout === 'sequence' ? (
-            <Text style={styles.exerciseName}>{item.exercise.exercise.name}</Text>
-          ) : null}
-          {setLabel(item, station) ? <Label>{setLabel(item, station)}</Label> : null}
-          {item.exercise.skill_track ? <Body muted>{playerPill(item.exercise.skill_track, item.exercise)}</Body> : null}
-          <Text style={styles.target}>{targetText(item)}</Text>
-          {coachLine(item) ? <Body muted>{coachLine(item)}</Body> : null}
-          {working ? (
-            <WorkClock player={player} />
-          ) : item.kind !== 'practice' ? (
-            <EntryBoxes entry={entry} assisted={item.exercise.exercise.assisted} onEdit={() => setEditing(item)} />
-          ) : null}
-        </Card>
-      ) : null}
-
-      {/* How it's done (ADR 0044): below the set's numbers so they stay in reach, above
-          the sets. "Coming soon" opens the steps that already exist. */}
-      <DemoCard
-        key={item.exercise.exercise.slug}
-        slug={item.exercise.exercise.slug}
-        name={item.exercise.exercise.name}
-        onSteps={() => setHowTo(item.exercise)}
-      />
-
-      <SetList player={player} station={station} onEdit={setEditing} />
-      {player.canAddHere ? (
-        <>
-          <OutlineButton title={`+ Add a ${addedWord(station)}`} onPress={() => player.addSet(station)} />
-          {isLighter(player) ? <Body muted>{LIGHTER_WEEK_LINE}</Body> : null}
-        </>
-      ) : null}
-
-      <Body muted>{SAFETY_LINE}</Body>
-
-      <EditSheet player={player} item={editing} onClose={() => setEditing(null)} />
-      <MoreSheet
-        visible={more}
-        station={station}
-        player={player}
-        onClose={() => setMore(false)}
-        onHowTo={(row) => {
-          setMore(false);
-          setHowTo(row);
-        }}
-        onAddSet={() => {
-          setMore(false);
-          setAdding(true);
-        }}
-        onFinishNow={() => {
-          setMore(false);
-          onFinishNow();
-        }}
-      />
-      <HowToSheet player={player} row={howTo} onClose={() => setHowTo(null)} />
-      <AddSetSheet player={player} visible={adding} onClose={() => setAdding(false)} />
-    </Screen>
+    </Card>
   );
 }
 
@@ -268,15 +324,36 @@ function MainAction({
       </View>
     );
   }
-  if (working) {
-    const auto = item.autoNext;
+  // A part that runs by itself (warm-up, HIIT, stretches) ends with one tap (ADR 0061).
+  // "Stop early" used to stop one move, and "Start" for the next one came up in its place.
+  const part = runsByItself(station) ? partName(station) : null;
+  if (working && part) {
     return (
       <View style={styles.actions}>
         <View style={styles.row}>
           <OutlineButton title={paused(player) ? 'Resume' : 'Pause'} onPress={player.togglePause} />
-          {auto ? <OutlineButton title="Skip move" onPress={() => player.skipItem(item)} /> : null}
+          <OutlineButton title="Next move" onPress={() => player.skipItem(item, station)} />
+        </View>
+        <LockInButton title={`End ${part}`} onPress={() => player.endPart(station, capital(part))} />
+      </View>
+    );
+  }
+  if (working) {
+    return (
+      <View style={styles.actions}>
+        <View style={styles.row}>
+          <OutlineButton title={paused(player) ? 'Resume' : 'Pause'} onPress={player.togglePause} />
         </View>
         <LockInButton title={item.kind === 'open_hold' ? 'Stop: log it' : 'Stop early'} onPress={player.stop} />
+      </View>
+    );
+  }
+  if (part && station.items[0]?.key !== item.key) {
+    // Left halfway and back again: go on, or be done with it.
+    return (
+      <View style={styles.actions}>
+        <OutlineButton title={`End ${part}`} onPress={() => player.endPart(station, capital(part))} />
+        <LockInButton title={`Start ${targetText(item)}`} onPress={() => player.start(item)} />
       </View>
     );
   }
@@ -285,9 +362,7 @@ function MainAction({
       return (
         <LockInButton
           title={
-            item.autoNext && station.items[0]?.key === item.key
-              ? `Lock In: start ${station.title === 'HIIT' ? 'HIIT' : station.title.toLowerCase()}`
-              : `Start ${targetText(item)}`
+            part ? `Lock In: start ${part}` : `Start ${targetText(item)}`
           }
           onPress={() => player.start(item)}
         />
@@ -307,17 +382,36 @@ function MainAction({
   }
 }
 
+/** "warm-up", "HIIT", "cool-down": in the middle of a button. */
+function partName(station: Station): string {
+  return station.title === 'HIIT' ? 'HIIT' : station.title.toLowerCase();
+}
+
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 function paused(player: Player): boolean {
   const { phase } = player;
   if (phase.name === 'ready') return false;
   return phase.clock.kind === 'countdown' ? phase.clock.endsAt === null : phase.clock.startedAt === null;
 }
 
+/** The time now, again and again while `on`: only the digits redraw, not the screen. */
+function useNow(now: () => number, on: boolean): number {
+  const [ms, setMs] = useState(now);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(() => setMs(now()), 250);
+    return () => clearInterval(timer);
+  }, [now, on]);
+  return ms;
+}
+
 function WorkClock({ player }: { player: Player }) {
   const styles = useStyles();
+  const nowMs = useNow(player.now, player.phase.name === 'work');
   if (player.phase.name !== 'work') return null;
   const { clock } = player.phase;
-  const ms = reading(clock, player.nowMs);
+  const ms = reading(clock, nowMs);
   return (
     <Text style={styles.clock} accessibilityRole="timer">
       {formatClock(ms, clock.kind === 'countdown')}
@@ -325,10 +419,11 @@ function WorkClock({ player }: { player: Player }) {
   );
 }
 
-function RestCard({ player, station, item }: { player: Player; station: Station; item: Item }) {
+function RestCard({ player, gate, station, item }: { player: Player; gate: ChangeGate; station: Station; item: Item }) {
   const styles = useStyles();
+  const nowMs = useNow(player.now, player.phase.name === 'rest');
   if (player.phase.name !== 'rest') return null;
-  const ms = reading(player.phase.clock, player.nowMs);
+  const ms = reading(player.phase.clock, nowMs);
   const done = player.justDone;
   return (
     <Card style={styles.rest}>
@@ -337,7 +432,11 @@ function RestCard({ player, station, item }: { player: Player; station: Station;
         {formatClock(ms, true)}
       </Text>
       <Body muted>{upNext(item, station)}</Body>
-      {done ? <TextButton title={addTitle(done)} onPress={() => player.addSet(done)} /> : null}
+      {done ? (
+        <View style={styles.wide}>
+          <OutlineButton title={addTitle(done)} tag={gate.tag} onPress={() => gate.ask(() => player.addSet(done))} />
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -355,7 +454,7 @@ function addTitle(station: Station): string {
 
 /** One more set of something already done (ADR 0056): from "More", or once everything is
  * done. Picking one goes back to it; the rest of the workout waits. */
-function AddSetSheet({ player, visible, onClose }: { player: Player; visible: boolean; onClose: () => void }) {
+function AddSetSheet({ player, gate, visible, onClose }: { player: Player; gate: ChangeGate; visible: boolean; onClose: () => void }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
       <Title>Add a set</Title>
@@ -365,8 +464,8 @@ function AddSetSheet({ player, visible, onClose }: { player: Player; visible: bo
           key={station.key}
           title={addTitle(station)}
           onPress={() => {
-            player.addSet(station);
             onClose();
+            gate.ask(() => player.addSet(station));
           }}
         />
       ))}
@@ -479,10 +578,14 @@ function MoreSheet({
   onHowTo,
   onAddSet,
   onFinishNow,
+  gate,
+  onPick,
 }: {
   visible: boolean;
   station: Station;
   player: Player;
+  gate: ChangeGate;
+  onPick: (row: PlannedExercise | null) => void;
   onClose: () => void;
   onHowTo: (row: PlannedExercise) => void;
   onAddSet: () => void;
@@ -495,26 +598,7 @@ function MoreSheet({
         <View key={row.id} style={styles.menuGroup}>
           <Label>{row.exercise.name}</Label>
           <TextButton title="How to do it" onPress={() => onHowTo(row)} />
-          {player.online ? (
-            <>
-              <TextButton
-                title="This hurts: swap it"
-                onPress={() => {
-                  onClose();
-                  player.swap(row, 'hurts');
-                }}
-              />
-              <TextButton
-                title="Show another (today only)"
-                onPress={() => {
-                  onClose();
-                  player.swap(row, 'another');
-                }}
-              />
-            </>
-          ) : (
-            <Body muted>Swapping needs a connection. If it hurts, skip it: stop, and skip this exercise.</Body>
-          )}
+          <SwapButtons player={player} gate={gate} station={station} row={row} onPick={onPick} onClose={onClose} />
         </View>
       ))}
       <View style={styles.menuGroup}>
@@ -531,6 +615,74 @@ function MoreSheet({
         />
         <TextButton title="Finish workout now" onPress={onFinishNow} />
       </View>
+    </Sheet>
+  );
+}
+
+/** Another exercise in this place (ADR 0020, 0061). Two ways are free for everyone and
+ * always here: it hurts, or the app shows the next one for the same muscle. Picking it
+ * themselves is their own change: Pro, or the month's free one. */
+function SwapButtons({
+  player,
+  gate,
+  station,
+  row,
+  onPick,
+  onClose,
+}: {
+  player: Player;
+  gate: ChangeGate;
+  station: Station;
+  row: PlannedExercise;
+  onPick: (row: PlannedExercise | null) => void;
+  onClose: () => void;
+}) {
+  if (!player.online) {
+    return <Body muted>Swapping needs a connection. If it hurts, skip it: stop, and skip this exercise.</Body>;
+  }
+  const swap = (reason: 'hurts' | 'another') => () => {
+    onClose();
+    player.swap(row, reason);
+  };
+  return (
+    <>
+      <OutlineButton title="This hurts: swap it" onPress={swap('hurts')} />
+      <OutlineButton title="Show another (today only)" onPress={swap('another')} />
+      {player.canPick(station, row) ? (
+        <OutlineButton
+          title="Pick one myself"
+          tag={gate.tag}
+          onPress={() => {
+            onClose();
+            gate.ask(() => onPick(row));
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SwapSheet({
+  row,
+  onClose,
+  ...rest
+}: {
+  player: Player;
+  gate: ChangeGate;
+  station: Station;
+  row: PlannedExercise | null;
+  onPick: (row: PlannedExercise | null) => void;
+  onClose: () => void;
+}) {
+  // It can change under an open sheet (a swap just landed): then there's nothing to ask.
+  const there = row !== null && rest.station.exercises.some((e) => e.id === row.id && e.exercise.id === row.exercise.id);
+  if (!there) return <Sheet visible={false} onClose={onClose}>{null}</Sheet>;
+  return (
+    <Sheet visible onClose={onClose}>
+      <Title>{`Swap ${row.exercise.name}`}</Title>
+      <Body muted>You always get one for the same muscle first. Sets you’ve done stay.</Body>
+      <SwapButtons {...rest} row={row} onClose={onClose} />
+      <TextButton title="Keep it" onPress={onClose} />
     </Sheet>
   );
 }
@@ -600,16 +752,29 @@ const FEEDBACK = [
   ['too_hard', 'Too hard'],
 ] as const;
 
-export function FeedbackView({ player, onBack }: { player: Player; onBack: (() => void) | null }) {
+export function FeedbackView({
+  player,
+  gate,
+  onBack,
+  onPick,
+}: {
+  player: Player;
+  gate: ChangeGate;
+  onBack: (() => void) | null;
+  onPick: (row: null) => void;
+}) {
+  const styles = useStyles();
   const { done, total } = player.totals;
   const [adding, setAdding] = useState(false);
   // Everything is done: the last chance to want one more. ("Keep going" is there otherwise.)
   const canAdd = onBack === null && !player.finishing && player.doneBefore.length > 0;
+  const canAddExercise = !player.finishing && player.canAddExercise;
   return (
     <Screen>
       <Label>{player.workout ? `Workout ${player.workout.position}` : 'Workout'}</Label>
       <Title>{finishTitle(done, total)}</Title>
       <Body muted>{finishSubtitle(done, total)}</Body>
+      {player.notice ? <NoticeCard notice={player.notice} onClose={player.clearNotice} /> : null}
       {!player.online ? (
         <Body muted>You’re offline: your workout saves on this phone and syncs when you’re back.</Body>
       ) : null}
@@ -625,8 +790,15 @@ export function FeedbackView({ player, onBack }: { player: Player; onBack: (() =
       <TextButton title="Skip" onPress={() => (player.finishing ? undefined : player.finish(null))} />
       {player.finishing ? <Body muted>Saving your workout…</Body> : null}
       {onBack && !player.finishing ? <TextButton title="‹ Keep going" onPress={onBack} /> : null}
-      {canAdd ? <OutlineButton title="+ Add a set" onPress={() => setAdding(true)} /> : null}
-      <AddSetSheet player={player} visible={adding} onClose={() => setAdding(false)} />
+      {canAdd || canAddExercise ? <Label>Not done yet?</Label> : null}
+      <View style={styles.actions}>
+        {canAdd ? <OutlineButton title="+ Add a set" tag={gate.tag} onPress={() => setAdding(true)} /> : null}
+        {canAddExercise ? (
+          <OutlineButton title="+ Add an exercise" tag={gate.tag} disabled={!player.online || player.changing} onPress={() => gate.ask(() => onPick(null))} />
+        ) : null}
+      </View>
+      <AddSetSheet player={player} gate={gate} visible={adding} onClose={() => setAdding(false)} />
+      {gate.sheets}
     </Screen>
   );
 }
@@ -964,14 +1136,20 @@ const useStyles = makeStyles((p) => ({
     minHeight: 50,
     paddingHorizontal: 14,
     borderRadius: 16,
+    borderWidth: 2,
+    borderColor: p.keyEdge, // each one opens its numbers: a button, so it looks like one
+    backgroundColor: p.card,
   },
-  setRowCurrent: { backgroundColor: p.card, borderWidth: 2, borderColor: p.edge },
+  setRowCurrent: { borderColor: p.brand },
   setRowDone: { backgroundColor: p.chip },
-  open: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: p.edge },
+  open: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: p.keyEdge },
   setText: { fontFamily: font.bold, color: p.text, fontSize: 15, flex: 1 },
   setTextDone: { color: p.chipText },
   setEntry: { fontFamily: font.heavy, color: p.text, fontSize: 15 },
-  menuGroup: { gap: space.xs },
+  menuGroup: { gap: space.s },
+  wide: { alignSelf: 'stretch' },
+  half: { flex: 1 },
+  pair: { flexDirection: 'row', gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   goldCard: { borderColor: p.gold },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.s },

@@ -37,7 +37,7 @@ import { PRIVACY_URL, TERMS_URL } from '@/features/legal/links';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
 import { MANAGE_URL, storeKey } from '@/state/store';
-import { BackButton, Body, Card, ErrorView, Label, Loading, LockInButton, Screen, TextButton, Title, Tick } from '@/ui/kit';
+import { BackButton, Body, Card, ErrorView, Label, Loading, LinkText, LockInButton, Screen, TextButton, Title, Tick } from '@/ui/kit';
 import { PlanOption } from '@/ui/progress';
 import { FoundingCard, SoldElsewhere, Steps, useShop } from '@/ui/shop';
 import { chunky, font, makeStyles, space } from '@/ui/theme';
@@ -158,8 +158,8 @@ export default function ProScreen() {
       )}
       <Body muted>{FREE_STAYS_FREE}</Body>
       <View style={styles.legal}>
-        <TextButton title="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
-        <TextButton title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} />
+        <LinkText title="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
+        <LinkText title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL)} />
       </View>
     </Screen>
   );

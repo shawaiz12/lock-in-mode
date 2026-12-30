@@ -180,7 +180,7 @@ const useStyles = makeStyles((p) => ({
   card: {
     ...chunky,
     backgroundColor: p.card,
-    borderColor: p.edge,
+    borderColor: p.keyEdge,
     borderRadius: 20,
     padding: 12,
     flexDirection: 'row',

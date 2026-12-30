@@ -86,7 +86,8 @@ async def award(
     )
     if not sets_done:
         return None
-    # Extra sets (ADR 0056) don't pay, and don't make up for sets left out either.
+    # Extra sets (ADR 0056) and exercises they added (ADR 0061) don't pay, and don't make up
+    # for sets left out either.
     planned_done = await session.scalar(
         select(func.count())
         .select_from(SetLog)
@@ -94,6 +95,7 @@ async def award(
         .where(
             SetLog.session_id == workout_session.id,
             SetLog.set_number <= PlannedWorkoutExercise.sets,
+            PlannedWorkoutExercise.added.is_(False),
         )
     )
 

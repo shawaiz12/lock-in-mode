@@ -1,7 +1,7 @@
 import { row, timed, workout } from '@/test/fixtures';
 
 import { draftOf } from './draft';
-import { canChangeFormat, choiceNote, everyDay, lineText, numbersLine, undoAsk, undoTitle } from './words';
+import { choiceNote, everyDay, lineText, numbersLine, undoAsk, undoTitle } from './words';
 
 const line = (r: ReturnType<typeof row>) => draftOf(workout({ main: [r] }))[0]!;
 
@@ -28,9 +28,4 @@ it('names the day and the way back', () => {
   expect(undoTitle({ ...day, edited: false, kept: false })).toBeNull();
   expect(undoAsk({ ...day, edited: true })).toMatch(/^This workout/);
   expect(undoAsk({ ...day, edited: false })).toMatch(/in every week\.$/);
-});
-
-it('knows what runs on a timer', () => {
-  expect(['straight_sets', 'supersets', 'circuit'].every(canChangeFormat)).toBe(true);
-  expect(['intervals', 'continuous', 'flow'].some(canChangeFormat)).toBe(false);
 });

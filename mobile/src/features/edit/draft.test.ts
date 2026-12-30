@@ -1,4 +1,4 @@
-import type { EditChoice } from '@/api/endpoints';
+import type { EditChoice, EditTrains } from '@/api/endpoints';
 import { row, timed, workout } from '@/test/fixtures';
 
 import {
@@ -23,6 +23,7 @@ import {
 const choice = (id: string, over: Partial<EditChoice> = {}): EditChoice => ({
   exercise: { id, slug: id, name: id, difficulty: 2 },
   muscle: 'chest',
+  heads: [],
   movement: 'chest_fly',
   is_timed: false,
   hard: false,
@@ -132,24 +133,48 @@ it('a circuit has one number of rounds', () => {
 });
 
 describe('the picker', () => {
-  const bench = line(three, 'a').exerciseId;
+  const named = (id: string, name: string, over: Partial<EditChoice> = {}) =>
+    choice(id, { exercise: { id, slug: id, name, difficulty: 1 }, ...over });
+  const bench: EditTrains = { exercise_id: 'bench', muscle: 'chest', heads: ['chest_mid', 'triceps_long'], movement: 'horizontal_push' };
+  const curls: EditTrains = { exercise_id: 'curls', muscle: 'biceps', heads: ['biceps_long'], movement: 'biceps' };
+  // Best first, as the server sends them.
   const choices = [
-    choice('curl', { muscle: 'biceps', exercise: { id: 'curl', slug: 'curl', name: 'Dumbbell curl', difficulty: 1 } }),
-    choice(bench),
-    choice('fly', { exercise: { id: 'fly', slug: 'fly', name: 'Cable fly', difficulty: 1 } }),
-    choice('odd', { muscle: null, exercise: { id: 'odd', slug: 'odd', name: 'Odd one', difficulty: 1 } }),
+    named('squat', 'Barbell squat', { muscle: 'quads', movement: 'squat' }),
+    named('curl', 'Dumbbell curl', { muscle: 'biceps', movement: 'biceps', heads: ['biceps_long'] }),
+    named('bench', 'Bench press', { movement: 'horizontal_push', heads: ['chest_mid', 'triceps_long'] }),
+    named('fly', 'Cable fly', { heads: ['chest_mid'] }),
+    named('incline', 'Incline press', { movement: 'horizontal_push', heads: ['chest_upper'] }),
+    named('many', 'Push-up plus', { movement: 'horizontal_push', heads: ['chest_mid', 'triceps_long', 'delt_front'] }),
+    named('press', 'Dumbbell press', { movement: 'horizontal_push', heads: ['chest_mid', 'triceps_long'] }),
+    named('dip', 'Chest dip', { movement: 'horizontal_push', heads: ['chest_mid', 'triceps_long'], cautions: ['shoulders'] }),
+    named('hard', 'Archer push-up', { movement: 'horizontal_push', heads: ['chest_mid', 'triceps_long'], hard: true }),
+    named('odd', 'Odd press', { muscle: null }),
   ];
-  const ids = (muscle: 'chest' | 'biceps' | null, search = '') => found(choices, three, muscle, search).map((c) => c.exercise.id);
+  const used = new Set(['bench']);
+  const ids = (want: Partial<Parameters<typeof found>[2]>) =>
+    found(choices, used, { muscle: null, search: '', instead: null, today: ['chest', 'biceps'], ...want }).map((c) => c.exercise.id);
 
-  it('has this workout’s muscles first', () => {
-    expect(musclesOf(choices, three)).toEqual(['chest', 'biceps']);
-    expect(musclesOf(choices, [])).toEqual(['biceps', 'chest']);
+  it('has this workout’s muscles first, and says which are today’s', () => {
+    expect(musclesOf(choices, [curls, bench])).toEqual({ today: ['biceps', 'chest'], others: ['quads'] });
+    expect(musclesOf(choices, [])).toEqual({ today: [], others: ['quads', 'biceps', 'chest'] });
+    // Nothing to offer for it (their kit): not a dead end at the start of the row.
+    expect(musclesOf([choices[0]!], [bench]).today).toEqual([]);
   });
 
-  it('shows one muscle, without what is in the workout; a search looks everywhere', () => {
-    expect(ids('chest')).toEqual(['fly']);
-    expect(ids('chest', 'CURL dumb')).toEqual(['curl']);
-    expect(ids('chest', 'odd')).toEqual(['odd']);
-    expect(ids('chest', '  ')).toEqual(['fly']);
+  it('in a place: the same movement and muscle parts first, sore or hard ones after', () => {
+    expect(ids({ muscle: 'chest', instead: bench })).toEqual(['press', 'many', 'incline', 'fly', 'hard', 'dip']);
+  });
+
+  it('adding: one muscle, as the server ordered it', () => {
+    expect(ids({ muscle: 'chest' })).toEqual(['fly', 'incline', 'many', 'press', 'hard', 'dip']);
+    expect(ids({ muscle: 'quads' })).toEqual(['squat']);
+  });
+
+  it('a search looks everywhere, the same muscle still first, never what is in it', () => {
+    expect(ids({ muscle: 'quads', search: 'BELL ' })).toEqual(['curl', 'press', 'squat']);
+    expect(ids({ muscle: 'chest', search: 'dumb', instead: bench })).toEqual(['press', 'curl']);
+    expect(ids({ search: 'press' })).not.toContain('bench');
+    expect(ids({ search: 'press odd' })).toEqual(['odd']);
+    expect(ids({ muscle: 'quads', search: '  ' })).toEqual(['squat']);
   });
 });

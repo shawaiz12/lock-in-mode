@@ -60,6 +60,11 @@ class PlannedExerciseRead(BaseModel):
         description="Swapped mid-workout (ADR 0020): its logged sets stay here, the next "
         "exercise replaces it. Show it as done/greyed."
     )
+    added: bool = Field(
+        default=False,
+        description="They added it while training (ADR 0061). Not part of what the workout "
+        "asks for: count it once a set of it is done.",
+    )
     weight_kg: float | None = Field(
         description="Suggested weight for every set: their progress (ADR 0019), else the "
         "last weight they logged. null: no weight involved yet, or let them pick."

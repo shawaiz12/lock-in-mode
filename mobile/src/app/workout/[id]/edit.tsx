@@ -1,7 +1,7 @@
 /**
  * "/workout/<id>/edit": change a workout yourself (ADR 0057). Tap an exercise: its numbers,
  * another exercise, up, down, out. "+ Add an exercise" opens the library. Saving asks where:
- * just this workout (free) or this day in every week (Lock In Pro).
+ * just this workout (free once a month, ADR 0061) or this day in every week (Lock In Pro).
  *
  * The app keeps doing its part: the minutes are counted as they go, the warm-up follows, and
  * notes are friendly, never a stop. Not once the workout is started, not offline.
@@ -10,14 +10,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import {
   checkWorkoutEdit,
-  type EditChoice,
+  type EditTrains,
   getWorkout,
   getWorkoutEdit,
-  type MuscleGroup,
   saveWorkoutEdit,
   undoWorkoutEdit,
   type WorkoutDetail,
@@ -32,19 +31,17 @@ import {
   type Draft,
   draftOf,
   type Field,
-  found,
   type Line,
   MOST_EXERCISES,
   move,
-  musclesOf,
   remove,
   replace,
   same,
   step,
   toItems,
 } from '@/features/edit/draft';
-import { choiceLine, choiceNote, everyDay, lineText, undoAsk, undoTitle } from '@/features/edit/words';
-import { GROUP_NAMES } from '@/features/muscles/words';
+import { editLine } from '@/features/customize/words';
+import { everyDay, lineText, undoAsk, undoTitle } from '@/features/edit/words';
 import { formatSeconds } from '@/features/plan/format';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
@@ -62,7 +59,19 @@ import {
   TextButton,
   Title,
 } from '@/ui/kit';
-import { chunky, font, makeStyles, space, usePalette } from '@/ui/theme';
+import { useChangeGate } from '@/ui/change-gate';
+import { ExercisePicker } from '@/ui/exercise-picker';
+import { chunky, font, makeStyles, space } from '@/ui/theme';
+
+/** What the draft trains: an exercise picked a moment ago counts too, so "add" keeps
+ * offering the muscles of the workout as it is now. */
+function trainsNow(edit: WorkoutEditRead, draft: Draft): EditTrains[] {
+  const picked = edit.choices.map((c) => ({ exercise_id: c.exercise.id, muscle: c.muscle, heads: c.heads, movement: c.movement }));
+  return draft.flatMap((line) => {
+    const at = (t: EditTrains) => t.exercise_id === line.exerciseId;
+    return edit.trains.find(at) ?? picked.find(at) ?? [];
+  });
+}
 
 /** Picking for this line, or 'new' for one more. */
 type Picking = string | 'new' | null;
@@ -84,7 +93,7 @@ export default function EditWorkoutScreen() {
   if (isApiError(error, 'session_in_progress')) {
     return (
       <ErrorView
-        message="This workout is started. While you train, tap More to swap an exercise or add a set."
+        message="This workout is started. Change it while you train: “Swap exercise” and “+ Add an exercise” are under the sets."
         retryTitle="Back"
         onRetry={() => router.back()}
       />
@@ -129,6 +138,7 @@ function Editor({ id, workout, edit }: { id: string; workout: WorkoutDetail; edi
       queryClient.invalidateQueries({ queryKey: keys.plan }),
       queryClient.invalidateQueries({ queryKey: ['workout'] }),
       queryClient.invalidateQueries({ queryKey: keys.muscles }), // "next up" changed
+      queryClient.invalidateQueries({ queryKey: keys.customizing }), // used, or given back
     ]);
     router.back();
   }
@@ -140,13 +150,17 @@ function Editor({ id, workout, edit }: { id: string; workout: WorkoutDetail; edi
   const undo = useMutation({ mutationFn: () => undoWorkoutEdit(id), onSuccess: done, onError: () => setAsking(null) });
   const busy = save.isPending || undo.isPending;
   const failed = save.error ?? undo.error;
+  const gate = useChangeGate(id);
+  const month = editLine(gate.right);
 
   if (picking !== null) {
     return (
-      <Picker
-        edit={edit}
-        draft={draft}
-        line={draft.find((l) => l.key === picking) ?? null}
+      <ExercisePicker
+        choices={edit.choices}
+        trains={trainsNow(edit, draft)}
+        used={new Set(draft.map((l) => l.exerciseId))}
+        circuit={circuit}
+        instead={draft.find((l) => l.key === picking) ?? null}
         onPick={(choice) => {
           setDraft(picking === 'new' ? add(draft, choice, circuit) : replace(draft, picking, choice, circuit));
           setPicking(null);
@@ -174,12 +188,13 @@ function Editor({ id, workout, edit }: { id: string; workout: WorkoutDetail; edi
           title="Save"
           busy={save.isPending && asking === null}
           disabled={!changed || busy || !online}
-          onPress={() => (edit.can_keep ? setAsking('save') : save.mutate(false))}
+          onPress={() => gate.ask(() => (edit.can_keep ? setAsking('save') : save.mutate(false)), { confirm: false })}
         />
       }
     >
       <Label>{`About ${minutes} min`}</Label>
       {changed ? check.data?.tips.map((tip) => <Body key={tip}>{tip}</Body>) : null}
+      {month ? <Body>{month}</Body> : null}
       <Body muted>Tap an exercise to change it.</Body>
       <View style={styles.list}>
         {draft.map((l) => (
@@ -205,6 +220,7 @@ function Editor({ id, workout, edit }: { id: string; workout: WorkoutDetail; edi
       {!online ? <Body>Connect to save your changes.</Body> : null}
       {failed ? <Body>{describeError(failed)}</Body> : null}
       {back && !changed ? <TextButton title={back} onPress={() => setAsking('undo')} /> : null}
+      {gate.sheets}
 
       <LineSheet
         line={line}
@@ -341,101 +357,6 @@ function NumberRow({ label, value, onStep }: { label: string; value: string; onS
   );
 }
 
-// --- the library -----------------------------------------------------------------------------------
-
-function Picker({
-  edit,
-  draft,
-  line,
-  onPick,
-  onClose,
-}: {
-  edit: WorkoutEditRead;
-  draft: Draft;
-  /** The exercise to take the place of. null: one more. */
-  line: Line | null;
-  onPick: (choice: EditChoice) => void;
-  onClose: () => void;
-}) {
-  const styles = useStyles();
-  const palette = usePalette();
-  const muscles = musclesOf(edit.choices, draft);
-  const now = edit.choices.find((c) => c.exercise.id === line?.exerciseId)?.muscle ?? null;
-  const [muscle, setMuscle] = useState<MuscleGroup | null>(now ?? muscles[0] ?? null);
-  const [search, setSearch] = useState('');
-  const choices = found(edit.choices, draft, muscle, search);
-  const searching = search.trim() !== '';
-  return (
-    <Screen
-      header={
-        <View style={styles.header}>
-          <BackButton onPress={onClose} />
-          <View style={styles.grow}>
-            <Title>{line ? 'Pick another' : 'Add an exercise'}</Title>
-          </View>
-        </View>
-      }
-    >
-      <TextInput
-        style={styles.search}
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search by name"
-        placeholderTextColor={palette.muted}
-        accessibilityLabel="Search exercises"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-        {muscles.map((m) => {
-          const on = !searching && m === muscle;
-          return (
-            <Pressable
-              key={m}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={GROUP_NAMES[m]}
-              onPress={() => {
-                setMuscle(m);
-                setSearch('');
-              }}
-              style={[styles.chip, on && styles.chipOn]}
-            >
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{GROUP_NAMES[m]}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      {choices.length === 0 ? (
-        <Body muted>{searching ? 'Nothing with that name for your equipment.' : 'Everything for this muscle is in your workout.'}</Body>
-      ) : (
-        <View style={styles.list}>
-          {choices.map((choice) => {
-            const note = choiceNote(choice);
-            const numbers = choiceLine(choice, edit.circuit);
-            return (
-              <Pressable
-                key={choice.exercise.id}
-                accessibilityRole="button"
-                accessibilityLabel={[choice.exercise.name, numbers, note].filter(Boolean).join(', ')}
-                onPress={() => onPick(choice)}
-                style={({ pressed }) => [styles.row, pressed && styles.down]}
-              >
-                <View style={styles.grow}>
-                  <Text style={styles.name}>{choice.exercise.name}</Text>
-                  <Text style={styles.meta}>{numbers}</Text>
-                  {note ? <Text style={styles.note}>{note}</Text> : null}
-                </View>
-                <Text style={styles.chevron}>+</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </Screen>
-  );
-}
-
 const useStyles = makeStyles((p) => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
@@ -456,8 +377,7 @@ const useStyles = makeStyles((p) => ({
   down: { borderBottomWidth: 2, marginTop: 3 },
   name: { fontFamily: font.bold, color: p.text, fontSize: 16 },
   meta: { fontFamily: font.regular, color: p.muted, fontSize: 14, marginTop: 2 },
-  note: { fontFamily: font.semibold, color: p.text, fontSize: 13, marginTop: 2 },
-  chevron: { fontFamily: font.heavy, color: p.muted, fontSize: 20 },
+  chevron: { fontFamily: font.heavy, color: p.brand, fontSize: 20 },
   actions: { flexDirection: 'row', gap: space.s },
   number: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58 },
   numberLabel: { flex: 1, fontFamily: font.bold, color: p.text, fontSize: 16 },
@@ -474,29 +394,4 @@ const useStyles = makeStyles((p) => ({
   },
   keyDown: { borderBottomWidth: 2, marginTop: 3, height: 45 },
   sign: { fontFamily: font.heavy, color: p.text, fontSize: 22 },
-  search: {
-    ...chunky,
-    borderBottomWidth: 2,
-    backgroundColor: p.card,
-    borderColor: p.edge,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    minHeight: 50,
-    fontFamily: font.regular,
-    color: p.text,
-    fontSize: 16,
-  },
-  chips: { gap: space.s, paddingRight: space.m },
-  chip: {
-    ...chunky,
-    borderColor: p.edge,
-    backgroundColor: p.card,
-    borderRadius: 999,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  chipOn: { borderColor: p.brand, backgroundColor: p.chip },
-  chipText: { fontFamily: font.bold, color: p.text, fontSize: 15 },
-  chipTextOn: { color: p.chipText },
 }));

@@ -1,12 +1,13 @@
 """Changing a workout yourself (ADR 0057): what they can pick, a check while they edit, and
-saving it for this workout (free) or for every week (Lock In Pro)."""
+saving it for this workout (free once a month, ADR 0061) or for every week (Lock In Pro)."""
 
 import uuid
+from datetime import date
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from lock_in_mode_api.models.enums import Caution, MovementSlot, MuscleGroup
+from lock_in_mode_api.models.enums import Caution, MovementSlot, MuscleGroup, MuscleHead
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.training.customize import MOST_EXERCISES, MOST_SETS
 
@@ -72,6 +73,7 @@ class EditChoice(BaseModel):
 
     exercise: ExerciseRef
     muscle: MuscleGroup | None
+    heads: list[MuscleHead] = Field(description="Which parts of the muscles it trains.")
     movement: MovementSlot
     is_timed: bool
     hard: bool = Field(description="Harder than the plan would pick at their level.")
@@ -81,6 +83,49 @@ class EditChoice(BaseModel):
     reps_max: int | None
     seconds: int | None
     rest_seconds: int
+
+
+class EditTrains(BaseModel):
+    """What an exercise in the workout trains now: offer the same muscles first."""
+
+    exercise_id: uuid.UUID
+    muscle: MuscleGroup | None
+    heads: list[MuscleHead]
+    movement: MovementSlot
+
+
+class LiveChoices(BaseModel):
+    """While they train (ADR 0061): what they can pick instead, or add."""
+
+    circuit: bool = Field(description="Everyone does the same number of rounds.")
+    trains: list[EditTrains]
+    choices: list[EditChoice] = Field(description="Best first.")
+
+
+class LivePick(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    exercise_id: uuid.UUID = Field(
+        description="The exercise in that place now. Another one there: 409 `exercise_changed`."
+    )
+    pick: uuid.UUID = Field(description="The one they want instead, from `choices`.")
+
+
+class LiveAdd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pick: uuid.UUID
+
+
+class CustomizingRead(BaseModel):
+    """May they change a workout (ADR 0061)? Pro always; free: one workout a month."""
+
+    pro: bool
+    workout_ids: list[uuid.UUID] = Field(
+        description="The workout that has this month's free change: in it, anything goes. "
+        "Empty: still free to use."
+    )
+    next_on: date = Field(description="The day the next free change comes.")
 
 
 class WorkoutEditRead(BaseModel):
@@ -95,4 +140,5 @@ class WorkoutEditRead(BaseModel):
     edited: bool = Field(description="This one workout was changed by them.")
     kept: bool = Field(description="This day is kept their way every week, now.")
     circuit: bool = Field(description="Everyone does the same number of rounds.")
+    trains: list[EditTrains]
     choices: list[EditChoice] = Field(description="Best first. Empty when it can't be changed.")
