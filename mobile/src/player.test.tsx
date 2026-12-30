@@ -9,6 +9,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import type { Plan, Profile, Session, SessionResult, WorkoutDetail } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
+import { ApiError } from '@/api/problem';
 import { resetStorage } from '@/test/kv-store';
 import { setConnected } from '@/test/network';
 import { detail, row, timed, workout } from '@/test/fixtures';
@@ -38,6 +39,11 @@ jest.mock('@/api/endpoints', () => ({
   swapExercise: jest.fn(),
   sayWhereItHurts: jest.fn(),
   startNextBlock: jest.fn(),
+  // Changing a workout (ADR 0061): Pro here, so the older tests aren't asked anything.
+  getCustomizing: jest.fn(),
+  getLiveChoices: jest.fn(),
+  pickExercise: jest.fn(),
+  addExercise: jest.fn(),
   // Home's skill-track card (ADR 0048): none running.
   getTotals: jest.fn(async () => ({ workouts: 0, sets: 0, weeks_kept: 0 })),
   getTracks: jest.fn(async () => ({ tracks: [], pro: false, max_active: 2 })),
@@ -149,6 +155,7 @@ function setUp(w: WorkoutDetail = BENCH, open: Session | null = null) {
     seconds: body.seconds ?? null,
   }));
   api.finishSession.mockResolvedValue(result());
+  api.getCustomizing.mockResolvedValue({ pro: true, workout_ids: [], next_on: '2100-01-01' });
 }
 
 beforeEach(() => {
@@ -636,4 +643,274 @@ it('a ticked extra set is unticked like any other, and between two sets there is
   expect(await find('Up next: Push-up · set 3 of 3')).toBeOnTheScreen();
   expect(screen.getByText('+ Add a set')).toBeOnTheScreen();
   expect(screen.queryByText('+ One more set of Push-up')).toBeNull();
+});
+
+// --- ending a part, and double taps (ADR 0061) --------------------------------------------
+
+const LONG_WARM_UP = workout({
+  warm_up: [timed('w1', 'March in place', { seconds: 90 }), timed('w2', 'Leg swings'), timed('w3', 'Hip circles')],
+  main: [row('a', 'Push-up', { sets: 2 })],
+});
+
+it('one tap ends the whole warm-up, keeps the seconds done, and can be taken back', async () => {
+  setUp(LONG_WARM_UP);
+  await openPlayer();
+  await tap(await find('Lock In: start warm-up'));
+  await wait(12_000);
+  await tap('End warm-up');
+
+  expect(await find('✓ 8 reps')).toBeOnTheScreen();
+  expect(screen.queryByText(/^Start/)).toBeNull();
+  expect(api.logSet).toHaveBeenCalledTimes(1);
+  expect(api.logSet).toHaveBeenCalledWith(
+    { sessionId: 's1', plannedExerciseId: 'w1', setNumber: 1 },
+    { reps: null, weight_kg: null, seconds: 12, logged_at: AT },
+  );
+
+  expect(screen.getByText('Warm-up ended.')).toBeOnTheScreen();
+  await tap('Go back');
+  expect(await find('Start 30 s')).toBeOnTheScreen(); // the second move: the first is done
+  expect(screen.queryByText('Warm-up ended.')).toBeNull();
+  await wait(600);
+  await tap('End warm-up'); // also while nothing runs
+  expect(await find('✓ 8 reps')).toBeOnTheScreen();
+  expect(api.logSet).toHaveBeenCalledTimes(1);
+});
+
+it('a double tap on "start warm-up" or "End warm-up" does one thing, not two', async () => {
+  setUp(LONG_WARM_UP);
+  await openPlayer();
+  await tap(await find('Lock In: start warm-up'));
+  await wait(150);
+  await tap('End warm-up');
+  expect(screen.getByText('Next move')).toBeOnTheScreen(); // still running
+  await wait(600);
+  await tap('Next move');
+  await wait(100);
+  await tap('End warm-up'); // not a double tap: another button. Under a second of leg swings:
+  expect(api.logSet).toHaveBeenCalledTimes(1); // not worth a set
+  await wait(100);
+  await tap('✓ 8 reps');
+  expect(await find('Set 1 of 2')).toBeOnTheScreen(); // not ticked
+  expect(api.logSet).toHaveBeenCalledTimes(1);
+  await wait(600);
+  await tap('✓ 8 reps');
+  expect(api.logSet).toHaveBeenCalledTimes(2);
+});
+
+it('"Next move" goes on by itself: the clock of the next one runs', async () => {
+  setUp(LONG_WARM_UP);
+  await openPlayer();
+  await tap(await find('Lock In: start warm-up'));
+  await wait(5_000);
+  await tap('Next move');
+  expect(await find('0:30')).toBeOnTheScreen();
+  await wait(3_000);
+  expect(await find('0:27')).toBeOnTheScreen();
+  expect(api.logSet).toHaveBeenCalledWith(expect.objectContaining({ plannedExerciseId: 'w1' }), expect.objectContaining({ seconds: 5 }));
+});
+
+it('a HIIT move passed over is not a short one: it would make the next workout easier', async () => {
+  setUp(workout({ format: 'intervals', kind: 'hiit', main: [timed('h1', 'Squat jump', { seconds: 20 }), timed('h2', 'High knees', { seconds: 20 })] }));
+  await openPlayer();
+  await tap(await find('Lock In: start HIIT'));
+  await wait(6_000);
+  await tap('Next move');
+  await wait(1_000);
+  expect(api.logSet).not.toHaveBeenCalled();
+  expect(screen.queryByText('Swap exercise')).toBeNull(); // nothing to hit while it runs
+  await tap('End HIIT');
+  expect(await find('HIIT ended.')).toBeOnTheScreen(); // on the last screen: still a way back
+  await tap('Go back');
+  expect(await find('Start 20 s')).toBeOnTheScreen();
+});
+
+it('a double tap on one timer never starts it again', async () => {
+  setUp(workout({ main: [timed('p', 'Plank', { sets: 2, seconds: 40, rest_seconds: 0 })] }));
+  await openPlayer();
+  await tap(await find('Start 40 s'));
+  await wait(100);
+  await tap('Stop early'); // the second half of a double tap on "Start"
+  expect(screen.getByText('Stop early')).toBeOnTheScreen();
+  await wait(8_000);
+  await tap('Stop early');
+  await tap(await find('Start 40 s')); // the second half of a double tap on "Stop"
+  expect(screen.queryByText('Stop early')).toBeNull();
+  expect(api.logSet).toHaveBeenCalledTimes(1);
+  await wait(600);
+  await tap('Start 40 s');
+  expect(await find('Stop early')).toBeOnTheScreen();
+});
+
+// --- their own exercises while they train (ADR 0061) ---------------------------------------
+
+const heads = (muscle: 'chest' | 'quads') => (muscle === 'chest' ? (['chest_mid'] as const) : (['quads_vastus'] as const));
+const pickable = (id: string, name: string, muscle: 'chest' | 'quads' = 'chest') => ({
+  exercise: { id, slug: id, name, difficulty: 2 },
+  muscle,
+  heads: [...heads(muscle)],
+  movement: muscle === 'chest' ? ('horizontal_push' as const) : ('squat' as const),
+  is_timed: false,
+  hard: false,
+  cautions: [],
+  sets: 3,
+  reps_min: 8,
+  reps_max: 12,
+  seconds: null,
+  rest_seconds: 90,
+});
+const CHOICES = {
+  circuit: false,
+  trains: [{ exercise_id: 'x-a', muscle: 'chest' as const, heads: ['chest_mid' as const], movement: 'horizontal_push' as const }],
+  choices: [pickable('x-sq', 'Goblet squat', 'quads'), pickable('x-a', 'Dumbbell bench press'), pickable('x-fly', 'Machine press')],
+};
+const FREE = { pro: false, workout_ids: [], next_on: '2100-01-01' };
+
+it('picks another exercise in the middle of a set: same muscle first, the sets left on the new one', async () => {
+  setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2, rest_seconds: 0 })] }));
+  api.getLiveChoices.mockResolvedValue(CHOICES);
+  api.pickExercise.mockResolvedValue(
+    workout({ main: [row('a', 'Dumbbell bench press', { sets: 1, swapped_out: true }), row('fly', 'Machine press', { sets: 1 })] }),
+  );
+  await openPlayer();
+  api.logSet.mockRejectedValueOnce(new TypeError('Network request failed')); // still on the phone
+  await tap(await find('✓ 8 reps'));
+  await tap(await find('Swap exercise'));
+  await tap(await find('Pick one myself'));
+
+  expect(await find('Closest match')).toBeOnTheScreen();
+  expect(screen.getByText('Machine press')).toBeOnTheScreen();
+  expect(screen.queryByText('Dumbbell bench press')).toBeNull(); // the one it replaces
+  expect(screen.queryByText('Goblet squat')).toBeNull(); // another muscle: one tap further
+  expect(screen.queryByLabelText('Quads')).toBeNull();
+  await tap('Other muscles');
+  await fireEvent.press(screen.getByLabelText('Quads'));
+  expect(await find('Goblet squat')).toBeOnTheScreen();
+  expect(screen.queryByText('Closest match')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Chest'));
+  await tap(await find('Machine press'));
+
+  expect(await find('Dumbbell bench press → Machine press')).toBeOnTheScreen();
+  expect(api.pickExercise).toHaveBeenCalledWith('w1', { id: 'a', exerciseId: 'x-a' }, 'x-fly');
+  expect(api.logSet).toHaveBeenCalledTimes(2);
+  const sent = api.logSet.mock.invocationCallOrder.at(-1);
+  expect(sent).toBeLessThan(api.pickExercise.mock.invocationCallOrder[0]!); // the server knows the set first
+  expect(await find('Set 1 of 1').catch(() => find('✓ 8 reps'))).toBeOnTheScreen();
+});
+
+it('adds an exercise once everything is done, and goes on with it', async () => {
+  setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 1 })] }));
+  api.getLiveChoices.mockResolvedValue(CHOICES);
+  api.addExercise.mockResolvedValue(
+    workout({ main: [row('a', 'Dumbbell bench press', { sets: 1 }), row('fly', 'Machine press', { sets: 2, group: 1, added: true })] }),
+  );
+  await openPlayer();
+  await tap(await find('✓ 8 reps'));
+  expect(await find('Workout done')).toBeOnTheScreen();
+  await tap('+ Add an exercise');
+  expect(await find('The muscles you’re training today come first.')).toBeOnTheScreen();
+  await tap(await find('Machine press'));
+
+  expect(await find('Machine press is added.')).toBeOnTheScreen();
+  expect(api.addExercise).toHaveBeenCalledWith('w1', 'x-fly');
+  expect(await find('Set 1 of 2')).toBeOnTheScreen();
+  expect(screen.getByText('1 of 1 sets')).toBeOnTheScreen(); // the workout is still whole
+});
+
+it('finishing early, then one more after all: back into the workout', async () => {
+  setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2 })] }));
+  api.getLiveChoices.mockResolvedValue(CHOICES);
+  api.addExercise.mockResolvedValue(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2 }), row('fly', 'Machine press', { added: true })] }));
+  await openPlayer();
+  await tap(await find('More'));
+  await tap('Finish workout now');
+  await tap(await find('+ Add an exercise'));
+  await tap(await find('Machine press'));
+  expect(await find('✓ 8 reps')).toBeOnTheScreen();
+  expect(screen.queryByText('How did that feel?')).toBeNull();
+});
+
+it('free: asks once before using the month’s change, then anything goes in this workout', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 2 })] }));
+  api.getCustomizing.mockResolvedValue(FREE);
+  await openPlayer();
+  expect((await screen.findAllByText('1 free')).length).toBe(2);
+  await tap('+ Add a set');
+  expect(await find('Use this month’s free change?')).toBeOnTheScreen();
+  await tap('Not this one');
+  await wait(100);
+  expect(screen.queryByText('Extra set')).toBeNull();
+
+  await tap('+ Add a set');
+  await tap(await find('Change this workout'));
+  expect(await find('Extra set')).toBeOnTheScreen();
+  expect(screen.queryByText('1 free')).toBeNull();
+  await tap('+ Add a set');
+  expect(await find('Extra set 2')).toBeOnTheScreen();
+  expect(screen.queryByText('Use this month’s free change?')).toBeNull();
+});
+
+it('free, and the month is used: says when the next one comes; swaps stay free', async () => {
+  setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2 })] }));
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], next_on: '2100-02-01' });
+  api.swapExercise.mockResolvedValue({
+    workout: workout({ main: [row('b', 'Floor press')] }),
+    swapped_out: { id: 'x-a', slug: 'a', name: 'Dumbbell bench press', difficulty: 2 },
+    swapped_in: { id: 'x-b', slug: 'b', name: 'Floor press', difficulty: 2 },
+    left_out: false,
+  });
+  await openPlayer();
+  await wait(100);
+  for (const button of ['+ Add a set', '+ Add an exercise']) {
+    await tap(button);
+    expect(await find(/Your next free change is on 1 February\. With Lock In Pro/)).toBeOnTheScreen();
+    await tap('Not now');
+    await wait(100);
+  }
+  expect(screen.queryByText('Extra set')).toBeNull();
+  await tap('Swap exercise');
+  await tap(await find('Pick one myself'));
+  expect(await find('You changed a workout this month')).toBeOnTheScreen();
+  expect(api.getLiveChoices).not.toHaveBeenCalled();
+  await tap('Not now');
+  await tap('Swap exercise');
+  await tap(await find('Show another (today only)'));
+  expect(await find('Dumbbell bench press → Floor press')).toBeOnTheScreen();
+});
+
+it('the server refuses: said in its own words, and the month is read again', async () => {
+  setUp(workout({ main: [row('a', 'Dumbbell bench press', { sets: 2 })] }));
+  api.getLiveChoices.mockResolvedValue(CHOICES);
+  api.pickExercise.mockRejectedValue(new ApiError(409, 'free_change_used', 'You changed a workout this month. The next free change is on 1 January.'));
+  await openPlayer();
+  await tap(await find('Swap exercise'));
+  await tap(await find('Pick one myself'));
+  const asked = api.getCustomizing.mock.calls.length;
+  await tap(await find('Machine press'));
+  expect(await find(/^You changed a workout this month\. The next/)).toBeOnTheScreen();
+  expect(api.getCustomizing.mock.calls.length).toBeGreaterThan(asked);
+});
+
+it('the strength test and a cardio day: swapping only, nothing to pick or add', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 1, reps_min: null, reps_max: null, is_test: true })] }));
+  await openPlayer();
+  await tap(await find('Swap exercise'));
+  expect(await find('This hurts: swap it')).toBeOnTheScreen();
+  expect(screen.queryByText('Pick one myself')).toBeNull();
+});
+
+it('without a connection: no picking, sets still go on', async () => {
+  setUp(workout({ main: [row('a', 'Push-up', { sets: 2 })] }));
+  await openPlayer();
+  await find('Swap exercise');
+  await act(async () => {
+    setConnected(false);
+    onlineManager.setOnline(false);
+  });
+  expect(screen.getByRole('button', { name: '+ Add an exercise' })).toBeDisabled();
+  await tap('Swap exercise');
+  expect(await find(/^Swapping needs a connection/)).toBeOnTheScreen();
+  await tap('Keep it');
+  await tap('+ Add a set');
+  expect(await find('Extra set')).toBeOnTheScreen();
 });

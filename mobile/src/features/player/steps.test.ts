@@ -3,7 +3,9 @@ import { notTimed, row, timed, workout } from '@/test/fixtures';
 import {
   addedWord,
   buildStations,
+  canAddExercise,
   canAddSet,
+  canPick,
   CIRCUIT_ROUND_REST,
   extraSets,
   isDone,
@@ -11,6 +13,7 @@ import {
   MAX_EXTRA,
   nextPosition,
   progress,
+  runsByItself,
 } from './steps';
 
 /** "<name> s<set> r<rest>" per item: the whole order of a station in one readable line. */
@@ -335,5 +338,49 @@ describe('extra sets (ADR 0056)', () => {
   it('says "set" for one exercise and "round" for several', () => {
     expect(addedWord({ exercises: [row('a', 'Bench')] })).toBe('set');
     expect(addedWord({ exercises: [row('a', 'Bench'), row('b', 'Row')] })).toBe('round');
+  });
+});
+
+describe('their own changes while they train (ADR 0061)', () => {
+  const w = workout({
+    warm_up: [timed('wu', 'March')],
+    main: [row('a', 'Bench', { sets: 2, group: 0 }), row('n', 'Fly', { sets: 2, group: 1, added: true })],
+    cool_down: [timed('cd', 'Stretch')],
+  });
+  const stations = buildStations(w, notTimed);
+
+  it('an exercise they added counts once a set of it is done', () => {
+    expect(progress(stations, new Set())).toEqual({ done: 0, total: 4 });
+    expect(progress(stations, new Set(['a/1', 'n/1']))).toEqual({ done: 2, total: 5 });
+  });
+
+  it('a warm-up ended early stays behind once the workout has begun, also after coming back', () => {
+    const none = new Set<string>();
+    expect(nextPosition(stations, none, none, none)).toEqual({ station: 0, item: 0 });
+    expect(nextPosition(stations, new Set(['a/1']), none, none)).toEqual({ station: 1, item: 1 });
+    // Only the warm-up: an exercise passed over is still there, and so is the cool-down.
+    expect(nextPosition(stations, new Set(['n/1', 'n/2']), none, none)).toEqual({ station: 1, item: 0 });
+    expect(nextPosition(stations, new Set(['a/1', 'a/2', 'n/1', 'n/2']), none, none)).toEqual({ station: 3, item: 0 });
+  });
+
+  it('knows which screens run by themselves', () => {
+    expect(stations.map(runsByItself)).toEqual([true, false, false, true]);
+    const cardio = workout({ format: 'continuous', main: [timed('c', 'Bike')] });
+    expect(buildStations(cardio, notTimed).map(runsByItself)).toEqual([false]);
+  });
+
+  it('picks and adds on strength days only, never for what has its own rules', () => {
+    const at = (r: Parameters<typeof canPick>[2], format = w.format) => {
+      const day = workout({ format, main: [r] });
+      return canPick(day, buildStations(day, notTimed)[0]!, r);
+    };
+    expect(at(row('a', 'Bench'))).toBe(true);
+    expect(at(row('a', 'Bench'), 'circuit')).toBe(true);
+    for (const own of [{ is_test: true }, { skill_track: 'pull_up' as const }, { is_burnout: true }]) expect(at(row('a', 'x', own))).toBe(false);
+    expect(canPick(w, stations[0]!, w.warm_up[0]!)).toBe(false);
+    for (const format of ['intervals', 'continuous', 'flow'] as const) {
+      expect(at(timed('a', 'x'), format)).toBe(false);
+      expect(canAddExercise({ format })).toBe(false);
+    }
   });
 });

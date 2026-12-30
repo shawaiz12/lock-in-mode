@@ -53,6 +53,7 @@ jest.mock('@/api/endpoints', () => ({
   getTotals: jest.fn(async () => ({ workouts: 23, sets: 1412, weeks_kept: 9 })),
   getPro: jest.fn(),
   getFocus: jest.fn(async () => ({ focus: null, current: null, pro: false, choices: [] })),
+  getCustomizing: jest.fn(),
   getWorkoutEdit: jest.fn(),
   checkWorkoutEdit: jest.fn(),
   saveWorkoutEdit: jest.fn(),
@@ -157,6 +158,7 @@ function me(): Me {
 const choice = (id: string, name: string, over: Partial<EditChoice> = {}): EditChoice => ({
   exercise: { id, slug: id, name, difficulty: 2 },
   muscle: 'chest',
+  heads: ['chest_mid'],
   movement: 'horizontal_push',
   is_timed: false,
   hard: false,
@@ -178,11 +180,16 @@ const EDIT: WorkoutEditRead = {
   edited: false,
   kept: false,
   circuit: false,
+  trains: [
+    { exercise_id: 'ex-bench', muscle: 'chest', heads: ['chest_mid'], movement: 'horizontal_push' },
+    { exercise_id: 'x-press', muscle: 'shoulders', heads: ['delt_front'], movement: 'vertical_push' },
+  ],
   choices: [
     choice('ex-bench', 'Bench press'),
     choice('ex-fly', 'Cable fly', { sets: 2, reps_min: 10, reps_max: 15, rest_seconds: 60 }),
     choice('ex-dip', 'Chest dip', { hard: true, cautions: ['shoulders'] }),
     choice('ex-curl', 'Dumbbell curl', { muscle: 'biceps' }),
+    choice('ex-raise', 'Lateral raise', { muscle: 'shoulders', heads: ['delt_side'], movement: 'vertical_push' }),
     choice('ex-plank', 'Plank', { muscle: 'core', is_timed: true, reps_min: null, reps_max: null, seconds: 40 }),
   ],
 };
@@ -252,6 +259,7 @@ async function findLabel(label: string | RegExp, withinMs = 1500) {
 beforeEach(() => {
   api.getWorkout.mockResolvedValue(PUSH);
   api.getWorkoutEdit.mockResolvedValue(EDIT);
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: [], next_on: '2100-01-01' });
   api.checkWorkoutEdit.mockResolvedValue({ minutes: 52, tips: [] });
   api.saveWorkoutEdit.mockResolvedValue(PUSH);
   api.undoWorkoutEdit.mockResolvedValue(PUSH);
@@ -283,10 +291,15 @@ it('numbers, order, another exercise and one more, saved for just this workout',
   await tap('Done');
   await tap('Shoulder press');
   await tap(await find('Pick another exercise'));
-  expect(await find('Pick another')).toBeOnTheScreen();
+  expect(await find('Instead of Shoulder press. Same muscle first, the closest match on top.')).toBeOnTheScreen();
+  expect(await find('Lateral raise')).toBeOnTheScreen(); // shoulders, like the press
+  expect(screen.queryByText('Cable fly')).toBeNull(); // chest: they have to ask for it
+  await tap('Other muscles');
+  await fireEvent.press(await findLabel('Chest'));
   expect(screen.queryByText('Bench press')).toBeNull(); // in it already
   await tap('Cable fly');
   await tap(await find('+ Add an exercise'));
+  await tap(await find('Other muscles'));
   await fireEvent.press(await findLabel('Core'));
   await tap(await find('Plank'));
 
@@ -306,6 +319,15 @@ it('numbers, order, another exercise and one more, saved for just this workout',
     false,
   );
   expect(screen).toHavePathname('/workout/w1');
+});
+
+it('a place opens on its own muscle, not on the first of the workout', async () => {
+  await openEdit();
+  await tap(await find('Shoulder press'));
+  await tap(await find('Pick another exercise'));
+  expect(await find('Lateral raise')).toBeOnTheScreen();
+  expect(screen.queryByText('Cable fly')).toBeNull();
+  expect(screen.queryByLabelText('Core')).toBeNull();
 });
 
 it('taking one out, never the last one', async () => {
@@ -434,7 +456,7 @@ it('undo a kept day', async () => {
 it('started on another phone meanwhile: says what to do instead', async () => {
   api.getWorkoutEdit.mockRejectedValue(new ApiError(409, 'session_in_progress', 'This workout is started already'));
   await openEdit();
-  expect(await find(/^This workout is started\. While you train, tap More/, 8000)).toBeOnTheScreen();
+  expect(await find(/^This workout is started\. Change it while you train/, 8000)).toBeOnTheScreen();
 });
 
 it.each([
@@ -459,4 +481,44 @@ it('offline: connect first', async () => {
   expect(screen.queryByText('Change this workout')).toBeNull();
   await act(async () => router.push('/workout/w1/edit' as Href));
   expect(await find('Connect to change this workout.')).toBeOnTheScreen();
+});
+
+// --- one workout a month is free (ADR 0061) ------------------------------------------------
+
+it('free: says this is the month’s change, and the button says one is left', async () => {
+  await renderRouter('./src/app');
+  await findLabel(/^All time/);
+  await act(async () => router.push('/workout/w1' as Href));
+  expect(await find('1 free')).toBeOnTheScreen();
+  await tap('Change this workout');
+  expect(await find(/^This is your free change for this month/)).toBeOnTheScreen();
+  const asked = api.getCustomizing.mock.calls.length;
+  await tap('Bench press');
+  await tap(await find('Take it out'));
+  await tap('Save');
+  await tap(await find('Just this workout'));
+  await wait(300);
+  expect(api.saveWorkoutEdit).toHaveBeenCalled();
+  expect(api.getCustomizing.mock.calls.length).toBeGreaterThan(asked); // used now: read again
+});
+
+it('the month is used: said before they spend time on it, with the way to Pro', async () => {
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w0'], next_on: '2100-02-01' });
+  await renderRouter('./src/app');
+  await findLabel(/^All time/);
+  await act(async () => router.push('/workout/w1' as Href));
+  expect(await find('Pro')).toBeOnTheScreen();
+  await tap('Change this workout');
+  expect(await find('You changed a workout this month')).toBeOnTheScreen();
+  expect(screen.getByText(/are always free/)).toBeOnTheScreen();
+  expect(screen).toHavePathname('/workout/w1');
+  await tap('See Lock In Pro ›');
+  await wait(300);
+  expect(screen).toHavePathname('/lock-in-pro');
+});
+
+it('the workout that has the month’s change opens like for Pro', async () => {
+  api.getCustomizing.mockResolvedValue({ pro: false, workout_ids: ['w1'], next_on: '2100-02-01' });
+  await openEdit();
+  expect(await find('This month’s free change: change it as often as you like.')).toBeOnTheScreen();
 });
