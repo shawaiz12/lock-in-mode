@@ -319,6 +319,11 @@ async def workout_changed_live(
     await _record(session, user_id, EventName.WORKOUT_CHANGED_LIVE, {"what": what})
 
 
+async def video_watched(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """They watched an ad video to change one more workout (ADR 0062)."""
+    await _record(session, user_id, EventName.VIDEO_WATCHED, {})
+
+
 async def workout_edited(
     session: AsyncSession, user_id: uuid.UUID, *, day: str, every_week: bool, exercises: int
 ) -> None:

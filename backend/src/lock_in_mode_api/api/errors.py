@@ -346,6 +346,14 @@ class FreeChangeUsed(ApiError):
     title = "This month's free change is used"
 
 
+class NoVideoLeft(ApiError):
+    """A video opens only a few workouts a month (ADR 0062), or videos are switched off."""
+
+    status_code = 409
+    code = "no_video_left"
+    title = "No video left this month"
+
+
 class ExerciseChanged(ApiError):
     """The row holds a different exercise now: a double tap already swapped it (ADR 0020)."""
 

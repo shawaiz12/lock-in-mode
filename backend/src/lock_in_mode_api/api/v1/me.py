@@ -44,6 +44,7 @@ from lock_in_mode_api.core.redis import get_redis
 from lock_in_mode_api.core.revenuecat import StoreUnavailableError
 from lock_in_mode_api.models import User
 from lock_in_mode_api.models.enums import LeavingReason, SkillTrack
+from lock_in_mode_api.schemas.ads import AdsRead
 from lock_in_mode_api.schemas.buddy import BuddyLookWrite, BuddyRead, BuddyWrite
 from lock_in_mode_api.schemas.finishers import FinishersRead, FinishersWrite
 from lock_in_mode_api.schemas.focus import FocusRead, FocusWrite
@@ -62,6 +63,7 @@ from lock_in_mode_api.schemas.user import AccountDeletion, UserRead, UserUpdate
 from lock_in_mode_api.schemas.week import WeekRead
 from lock_in_mode_api.schemas.xp import XpLevel
 from lock_in_mode_api.services import account as account_service
+from lock_in_mode_api.services import ads as ads_service
 from lock_in_mode_api.services import auth as auth_service
 from lock_in_mode_api.services import buddy as buddy_service
 from lock_in_mode_api.services import export as export_service
@@ -334,6 +336,12 @@ async def read_pro(user: CurrentUser, session: DbSession, store: Store) -> ProRe
         except StoreUnavailableError:
             logger.warning("Couldn't check a renewal: RevenueCat didn't answer", exc_info=True)
     return await pro_service.read_pro(session, user.id)
+
+
+@router.get("/ads")
+async def read_ads(user: CurrentUser, session: DbSession) -> AdsRead:
+    """Which ads the Android app may show this person (ADR 0062). Pro: none."""
+    return await ads_service.read(session, user.id)
 
 
 @router.post("/pro/refresh", dependencies=[Depends(rate_limit("pro_refresh"))])

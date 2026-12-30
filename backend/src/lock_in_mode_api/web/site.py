@@ -16,12 +16,13 @@ from pathlib import Path
 from string import Template
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 from starlette.types import Scope
 
 from lock_in_mode_api.core.config import settings
+from lock_in_mode_api.services import ads
 from lock_in_mode_api.services.account import DELETION_GRACE_DAYS
 
 HERE = Path(__file__).resolve().parent
@@ -129,7 +130,7 @@ async def waitlist_page(request: Request) -> HTMLResponse:
 
 
 # When the privacy policy last changed: change it with the words.
-PRIVACY_UPDATED = "22 December 2026"
+PRIVACY_UPDATED = "30 December 2026"
 # The same for the terms (ADR 0058).
 TERMS_UPDATED = "29 December 2026"
 
@@ -160,6 +161,17 @@ async def terms_page() -> HTMLResponse:
 @router.get("/delete-account", response_class=HTMLResponse)
 async def delete_account_page() -> HTMLResponse:
     return _document("delete-account.html")
+
+
+@router.get("/app-ads.txt", response_class=PlainTextResponse)
+async def app_ads() -> PlainTextResponse:
+    """Who may sell ads in our app (ADR 0062): Google looks here, on the website named in the
+    store listing, so nobody else can sell space pretending to be us. f08c47fec0942fa0 is
+    Google's own number, the same for everyone. 404 until an ad unit is set."""
+    publisher = ads.publisher()
+    if publisher is None:
+        return PlainTextResponse("", status_code=404)
+    return PlainTextResponse(f"google.com, {publisher}, DIRECT, f08c47fec0942fa0\n")
 
 
 class CachedStatic(StaticFiles):

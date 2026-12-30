@@ -250,6 +250,11 @@ A free account changes one workout a month ([ADR 0061](decisions/0061-changing-a
 and another workout had it. The detail says when the next one comes, in words the app shows.
 Swapping (`hurts`, `another`) never answers this.
 
+## no_video_left
+`POST /api/v1/workouts/{id}/watched-video`: watching a video opens only a few more workouts a
+month for changes ([ADR 0062](decisions/0062-ads-for-free-accounts.md)), and they're used, or
+videos are switched off.
+
 ## exercise_changed
 `POST /api/v1/workouts/{id}/exercises/{planned_exercise_id}/swap` when the row no longer
 holds the `exercise_id` sent: the first tap of a double tap already swapped it (or it was

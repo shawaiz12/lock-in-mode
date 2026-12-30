@@ -122,8 +122,12 @@ class CustomizingRead(BaseModel):
 
     pro: bool
     workout_ids: list[uuid.UUID] = Field(
-        description="The workout that has this month's free change: in it, anything goes. "
-        "Empty: still free to use."
+        description="The workouts open for changes: the one with this month's free change, and "
+        "those opened by watching a video. In them, anything goes."
+    )
+    free_used: bool = Field(description="This month's free change has gone to a workout.")
+    videos_left: int = Field(
+        description="How many more workouts they can open this month by watching a video."
     )
     next_on: date = Field(description="The day the next free change comes.")
 
