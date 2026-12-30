@@ -58,6 +58,7 @@ export type EditItem = Schemas['EditItem'];
 export type EditTrains = Schemas['EditTrains'];
 export type LiveChoices = Schemas['LiveChoices'];
 export type Customizing = Schemas['CustomizingRead'];
+export type Ads = Schemas['AdsRead'];
 export type EditCheckRead = Schemas['EditCheckRead'];
 export type BlockTrend = Schemas['BlockTrend'];
 export type FocusPicker = Schemas['FocusRead'];
@@ -485,6 +486,19 @@ export async function skipWorkout(workoutId: string): Promise<void> {
 /** May they change a workout now (ADR 0061)? Pro always; free: one workout a month. */
 export async function getCustomizing(): Promise<Customizing> {
   return unwrap(await api.GET('/api/v1/me/customizing'));
+}
+
+/** They watched an ad video to change this workout too (ADR 0062). Safe to send again.
+ * 409 no_video_left: this month's are used. */
+export async function openByVideo(workoutId: string): Promise<Customizing> {
+  return unwrap(
+    await api.POST('/api/v1/workouts/{workout_id}/watched-video', { params: { path: { workout_id: workoutId } } }),
+  );
+}
+
+/** Which ads this person may get (ADR 0062). Asked only by an app that can show them. */
+export async function getAds(): Promise<Ads> {
+  return unwrap(await api.GET('/api/v1/me/ads'));
 }
 
 /** While they train: every exercise they can pick instead, or add. */

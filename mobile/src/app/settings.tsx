@@ -27,7 +27,9 @@ import { Linking, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { getFocus, getOrCreatePlan, getPro, getTracks, getProfileOrNull, getWeek, type LeavingReason, saveDisplayName, updateMe } from '@/api/endpoints';
+import { hasAdPrivacyForm, openAdPrivacyForm } from '@/api/ads';
 import { describeError, isApiError } from '@/api/problem';
+import { SETTINGS } from '@/features/ads/words';
 import { summary } from '@/features/answers/edit';
 import { lookLine } from '@/features/buddy/look';
 import { settingsValue } from '@/features/focus/words';
@@ -40,6 +42,7 @@ import { passLine } from '@/features/pro/words';
 import { accountLine, deleteWords, SIGN_OUT, STILL_CHARGED } from '@/features/sign-in/words';
 import { ringLabel } from '@/features/week/words';
 import { useDeleteAccount, useDownloadMyData } from '@/state/account';
+import { setPersonalAds, useAds, usePersonalAds } from '@/state/ads';
 import { setFeel, useFeel } from '@/state/feel';
 import { useOnline } from '@/state/online';
 import { useMe } from '@/state/reminders';
@@ -96,6 +99,9 @@ export default function Settings() {
   const [addingToHome, setAddingToHome] = useState(false);
   const shownBuddy = buddy.data?.enabled ? buddy.data : null;
   const download = useDownloadMyData();
+  const ads = useAds().units !== null;
+  const personal = usePersonalAds();
+  const adForm = useQuery({ queryKey: ['ad-privacy-form'], queryFn: hasAdPrivacyForm, enabled: ads, networkMode: 'always' });
   const share = useMutation({
     mutationFn: (on: boolean) => updateMe({ share_usage_data: on }),
     onSuccess: (updated) => queryClient.setQueryData(keys.me, updated),
@@ -239,6 +245,17 @@ export default function Settings() {
         <SwitchRow title="Rest beep" value={feel.beep} onChange={(on) => setFeel({ beep: on })} />
         <SwitchRow title="Vibration" value={feel.vibration} onChange={(on) => setFeel({ vibration: on })} last />
       </RowGroup>
+
+      {ads ? (
+        <>
+          <Label>Ads</Label>
+          <RowGroup>
+            <SwitchRow title={SETTINGS.personal} value={personal} onChange={setPersonalAds} last={!adForm.data} />
+            {adForm.data ? <Row title={SETTINGS.form} onPress={() => void openAdPrivacyForm().catch(() => {})} last /> : null}
+          </RowGroup>
+          <Body muted>{SETTINGS.line}</Body>
+        </>
+      ) : null}
 
       <Label>Your data</Label>
       <RowGroup>

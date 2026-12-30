@@ -68,6 +68,8 @@ export const keys = {
   workoutEdit: (id: string) => ['workout-edit', id] as const,
   /** May they change a workout (GET /me/customizing, ADR 0061)? Kept on the phone. */
   customizing: ['me', 'customizing'] as const,
+  /** Which ads may show (GET /me/ads, ADR 0062). Under ['me']: buying Pro asks again. */
+  ads: ['me', 'ads'] as const,
   /** What they can pick or add while training (GET /workouts/{id}/choices, ADR 0061). */
   liveChoices: (id: string) => ['live-choices', id] as const,
   /** Skill tracks (GET /me/tracks, ADR 0048). */

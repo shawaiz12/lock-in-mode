@@ -39,6 +39,7 @@ import { weekLabel } from '@/features/this-week/words';
 import { progressLine, TRACK_NAMES } from '@/features/tracks/words';
 import { hasProgress, type Journal } from '@/features/offline/journal';
 import { groupByWeek, routineLabel, statusLabel } from '@/features/plan/format';
+import { useAdStart } from '@/state/ads';
 import { useJournal, useJournalStore } from '@/state/journal';
 import { useOnline } from '@/state/online';
 import { saveProfileChanges } from '@/state/profile';
@@ -148,6 +149,7 @@ function Week({ plan }: { plan: Plan }) {
   const online = useOnline();
   const { journal, syncing } = useJournal();
   const ready = useReadyOffline(next?.id);
+  useAdStart();
   const me = useMe();
   useAccountSync(me.data);
   const tour = useTour('home');

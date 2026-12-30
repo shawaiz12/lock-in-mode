@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { getPastWorkouts } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { keys } from '@/state/startup';
+import { AdCard } from '@/ui/ad-card';
 import { BackButton, Body, Card, ErrorView, Loading, OutlineButton, Screen, Title } from '@/ui/kit';
 import { PastWorkoutList } from '@/ui/past-workouts';
 import { makeStyles } from '@/ui/theme';
@@ -41,7 +42,10 @@ export default function MyWorkoutsScreen() {
           <Body>Every workout you finish is kept here, set by set.</Body>
         </Card>
       ) : (
-        <PastWorkoutList workouts={workouts} />
+        <>
+          <PastWorkoutList workouts={workouts} />
+          <AdCard />
+        </>
       )}
       {past.isFetchNextPageError ? <Body muted>{describeError(past.error)}</Body> : null}
       {past.hasNextPage ? (

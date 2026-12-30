@@ -489,6 +489,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Ads
+         * @description Which ads the Android app may show this person (ADR 0062). Pro: none.
+         */
+        get: operations["read_ads_api_v1_me_ads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/pro/refresh": {
         parameters: {
             query?: never;
@@ -1292,6 +1312,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workouts/{workout_id}/watched-video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open By Video
+         * @description They watched a video, by choice, to change this workout too (ADR 0062). Safe to send
+         *     again. 409 `no_video_left` when this month's are used.
+         */
+        post: operations["open_by_video_api_v1_workouts__workout_id__watched_video_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workouts/{workout_id}/choices": {
         parameters: {
             query?: never;
@@ -1546,6 +1587,37 @@ export interface components {
              * @description When the account and everything in it is erased. Show it as a date: "Deleted on 24 Dec. Sign in before then to cancel."
              */
             delete_after: string;
+        };
+        /**
+         * AdUnits
+         * @description Google's name for each place an ad can show. None: no ad there.
+         */
+        AdUnits: {
+            /**
+             * Full Screen
+             * @description After a finished workout, on the way Home.
+             */
+            full_screen: string | null;
+            /**
+             * Card
+             * @description A card on Your progress and Your workouts.
+             */
+            card: string | null;
+            /**
+             * Video
+             * @description Watched by choice, to change one more workout.
+             */
+            video: string | null;
+        };
+        /** AdsRead */
+        AdsRead: {
+            /**
+             * Running
+             * @description Free accounts get ads now, so Pro may say it has none.
+             */
+            running: boolean;
+            /** @description None: no ads for this person. */
+            units: components["schemas"]["AdUnits"] | null;
         };
         /** AppleIdTokenRequest */
         AppleIdTokenRequest: {
@@ -1820,9 +1892,19 @@ export interface components {
             pro: boolean;
             /**
              * Workout Ids
-             * @description The workout that has this month's free change: in it, anything goes. Empty: still free to use.
+             * @description The workouts open for changes: the one with this month's free change, and those opened by watching a video. In them, anything goes.
              */
             workout_ids: string[];
+            /**
+             * Free Used
+             * @description This month's free change has gone to a workout.
+             */
+            free_used: boolean;
+            /**
+             * Videos Left
+             * @description How many more workouts they can open this month by watching a video.
+             */
+            videos_left: number;
             /**
              * Next On
              * Format: date
@@ -5542,6 +5624,46 @@ export interface operations {
             };
         };
     };
+    read_ads_api_v1_me_ads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdsRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     refresh_pro_api_v1_me_pro_refresh_post: {
         parameters: {
             query?: never;
@@ -7478,6 +7600,48 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomizingRead"];
+                };
+            };
+            /** @description Request body or parameters are invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Any other error. Branch on `code`; see docs/errors.md */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_by_video_api_v1_workouts__workout_id__watched_video_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

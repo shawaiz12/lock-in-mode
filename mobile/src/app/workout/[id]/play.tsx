@@ -20,6 +20,7 @@ import {
   type WorkoutDetail,
 } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
+import { useAfterWorkoutAd } from '@/state/ads';
 import { JournalLostError, NeedsConnectionError, usePlayer } from '@/state/player';
 import { saveProfileChanges } from '@/state/profile';
 import { keys } from '@/state/startup';
@@ -61,6 +62,8 @@ export default function PlayScreen() {
    * its rest keep running underneath. */
   const [picking, setPicking] = useState<{ row: PlannedExercise | null } | null>(null);
 
+  const showAd = useAfterWorkoutAd(finishing || player.finished);
+
   if (player.loading) return <Loading message="Getting your workout ready…" />;
   if (player.error) {
     const message = openMessage(player.error);
@@ -90,7 +93,10 @@ export default function PlayScreen() {
         limit={limit.offer}
         onLimit={limit.answer}
         limitSaving={limit.saving}
-        onDone={close}
+        onDone={() => {
+          close();
+          showAd(); // Home is already underneath when they close it
+        }}
       />
     );
   }

@@ -33,7 +33,9 @@ import {
   subscriptionLine,
   trialSteps,
 } from '@/features/pro/words';
+import { NO_ADS } from '@/features/ads/words';
 import { PRIVACY_URL, TERMS_URL } from '@/features/legal/links';
+import { useAds } from '@/state/ads';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
 import { MANAGE_URL, storeKey } from '@/state/store';
@@ -49,6 +51,7 @@ export default function ProScreen() {
   const pro = useQuery({ queryKey: keys.pro, queryFn: getPro });
   const history = useQuery({ queryKey: keys.history, queryFn: getHistory });
   const online = useOnline();
+  const ads = useAds();
   const [picked, setPicked] = useState<ProPlan>('yearly');
   const interest = useMutation({ mutationFn: () => sayProInterest(picked, placement) });
   const shop = useShop(pro.data);
@@ -110,7 +113,7 @@ export default function ProScreen() {
       ) : null}
 
       <View style={styles.features}>
-        {FEATURES.map((f) => (
+        {[...(ads.running ? [NO_ADS] : []), ...FEATURES].map((f) => (
           <View key={f.title} style={styles.feature}>
             {f.ready ? <Tick size={26} /> : <View style={styles.soonDot} />}
             <View style={styles.grow}>

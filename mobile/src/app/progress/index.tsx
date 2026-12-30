@@ -19,6 +19,7 @@ import { type BlockTrend, type ExerciseProgress, getBlockTrends, getHistory, get
 import { describeError } from '@/api/problem';
 import { blockLine, blockTitle, changeLine, isBetter, workoutsLine } from '@/features/history/words';
 import { keys } from '@/state/startup';
+import { AdCard } from '@/ui/ad-card';
 import { BackButton, Body, Card, ErrorView, Label, Loading, OutlineButton, Screen, Title } from '@/ui/kit';
 import { PastWorkoutList } from '@/ui/past-workouts';
 import { BlockBars, ExampleChart } from '@/ui/progress';
@@ -70,6 +71,8 @@ export default function ProgressScreen() {
           ))}
         </View>
       )}
+      {/* Only with something of theirs on the screen: Google wants no ads on empty ones. */}
+      {lifts.length > 0 ? <AdCard /> : null}
 
       <Label>Blocks</Label>
       {pro ? (
