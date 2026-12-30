@@ -26,6 +26,15 @@ it('asks for nothing it doesn’t use: people see the list on Google Play (ADR 0
   }
 });
 
+it('the ad library has an app id (without one the app crashes at start) and measures nothing before consent', () => {
+  const ads = (app.expo.plugins as (string | [string, Record<string, unknown>])[]).find(
+    (p): p is [string, Record<string, unknown>] => p[0] === 'react-native-google-mobile-ads',
+  )?.[1];
+  // The app id has a ~; an ad unit, with a /, belongs in Vercel (docs/deploy.md §12).
+  expect(ads?.androidAppId).toMatch(/^ca-app-pub-\d{16}~\d{10}$/);
+  expect(ads?.delayAppMeasurementInit).toBe(true);
+});
+
 it('Android doesn’t copy the training data to Google Drive: the privacy policy names every copy', () => {
   expect(app.expo.android.allowBackup).toBe(false);
 });

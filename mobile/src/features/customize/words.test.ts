@@ -1,8 +1,10 @@
 import type { Customizing } from '@/api/endpoints';
 
-import { dayName, editLine, localDay, rightTo, tagFor, USED } from './words';
+import { afterUse, dayName, editLine, localDay, rightTo, tagFor, USED } from './words';
 
-const free = (workout_ids: string[] = []): Customizing => ({ pro: false, workout_ids, next_on: '2027-02-01' });
+const free = (workout_ids: string[] = []): Customizing => ({
+  pro: false, workout_ids, free_used: workout_ids.length > 0, videos_left: 0, next_on: '2027-02-01',
+});
 
 it('who may change this workout', () => {
   expect(rightTo(undefined, 'w1', '2027-01-10')).toBe('unknown');
@@ -10,6 +12,21 @@ it('who may change this workout', () => {
   expect(rightTo(free(), 'w1', '2027-01-10')).toBe('left');
   expect(rightTo(free(['w1']), 'w1', '2027-01-31')).toBe('mine');
   expect(rightTo(free(['w9']), 'w1', '2027-01-31')).toBe('used');
+});
+
+it('using it counts on the phone at once', () => {
+  const used = afterUse(free(), 'w1');
+  expect([rightTo(used, 'w1', '2027-01-10'), rightTo(used, 'w2', '2027-01-10')]).toEqual(['mine', 'used']);
+  expect(afterUse(used, 'w1')).toBe(used);
+  expect(afterUse(undefined, 'w1')).toBeUndefined();
+  const pro = { ...free(), pro: true };
+  expect(afterUse(pro, 'w1')).toBe(pro);
+});
+
+it('a workout opened by a video is theirs, and an old saved copy still works', () => {
+  expect(rightTo({ ...free(['w1']), free_used: false }, 'w2', '2027-01-10')).toBe('left');
+  const { free_used: _, ...old } = free(['w9']);
+  expect(rightTo(old as Customizing, 'w1', '2027-01-10')).toBe('used');
 });
 
 it('a new month begins on the phone too, without signal', () => {
