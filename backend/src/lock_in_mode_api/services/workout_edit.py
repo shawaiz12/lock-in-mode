@@ -2,10 +2,10 @@
 undoing. The rules are in training/customize.py.
 
 Two ways to save:
-- **This workout** (free): the rows are replaced and the workout is marked `edited`, so a
-  rebuild leaves it alone. Reps or seconds they typed are marked `typed`: shown exactly as
-  typed, and no step in their progress, or 3-5 heavy reps today would set the weight for next
-  week's 8-12.
+- **This workout** (free once a month, ADR 0061; no limit with Pro): the rows are replaced
+  and the workout is marked `edited`, so a rebuild leaves it alone. Reps or seconds they typed
+  are marked `typed`: shown exactly as typed, and no step in their progress, or 3-5 heavy reps
+  today would set the weight for next week's 8-12.
 - **Every week** (Pro): saved per day on the profile, and the workouts still to do are rebuilt
   with it. Numbers they changed become the exercise's new starting point; progress goes on
   from there.
@@ -26,16 +26,17 @@ from lock_in_mode_api.models import (
     PlannedWorkoutExercise,
     Profile,
 )
-from lock_in_mode_api.models.enums import WorkoutFormat, WorkoutPart, WorkoutStatus
+from lock_in_mode_api.models.enums import MuscleHead, WorkoutFormat, WorkoutPart, WorkoutStatus
 from lock_in_mode_api.schemas.exercise import ExerciseRef
 from lock_in_mode_api.schemas.plan import PlannedExerciseRead, WorkoutDetail
 from lock_in_mode_api.schemas.workout_edit import (
     EditCheckRead,
     EditChoice,
     EditItem,
+    EditTrains,
     WorkoutEditRead,
 )
-from lock_in_mode_api.services import events
+from lock_in_mode_api.services import customizing, events
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import pro as pro_service
 from lock_in_mode_api.training import customize as rules
@@ -70,7 +71,7 @@ class CantKeepError(Exception):
 
 
 @dataclass(frozen=True)
-class _Open:
+class Opened:
     """A workout of the current block, with everything the rules need."""
 
     plan: Plan
@@ -109,14 +110,17 @@ class _Open:
         return THIS_WEEK if self.workout.fitted is not None else None
 
 
-async def _open(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID) -> _Open:
-    """Raises WorkoutNotFoundError (not theirs, or an old block's), SessionInProgressError."""
+async def open_workout(
+    session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID, *, live: bool = False
+) -> Opened:
+    """Raises WorkoutNotFoundError (not theirs, or an old block's), SessionInProgressError.
+    `live`: changing it while they train is what this is for (services/live_change.py)."""
     plan = await plan_service.current_plan(session, user_id)
     queue = None if plan is None else await plan_service.queue_of(session, plan)
     workout = await plan_service.load_workout(session, user_id, workout_id, lock=True)
     if plan is None or queue is None or workout.plan_id != plan.id:
         raise plan_service.WorkoutNotFoundError
-    if workout.id in queue.started:
+    if workout.id in queue.started and not live:
         raise plan_service.SessionInProgressError
     answers = PlanAnswers.from_json(plan.generated_from)
     library = await plan_service.exercise_library(session)
@@ -127,7 +131,9 @@ async def _open(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID
         await plan_service.rungs_of(session, user_id),
         await plan_service.excluded_of(session, user_id),
     )
-    return _Open(
+    if live and (queue.upcoming is None or queue.upcoming.id != workout.id):
+        raise plan_service.NotNextWorkoutError
+    return Opened(
         plan,
         workout,
         answers,
@@ -141,10 +147,10 @@ async def _open(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID
 # --- numbers: what the plan holds, and what they see ----------------------------------------
 
 
-def _seen(
+def seen_as(
     planned: PlannedExercise,
     exercise: Exercise,
-    now: _Open,
+    now: Opened,
     showing: plan_service.Showing,
 ) -> PlannedExerciseRead:
     """What the app would show for these planned numbers, their progress on top."""
@@ -168,6 +174,7 @@ def _seen(
         swapped_out=False,
         typed=planned.typed,
         own_pick=planned.own_pick,
+        added=False,
     )
     return plan_service.exercise_read(row, now.workout, showing)
 
@@ -179,7 +186,7 @@ def _numbers(e: EditItem | PlannedExerciseRead | PlannedExercise) -> _Numbers:
     return e.sets, e.reps_min, e.reps_max, e.seconds
 
 
-def _suggested(now: _Open, exercise: Exercise) -> PlannedExercise:
+def suggested(now: Opened, exercise: Exercise) -> PlannedExercise:
     """The plan's numbers for an exercise they add. In a circuit it joins the rounds."""
     planned = sessions.suggest(now.answers, exercise, now.workout.recovery)
     if now.circuit and now.main:
@@ -201,7 +208,7 @@ def _line(
     item: EditItem,
     row: PlannedWorkoutExercise | None,
     exercise: Exercise,
-    now: _Open,
+    now: Opened,
     showing: plan_service.Showing,
 ) -> _Line:
     """Untouched numbers keep following their progress. Another number of sets moves the
@@ -209,11 +216,11 @@ def _line(
     if row is not None and row.exercise_id == exercise.id:
         planned = plan_service.as_planned(row)
     else:
-        planned = _suggested(now, exercise)
+        planned = suggested(now, exercise)
         if row is not None:
             planned = replace(planned, group=row.group_number)
     planned = replace(planned, rest_seconds=item.rest_seconds)
-    seen = _seen(planned, exercise, now, showing)
+    seen = seen_as(planned, exercise, now, showing)
     typed = replace(
         planned,
         sets=item.sets,
@@ -225,12 +232,12 @@ def _line(
         return _Line(exercise, planned, typed, planned.typed)
     if _numbers(seen)[1:] == _numbers(item)[1:]:
         shifted = replace(planned, sets=planned.sets + item.sets - seen.sets)
-        if shifted.sets >= 1 and _seen(shifted, exercise, now, showing).sets == item.sets:
+        if shifted.sets >= 1 and seen_as(shifted, exercise, now, showing).sets == item.sets:
             return _Line(exercise, shifted, typed, planned.typed)
     return _Line(exercise, replace(typed, typed=True), typed, True)
 
 
-def _lines(now: _Open, items: Sequence[EditItem], showing: plan_service.Showing) -> list[_Line]:
+def _lines(now: Opened, items: Sequence[EditItem], showing: plan_service.Showing) -> list[_Line]:
     """Raises EditNotPossibleError with the reason, in words for the screen."""
     rows = {row.id: row for row in now.main}
     by_id = {e.id: e for e in now.library}
@@ -266,7 +273,7 @@ def _lines(now: _Open, items: Sequence[EditItem], showing: plan_service.Showing)
     return lines
 
 
-def _as_workout(now: _Open, seen: bool, showing: plan_service.Showing) -> Workout:
+def _as_workout(now: Opened, seen: bool, showing: plan_service.Showing) -> Workout:
     """The workout as saved. `seen`: with the numbers the app shows."""
     w = now.workout
     main = []
@@ -295,7 +302,7 @@ def _as_workout(now: _Open, seen: bool, showing: plan_service.Showing) -> Workou
 
 
 def _built(
-    now: _Open, lines: Sequence[_Line], showing: plan_service.Showing
+    now: Opened, lines: Sequence[_Line], showing: plan_service.Showing
 ) -> tuple[Workout, Workout]:
     """The changed workout: (as planned, to save; as they typed it, for the minutes)."""
     fmt = now.workout.format
@@ -314,24 +321,25 @@ def _built(
 # --- the edit screen ------------------------------------------------------------------------
 
 
-async def _showing(session: AsyncSession, now: _Open) -> plan_service.Showing:
+async def showing_of(session: AsyncSession, now: Opened) -> plan_service.Showing:
     allowed = rules.choosable(now.answers, now.library, now.picker.excluded)
     ids = [e.id for e in now.library if e.slug in allowed]
     return await plan_service.showing_for(session, now.workout, now.comeback, also=ids)
 
 
-def _choices(now: _Open, showing: plan_service.Showing) -> list[EditChoice]:
+def choices_of(now: Opened, showing: plan_service.Showing) -> list[EditChoice]:
     allowed = rules.choosable(now.answers, now.library, now.picker.excluded)
     found = []
     for exercise in now.library:
         if exercise.slug not in allowed:
             continue
-        planned = _suggested(now, exercise)
-        seen = _seen(planned, exercise, now, showing)
+        planned = suggested(now, exercise)
+        seen = seen_as(planned, exercise, now, showing)
         found.append(
             EditChoice(
                 exercise=ExerciseRef.model_validate(exercise),
                 muscle=exercise.primary_muscle,
+                heads=[MuscleHead(head) for head in exercise.targets],
                 movement=exercise.movement_slot,
                 is_timed=exercise.is_timed,
                 hard=rules.is_hard(now.answers, exercise),
@@ -356,11 +364,26 @@ def _choices(now: _Open, showing: plan_service.Showing) -> list[EditChoice]:
     )
 
 
+def trains(now: Opened) -> list[EditTrains]:
+    """What each exercise in the main block trains: the picker offers the same muscles first,
+    also for one that isn't in `choices` (it hurt, or their kit changed)."""
+    return [
+        EditTrains(
+            exercise_id=row.exercise_id,
+            muscle=row.exercise.primary_muscle,
+            heads=[MuscleHead(head) for head in row.exercise.targets],
+            movement=row.exercise.movement_slot,
+        )
+        for row in now.main
+        if not row.swapped_out
+    ]
+
+
 async def read(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID) -> WorkoutEditRead:
-    now = await _open(session, user_id, workout_id)
+    now = await open_workout(session, user_id, workout_id)
     why_not = now.why_not()
     why_not_keep = now.why_not_keep()
-    choices = [] if why_not else _choices(now, await _showing(session, now))
+    choices = [] if why_not else choices_of(now, await showing_of(session, now))
     return WorkoutEditRead(
         can_edit=why_not is None,
         why_not=why_not,
@@ -371,6 +394,7 @@ async def read(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID)
         edited=now.workout.edited,
         kept=now.day in now.kept,
         circuit=now.circuit,
+        trains=trains(now),
         choices=choices,
     )
 
@@ -379,10 +403,10 @@ async def check(
     session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID, items: Sequence[EditItem]
 ) -> EditCheckRead:
     """The minutes and friendly notes for what's on the screen. Saves nothing."""
-    now = await _open(session, user_id, workout_id)
+    now = await open_workout(session, user_id, workout_id)
     if now.why_not() is not None:
         raise NotEditableError
-    showing = await _showing(session, now)
+    showing = await showing_of(session, now)
     _, typed = _built(now, _lines(now, items, showing), showing)
     # Measured the same way, with the sets their progress added: those are no change of theirs.
     seen = _as_workout(now, True, showing)
@@ -410,7 +434,7 @@ async def save(
     *,
     every_week: bool,
 ) -> WorkoutDetail:
-    now = await _open(session, user_id, workout_id)
+    now = await open_workout(session, user_id, workout_id)
     if now.why_not() is not None:
         raise NotEditableError
     if every_week:
@@ -418,11 +442,12 @@ async def save(
             raise ProNeededError
         if now.why_not_keep() is not None:
             raise CantKeepError
-    showing = await _showing(session, now)
+    showing = await showing_of(session, now)
     lines = _lines(now, items, showing)
     if every_week:
         await _keep(session, user_id, now, lines)
     else:
+        await customizing.use(session, user_id, now.workout)
         planned, _ = _built(now, lines, showing)
         await plan_service.set_exercises(
             session, now.workout, planned, {e.slug: e.id for e in now.library}
@@ -436,7 +461,7 @@ async def save(
 
 
 async def _keep(
-    session: AsyncSession, user_id: uuid.UUID, now: _Open, lines: Sequence[_Line]
+    session: AsyncSession, user_id: uuid.UUID, now: Opened, lines: Sequence[_Line]
 ) -> None:
     """Save it for the day and rebuild the workouts still to do. Where they set the numbers
     themselves, those are the new start: the extra or missing set, the rep nudge and the
@@ -464,11 +489,12 @@ async def _keep(
 async def undo(session: AsyncSession, user_id: uuid.UUID, workout_id: uuid.UUID) -> WorkoutDetail:
     """One step back: this workout's own change if it has one, else the way this day is kept
     every week. (Kept days wait on the profile when Pro ends: those are never touched.)"""
-    now = await _open(session, user_id, workout_id)
+    now = await open_workout(session, user_id, workout_id)
     if now.workout.status != WorkoutStatus.PENDING:
         raise NotEditableError
     if now.workout.edited:
         now.workout.edited = False
+        now.workout.free_change_at = None  # not used after all (ADR 0061)
     elif now.day in now.kept:
         profile = await session.get(Profile, user_id)
         assert profile is not None

@@ -1,4 +1,5 @@
-"""Changing a workout yourself (ADR 0057): one workout free, every week with Lock In Pro."""
+"""Changing a workout yourself (ADR 0057): one workout a month free (ADR 0061), any workout and
+every week with Lock In Pro."""
 
 import uuid
 from collections.abc import AsyncIterator
@@ -13,6 +14,7 @@ from lock_in_mode_api.api.errors import (
     ProRequired,
     SessionInProgress,
 )
+from lock_in_mode_api.api.v1.live_change import used_up
 from lock_in_mode_api.schemas.plan import WorkoutDetail
 from lock_in_mode_api.schemas.workout_edit import (
     EditCheck,
@@ -20,6 +22,7 @@ from lock_in_mode_api.schemas.workout_edit import (
     WorkoutEdit,
     WorkoutEditRead,
 )
+from lock_in_mode_api.services import customizing
 from lock_in_mode_api.services import plans as plan_service
 from lock_in_mode_api.services import workout_edit as edit_service
 
@@ -34,7 +37,7 @@ async def _errors() -> AsyncIterator[None]:
         raise NotFound("No workout with this id in your current block") from exc
     except plan_service.SessionInProgressError as exc:
         raise SessionInProgress(
-            "This workout is started: swap or add sets while you train"
+            "This workout is started: change it while you train, under More"
         ) from exc
     except edit_service.NotEditableError as exc:
         raise EditNotPossible("This workout can't be changed") from exc
@@ -42,6 +45,8 @@ async def _errors() -> AsyncIterator[None]:
         raise EditNotPossible("This one can only be changed for this workout") from exc
     except edit_service.EditNotPossibleError as exc:
         raise EditNotPossible(str(exc)) from exc
+    except customizing.FreeChangeUsedError as exc:
+        raise used_up(exc) from exc
     except edit_service.ProNeededError as exc:
         raise ProRequired("Keeping it for every week needs Lock In Pro") from exc
 
@@ -69,10 +74,10 @@ async def check_edit(
 async def save_edit(
     user: CurrentUser, workout_id: uuid.UUID, body: WorkoutEdit, session: DbSession
 ) -> WorkoutDetail:
-    """Change the main block of a workout still to do. Free for this workout; with
-    `every_week` it's kept for this day in every week and block (403 `pro_required` when
-    free). Warm-up, cool-down and minutes follow. 409 `edit_not_possible` says what doesn't
-    work."""
+    """Change the main block of a workout still to do. A free account changes one workout a
+    month (409 `free_change_used`); with `every_week` it's kept for this day in every week and
+    block (403 `pro_required` when free). Warm-up, cool-down and minutes follow. 409
+    `edit_not_possible` says what doesn't work."""
     async with _errors():
         return await edit_service.save(
             session, user.id, workout_id, body.exercises, every_week=body.every_week

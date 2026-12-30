@@ -50,16 +50,16 @@ def replacement(
 ) -> ExerciseInfo | None:
     """The best stand-in for an exercise that hurt. None: nothing safe is left.
 
-    Same or easier first (it just hurt), then right for this user's level or rung, then
-    the same main muscle, then the closest difficulty, then the plan's own preference.
+    Same or easier first (it just hurt), then the same main muscle, then right for this
+    user's level or rung, then the closest difficulty, then the plan's own preference.
     `only`: the moves that can do this job at all (a long cardio day, ADR 0058).
     """
     return min(
         _options(picker, painful, used, only),
         key=lambda c: (
             c.difficulty > painful.difficulty,
-            picker.misfit(c) > 0,
             c.primary_muscle != painful.primary_muscle,
+            picker.misfit(c) > 0,
             abs(c.difficulty - painful.difficulty),
             *_plan_order(picker, c),
         ),
@@ -75,8 +75,13 @@ def another(
 ) -> ExerciseInfo | None:
     """ "Show another": the next option after the current one, in a fixed order, so tapping
     again walks through every option instead of bouncing between two. None: no other.
+
+    The same main muscle for as long as there is one (ADR 0061): a glute day's hinge never
+    turns into a back exercise while another glute move is free.
     """
     options = _options(picker, current, used, only)
+    same = [c for c in options if c.primary_muscle == current.primary_muscle]
+    options = same or options
     if not options:
         return None
     ordered = sorted([*options, current], key=lambda c: _plan_order(picker, c))

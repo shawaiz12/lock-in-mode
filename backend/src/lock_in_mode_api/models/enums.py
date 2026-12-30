@@ -216,6 +216,7 @@ class EventName(StrEnum):
     SPLIT_CHANGED = "split_changed"  # ADR 0047: a ready-made split picked, or their own saved
     WEEK_FITTED = "week_fitted"  # ADR 0055: {workouts, split, done} one week changed
     WORKOUT_EDITED = "workout_edited"  # ADR 0057: {day, every_week, exercises}
+    WORKOUT_CHANGED_LIVE = "workout_changed_live"  # ADR 0061: {what: replaced | added}
     FINISHERS_SET = "finishers_set"  # ADR 0050: {days: {day key: move}} their finishers
 
 

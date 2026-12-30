@@ -498,6 +498,7 @@ def exercise_read(
         skill_track=row.skill_track,
         is_burnout=row.is_burnout,
         swapped_out=row.swapped_out,
+        added=row.added,
         weight_kg=weight,
         last=previous,
     )

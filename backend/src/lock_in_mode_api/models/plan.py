@@ -133,6 +133,9 @@ class PlannedWorkout(Base):
     built_as: Mapped[int | None] = mapped_column(SmallInteger)
     # They changed this one workout themselves (ADR 0057): rebuilding the block leaves it.
     edited: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # When this workout used the month's free change (ADR 0061). NULL: changed with Pro, or
+    # not at all.
+    free_change_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     plan: Mapped[Plan] = relationship(back_populates="workouts", lazy="raise")
     exercises: Mapped[list["PlannedWorkoutExercise"]] = relationship(
@@ -196,6 +199,9 @@ class PlannedWorkoutExercise(Base):
     # well in it never swaps it for a harder one.
     typed: Mapped[bool] = mapped_column(default=False, server_default=false())
     own_pick: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Added while they trained (ADR 0061): in their history like the rest, but the workout
+    # never asked for it, so it pays no XP and leaving it out costs none.
+    added: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     workout: Mapped[PlannedWorkout] = relationship(back_populates="exercises", lazy="raise")
     exercise: Mapped[Exercise] = relationship(lazy="raise")

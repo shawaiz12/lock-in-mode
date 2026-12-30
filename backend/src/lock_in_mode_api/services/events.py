@@ -312,6 +312,13 @@ async def finishers_set(session: AsyncSession, user_id: uuid.UUID, days: dict[st
     await _record(session, user_id, EventName.FINISHERS_SET, {"days": days})
 
 
+async def workout_changed_live(
+    session: AsyncSession, user_id: uuid.UUID, *, what: Literal["replaced", "added"]
+) -> None:
+    """They picked another exercise or added one while training (ADR 0061)."""
+    await _record(session, user_id, EventName.WORKOUT_CHANGED_LIVE, {"what": what})
+
+
 async def workout_edited(
     session: AsyncSession, user_id: uuid.UUID, *, day: str, every_week: bool, exercises: int
 ) -> None:
