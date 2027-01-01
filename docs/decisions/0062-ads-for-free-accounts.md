@@ -49,7 +49,7 @@ above PG. The privacy policy says all of it.
   `GET /me/customizing` gains `free_used` and `videos_left`.
 - App: `react-native-google-mobile-ads`; `src/api/ads.ts` is the only file that knows it.
   `state/ads.ts` (when), `ui/ad-card.tsx`, `ui/change-gate.tsx` (the video).
-- `app.json` holds Google's sample AdMob app id until ours exists: without any id the app would
+- `app.json` holds our AdMob app id (since 2027-01-01): without any id the app would
   crash at start. Real units need our own id there, and a new build.
 
 ## Not done
