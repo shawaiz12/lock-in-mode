@@ -6,7 +6,8 @@ import { render, screen } from '@testing-library/react-native';
 
 import { ART } from '@/features/buddy/art';
 import { ART_BAND, BANDS, EFFECT_LAYER, TEES } from '@/features/buddy/look';
-import type { ArtNode } from '@/features/buddy/types';
+import type { Part } from '@/features/buddy/types';
+import { eachNode } from '@/test/art';
 import { BuddyFigure } from '@/ui/buddy';
 
 /** Shapes drawn in `colour` (react-native-svg passes colours on as ARGB numbers). */
@@ -19,13 +20,9 @@ function painted(colour: string): number {
 /** How many shapes the drawing paints `colour` inside effect layers. */
 function inEffects(name: string, colour: string): number {
   let count = 0;
-  const walk = (node: ArtNode, effect: boolean) => {
-    const layer = node[1].layer;
-    const here = effect || (typeof layer === 'string' && EFFECT_LAYER.test(layer));
-    if (here && (node[1].fill === colour || node[1].stroke === colour)) count += 1;
-    node[2]?.forEach((child) => walk(child, here));
-  };
-  ART[name]!().tree.forEach((node) => walk(node, false));
+  eachNode(ART[name]!().parts, ([, props], layers) => {
+    if (layers.some((l) => EFFECT_LAYER.test(l)) && (props.fill === colour || props.stroke === colour)) count += 1;
+  });
   return count;
 }
 
@@ -47,4 +44,16 @@ test('the usual look draws the art exactly as exported', async () => {
   expect(usual).toBeGreaterThan(0);
   expect(painted(TEES.navy.main)).toBeGreaterThan(0);
   expect(painted(TEES.orange.main)).toBeLessThan(usual);
+});
+
+test('on dark screens: a cream border round the ink outline, and nothing else drawn twice', async () => {
+  const pictures = () => JSON.stringify(screen.toJSON()).split('"type":"RNSVGSvgView').length - 1;
+  const drawn = (parts: Part[], outline: boolean): number =>
+    parts.reduce((n, p) => n + ('draw' in p ? Number(!outline || p.outline === true) : drawn(p.parts, outline)), 0);
+  const { parts } = ART['him-slim-ready']!();
+  await render(<BuddyFigure art="him-slim-ready" width={100} />);
+  expect(pictures()).toBe(drawn(parts, false));
+  await render(<BuddyFigure art="him-slim-ready" width={100} sticker />);
+  expect(drawn(parts, true)).toBeGreaterThan(3);
+  expect(pictures()).toBe(drawn(parts, false) + drawn(parts, true));
 });

@@ -2,8 +2,8 @@
 import type { Week } from '@/api/endpoints';
 
 import { ART } from './art';
-import { matrix, sample } from './motion';
-import type { ArtNode, Pose } from './types';
+import { curve, sample } from './motion';
+import type { ArtNode, Part, Pose } from './types';
 import {
   artKey,
   bodyFor,
@@ -42,14 +42,39 @@ describe('motion: the same numbers as the rig (art/character/chibi_anim.py sampl
     close(sample(ready.layers.head!, 0.05), [0, -0.042249, -0.033799, 1, 1, 1]);
   });
 
-  it('turns around the pivot: the pivot itself never moves', () => {
-    const [a, b, c, d, e, f] = matrix([0, 0, 37, 1.2, 0.8, 1], 150, 172);
-    expect(a * 150 + c * 172 + e).toBeCloseTo(150, 6);
-    expect(b * 150 + d * 172 + f).toBeCloseTo(172, 6);
+  // What the phone's animation engine makes of a curve: straight lines between the points.
+  const play = ({ at, poses }: ReturnType<typeof curve>, clock: number): Pose => {
+    const next = Math.max(1, at.findIndex((m) => m >= clock));
+    const [from, to] = [at[next - 1] as number, at[next] as number];
+    const k = (clock - from) / (to - from);
+    return poses[next - 1]!.map((v, i) => v + ((poses[next]![i] as number) - v) * k) as Pose;
+  };
+  const furthest = (a: Pose, b: Pose, swing: number[]) =>
+    Math.max(...a.map((v, i) => (swing[i] ? Math.abs(v - (b[i] as number)) / (swing[i] as number) : Math.abs(v - (b[i] as number)))));
+  const swingOf = (poses: number[][]) => [0, 1, 2, 3, 4, 5].map((i) => Math.max(...poses.map((p) => p[i]!)) - Math.min(...poses.map((p) => p[i]!)));
+
+  it('the curves the phone plays are the keyframes, in every drawing (within 1% of the move)', () => {
+    for (const [name, load] of Object.entries(ART)) {
+      const art = load();
+      const length = Math.max(...Object.values(art.layers).map(([dur, delay]) => dur + delay));
+      for (const [layer, track] of Object.entries(art.layers)) {
+        const [dur, delay, frames] = track;
+        const made = curve(track, art.once ? length : undefined);
+        const rising = made.at.every((m, i) => i === 0 || m > made.at[i - 1]!);
+        expect({ name, layer, rising, from: made.at[0], to: made.at.at(-1) }).toEqual({ name, layer, rising: true, from: 0, to: 1 });
+        const swing = swingOf(frames.map((f) => f.slice(1)));
+        for (let i = 1; i < 60; i += 1) {
+          const t = (i / 60) * (art.once ? length : dur) + 0.0007;
+          const want = !art.once || (t > delay && t < delay + dur) ? sample(track, t) : (frames[t <= delay ? 0 : frames.length - 1]!.slice(1) as Pose);
+          expect({ name, layer, t, off: furthest(play(made, t / (art.once ? length : dur)), want, swing) < 0.011 }).toEqual({ name, layer, t, off: true });
+        }
+      }
+    }
   });
 
-  it('no pose is the identity', () => {
-    close(matrix([0, 0, 0, 1, 1, 1], 40, 90), [1, 0, 0, 1, 0, 0]);
+  it('a one-shot waits on its first frame and stays on its last', () => {
+    const made = curve([1, 0.5, [[0, 5, 0, 0, 1, 1, 1], [100, 9, 0, 0, 1, 1, 1]]], 2);
+    expect([0, 0.2, 0.25, 0.75, 0.9, 1].map((m) => play(made, m)[0])).toEqual([5, 5, 5, 9, 9, 9]);
   });
 });
 
@@ -69,17 +94,28 @@ describe('the exported drawings', () => {
   it.each(names)('%s: every layer has keyframes and a still pose; only drawable tags', (name) => {
     const art = ART[name]!();
     const seen = new Set<string>();
-    const walk = (node: ArtNode) => {
+    let pictures = 0;
+    const shapes = (node: ArtNode) => {
       expect(['g', 'path', 'circle', 'ellipse', 'rect', 'mask']).toContain(node[0]);
-      const layer = node[1].layer;
-      if (typeof layer === 'string') {
-        seen.add(layer);
-        expect(typeof node[1].ox).toBe('number');
-        expect(typeof node[1].oy).toBe('number');
-      }
-      node[2]?.forEach(walk);
+      expect(node[1].layer).toBeUndefined(); // nothing inside a picture moves (ADR 0064)
+      node[2]?.forEach(shapes);
     };
-    art.tree.forEach(walk);
+    const walk = (part: Part) => {
+      if ('draw' in part) {
+        pictures += 1;
+        part.draw.forEach(shapes);
+        const [, , w, h] = part.box;
+        // Each is a bitmap on the phone: none may be much bigger than the drawing.
+        expect(w * h).toBeLessThan(2.6 * 280 * 400);
+        return;
+      }
+      if (part.layer) seen.add(part.layer);
+      else expect(part.pose).toHaveLength(6);
+      expect([typeof part.ox, typeof part.oy]).toEqual(['number', 'number']);
+      part.parts.forEach(walk);
+    };
+    art.parts.forEach(walk);
+    expect(pictures).toBeLessThan(/-(ready|kept|asleep)$/.test(name) ? 40 : 80);
     expect(seen.size).toBeGreaterThan(3);
     for (const layer of seen) {
       expect(art.layers[layer]).toBeDefined();

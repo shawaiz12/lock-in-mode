@@ -14,7 +14,7 @@
  * reason to open the app on a rest day. Gold means rewards only (streak, XP, bests).
  */
 import { useQuery } from '@tanstack/react-query';
-import { type Href, router } from 'expo-router';
+import { type Href, router, useIsFocused } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
@@ -75,6 +75,10 @@ function saveError(error: unknown): string {
     : describeError(error);
 }
 
+/** The HUD is one line high: big letters in the phone's settings grow it only this much.
+ * (Screen readers read it whole.) */
+const BIGGEST = 1.2;
+
 // --- the HUD -----------------------------------------------------------------------------
 
 /** Level, XP bar, streak, settings: the game's status line at the top of Home. */
@@ -83,7 +87,7 @@ export function Hud() {
   const palette = usePalette();
   const xp = useQuery({ queryKey: keys.xp, queryFn: getXp });
   const week = useQuery({ queryKey: keys.week, queryFn: getWeek });
-  const [title, amount] = xp.data ? levelParts(xp.data) : ['Lock In level', ''];
+  const [title, amount] = xp.data ? levelParts(xp.data) : ['Level', ''];
   return (
     <View style={styles.hud}>
       <View style={styles.levelBadge}>
@@ -95,8 +99,12 @@ export function Hud() {
         accessibilityLabel={xp.data ? levelLine(xp.data) : 'Lock In level'}
       >
         <View style={styles.hudLine}>
-          <Text style={styles.hudTitle}>{title}</Text>
-          <Text style={styles.hudAmount}>{amount}</Text>
+          <Text style={styles.hudTitle} numberOfLines={1} maxFontSizeMultiplier={BIGGEST}>
+            {title}
+          </Text>
+          <Text style={styles.hudAmount} numberOfLines={1} maxFontSizeMultiplier={BIGGEST}>
+            {amount}
+          </Text>
         </View>
         <ProgressBar value={xp.data ? levelShare(xp.data) : 0} tone="gold" />
       </View>
@@ -142,6 +150,7 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
   const buddy = useBuddy();
   const shown: Week | undefined = week.data ? { ...week.data, done: week.data.done + waiting } : undefined;
   const w = palette.world;
+  const onTop = useIsFocused();
   const extra = shown ? (freezeLine(shown) ?? lastWeekLine(shown)) : null;
   // The buddy (ADR 0038). Switched off on the server, or not loaded and nothing saved:
   // the stand-in figure, as before.
@@ -159,7 +168,7 @@ export function WorldCard({ waiting = 0 }: { waiting?: number }) {
         accessibilityHint="Change the look"
         onPress={() => setDressing(true)}
       >
-        <BuddyFigure art={artKey(b.buddy, b, mood)} width={FIGURE} sticker={palette.dark} look={b.look} />
+        <BuddyFigure art={artKey(b.buddy, b, mood)} width={FIGURE} sticker={palette.dark} look={b.look} paused={!onTop} />
       </Pressable>
     );
   } else if (!b && !buddy.isPending) {
@@ -532,8 +541,8 @@ const useStyles = makeStyles((p) => ({
     justifyContent: 'center',
   },
   levelNumber: { fontFamily: font.heavy, color: p.onButton, fontSize: 18 },
-  hudLine: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 },
-  hudTitle: { fontFamily: font.bold, color: p.text, fontSize: 12 },
+  hudLine: { flexDirection: 'row', justifyContent: 'space-between', gap: 6, marginBottom: 5 },
+  hudTitle: { flexShrink: 1, fontFamily: font.bold, color: p.text, fontSize: 12 },
   hudAmount: { fontFamily: font.bold, color: p.muted, fontSize: 12 },
   streakChip: {
     flexDirection: 'row',
@@ -632,7 +641,7 @@ export function Tiles({ waiting = 0 }: { waiting?: number }) {
   const styles = useStyles();
   return (
     <View style={styles.tiles}>
-      <Spot name="week" grow={1.4}>
+      <Spot name="week" grow={1.7}>
         <WeekTile waiting={waiting} />
       </Spot>
       <BestsTile />

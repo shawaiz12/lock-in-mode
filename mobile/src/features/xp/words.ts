@@ -36,9 +36,10 @@ export function levelShare(level: XpLevel): number {
 
 export const CAPPED_LINE = 'Rest counts too: you’ve done your week.';
 
-/** The HUD's two parts of `levelLine`: "Lock In level 7" and "320 / 1,000 XP". */
+/** The HUD's two parts, short enough for one line on a narrow phone: "Level 7" and
+ * "320 / 1,000 XP". Screen readers get the whole `levelLine`. */
 export function levelParts(level: XpLevel): [string, string] {
-  return [`Lock In level ${level.level}`, `${thousands(level.xp_into)} / ${thousands(level.xp_needed)} XP`];
+  return [`Level ${level.level}`, `${thousands(level.xp_into)} / ${thousands(level.xp_needed)} XP`];
 }
 
 /** "1 new best" / "9 new bests", for the tile's small line. */

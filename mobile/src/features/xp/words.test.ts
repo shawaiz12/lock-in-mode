@@ -22,8 +22,8 @@ it('each XP item says what it was for', () => {
 describe('the HUD and the bests tile (ADR 0036)', () => {
   it('splits the level line in two, the same numbers', () => {
     const level = { total: 1320, level: 7, xp_into: 320, xp_needed: 1000 };
-    expect(levelParts(level)).toEqual(['Lock In level 7', '320 / 1,000 XP']);
-    expect(levelParts(level).join(' · ')).toBe(levelLine(level));
+    expect(levelParts(level)).toEqual(['Level 7', '320 / 1,000 XP']);
+    expect(`Lock In ${levelParts(level).join(' · ').toLowerCase()}`).toBe(levelLine(level).replace('XP', 'xp'));
   });
 
   it('says best or bests', () => {

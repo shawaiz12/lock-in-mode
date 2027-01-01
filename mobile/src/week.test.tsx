@@ -486,7 +486,7 @@ const LEVEL = (level: number, into: number, needed: number) => ({
 it('Home’s HUD shows the Lock In level and the streak', async () => {
   await renderRouter('./src/app');
   expect(await findLabel('Lock In level 7 · 320 / 1,000 XP')).toBeOnTheScreen();
-  expect(screen.getByText('Lock In level 7')).toBeOnTheScreen();
+  expect(screen.getByText('Level 7')).toBeOnTheScreen();
   expect(screen.getByText('320 / 1,000 XP')).toBeOnTheScreen();
   expect(screen.getByLabelText('2-week streak')).toBeOnTheScreen();
 });

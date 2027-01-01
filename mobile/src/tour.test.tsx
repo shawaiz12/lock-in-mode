@@ -5,6 +5,7 @@
  */
 import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import type { Buddy, Plan, Profile, Week, WorkoutDetail } from '@/api/endpoints';
 import * as endpoints from '@/api/endpoints';
@@ -160,6 +161,24 @@ it('someone new sees four things on Home, once', async () => {
   await wait(600);
   expect(ring()).toBeNull();
   expect(seen()).toEqual(['home']);
+});
+
+it('the bubble is whole on the screen, whatever its height: its buttons are the way on', async () => {
+  await renderRouter('./src/app');
+  await find('Your week');
+  const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 360, height } } });
+  const bubble = () => screen.getByTestId('tour-bubble', { includeHiddenElements: true });
+  const style = () => StyleSheet.flatten(bubble().props.style) as { top: number; opacity?: number; maxHeight?: number };
+  await fireEvent(bubble().parent!, 'layout', layout(740));
+  expect(style().opacity).toBe(0); // measured first, unseen
+  // The week is at 300 to 380 here (the fake measure above).
+  for (const height of [200, 314, 520, 690]) {
+    await fireEvent(bubble(), 'layout', layout(height));
+    expect(style().opacity).toBeUndefined();
+    expect(style().top).toBeGreaterThanOrEqual(12);
+    expect(style().top + height).toBeLessThanOrEqual(740 - 12);
+  }
+  expect(style().maxHeight).toBeLessThanOrEqual(740 - 24); // huge letters: the words scroll
 });
 
 it('one tap skips it for good', async () => {

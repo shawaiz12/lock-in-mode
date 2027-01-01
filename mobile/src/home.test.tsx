@@ -9,6 +9,7 @@
  */
 import { notifyManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { Animated } from 'react-native';
 
 import { auth } from '@/api/client';
 import type { Buddy, Me, Muscles, Plan, Profile, Week } from '@/api/endpoints';
@@ -274,6 +275,18 @@ it('Home: a kept week gets the mug; a missed one, a calm rest (never sad, never 
   await renderRouter('./src/app');
   expect(await findLabel('Mr. Locked-In, enjoying a hot drink')).toBeOnTheScreen();
   expect(screen.getByText('This week counts!')).toBeOnTheScreen();
+});
+
+it('the buddy stops moving behind another screen: there it only costs battery (ADR 0064)', async () => {
+  const play = jest.spyOn(Animated, 'loop');
+  await renderRouter('./src/app');
+  await findLabel(/^Mr\. Locked-In/);
+  expect(play).toHaveBeenCalled();
+  const plays = play.mock.results.map((r) => jest.spyOn(r.value as Animated.CompositeAnimation, 'stop'));
+  await fireEvent.press(screen.getByLabelText('Settings'));
+  await find('Settings');
+  for (const one of plays) expect(one).toHaveBeenCalled();
+  play.mockRestore();
 });
 
 it('Home: after a missed week, the buddy rests until the next workout', async () => {

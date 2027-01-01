@@ -1,6 +1,5 @@
 /**
- * The buddy (ADR 0038): Mr. or Ms. Locked-In, drawn from the rig's exported data and moved
- * with Reanimated.
+ * The buddy (ADR 0038): Mr. or Ms. Locked-In, drawn from the rig's exported data.
  *
  *   BuddyFigure   one drawing (e.g. "her-athletic-kept"), every layer on its keyframes;
  *                 one-shots (ADR 0039: nod, fist pump, level-up, new stage, comeback) play
@@ -11,29 +10,23 @@
  *   BuddySheet    Settings: switch buddy (the stage stays: the progress is the user's)
  *   useBuddy      GET /me/buddy;  usePickBuddy  PUT /me/buddy
  *
- * How it moves: one clock (seconds since the figure appeared) runs on the UI thread; each
- * layer reads it and works out its own pose (features/buddy/motion.ts), so React never
- * re-renders the drawing while it plays. "Reduce motion" on the phone shows the still pose.
- * .NET/Unity: the drawing is the prefab, each layer an Animator bone with its own curve.
+ * How it moves (ADR 0064): the drawing comes cut into parts. Each part is painted ONCE, and
+ * the phone's own animation engine then moves the finished pictures: no painting and no
+ * JavaScript while it plays. (As one drawing, Android painted all ~450 shapes again for every
+ * frame, and the whole app lagged.) "Reduce motion" on the phone shows the still pose.
+ * .NET/Unity: each part is a sprite on a bone, not a mesh rebuilt in every Update().
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memo, type ReactNode, useEffect, useMemo } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
-import Animated, {
-  type SharedValue,
-  useAnimatedProps,
-  useFrameCallback,
-  useReducedMotion,
-  useSharedValue,
-} from 'react-native-reanimated';
-import Svg, { Circle, Ellipse, G, type GProps, Mask, Path, Rect } from 'react-native-svg';
+import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Circle, Ellipse, G, Mask, Path, Rect } from 'react-native-svg';
 
 import { type Buddy, type BuddyChoice, getBuddy, pickBuddy, type SessionResult } from '@/api/endpoints';
 import { describeError } from '@/api/problem';
 import { ART } from '@/features/buddy/art';
 import { EFFECT_LAYER, type Look, swapFor } from '@/features/buddy/look';
-import { matrix, sample } from '@/features/buddy/motion';
-import type { ArtNode, ArtProps, BuddyArt, Pose, Track } from '@/features/buddy/types';
+import type { ArtNode, ArtProps, BuddyArt, Draw, Group, Part, Pose } from '@/features/buddy/types';
 import {
   artKey,
   buddyName,
@@ -44,20 +37,10 @@ import {
 } from '@/features/buddy/words';
 import { useOnline } from '@/state/online';
 import { keys } from '@/state/startup';
+import { MovingPart, type Playing, usePlaying } from '@/ui/buddy-motion';
 import { Body, Choice, Heading, Sheet, TextButton } from '@/ui/kit';
 import { celebrate } from '@/ui/reveal';
 import { font, makeStyles, usePalette } from '@/ui/theme';
-
-/** Height ÷ width of a drawing, from its viewBox (full figures 280 × 400, the nod's crop square). */
-function ratioOf(viewBox: string): number {
-  const [, , w, h] = viewBox.split(' ').map(Number);
-  return w && h ? h / w : 400 / 280;
-}
-
-/** How long a one-shot runs: its longest layer. */
-function lengthOf(art: BuddyArt): number {
-  return Math.max(0, ...Object.values(art.layers).map(([dur, delay]) => dur + delay));
-}
 
 // --- data -------------------------------------------------------------------------------
 
@@ -75,18 +58,18 @@ export function usePickBuddy() {
 
 // --- the drawing ------------------------------------------------------------------------
 
-type GMatrixProps = GProps & { matrix?: number[]; transform?: string };
-const AnimatedG = Animated.createAnimatedComponent(G);
-const ON_WEB = Platform.OS === 'web';
-
-/** `paint`: draw this copy in one colour (the sticker border on dark, bible Sheet 7).
- * `once`: a one-shot, so each layer stops on its last frame instead of looping.
- * `swap`: the wardrobe's colours (ADR 0045), applied outside effect layers (`effect`). */
+/** What every part of one drawing needs. `scale`: phone units per drawing unit; `left`, `top`:
+ * where the drawing starts. `paint`: draw this copy in one colour (the sticker border on
+ * dark, bible Sheet 7). `swap`: the wardrobe's colours (ADR 0045), applied outside effect
+ * layers (`effect`). `playing`: what moves the layers; null stands still. */
 type Ctx = {
   art: BuddyArt;
-  clock: SharedValue<number>;
-  still: boolean;
-  once: boolean;
+  scale: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  playing: Playing | null;
   paint?: string;
   swap?: Record<string, string> | null;
   effect?: boolean;
@@ -95,51 +78,20 @@ type Ctx = {
 /** The cream sticker border on dark screens: the ink outline vanishes on black (Sheet 7). */
 const STICKER = '#FFF1D6';
 const STICKER_WIDTH = 20; // the outline's 6 plus 7 on each side, in drawing units
-const INK = '#3A2A20';
+const STICKER_ROOM = 8; // how much further out it reaches than the outline's box
 
-/** The outline pass: the top-level group that strokes every part in ink. */
-function isOutline(node: ArtNode): boolean {
-  return node[0] === 'g' && node[1].stroke === INK && node[1].strokeWidth === 6;
-}
+const isDraw = (part: Part): part is Draw => 'draw' in part;
 
-/** One layer: its children turn and move on its keyframes, around its pivot. */
-function Layer({
-  track,
-  rest,
-  ox,
-  oy,
-  ctx,
-  children,
-}: {
-  track: Track;
-  rest: Pose;
-  ox: number;
-  oy: number;
-  ctx: Ctx;
-  children: ReactNode;
-}) {
-  const { clock, still, once } = ctx;
-  const animatedProps = useAnimatedProps<GMatrixProps>(() => {
-    // A one-shot holds its last frame: just before the end, where the loop would wrap.
-    const t = once ? Math.min(clock.value, track[1] + track[0] - 0.0005) : clock.value;
-    const pose = still ? rest : sample(track, t);
-    const m = matrix(pose, ox, oy);
-    // react-native-svg's native group takes `matrix`; the web version reads `transform`.
-    return ON_WEB
-      ? { transform: `matrix(${m.join(' ')})`, opacity: pose[5] }
-      : { matrix: m, opacity: pose[5] };
-  });
-  return <AnimatedG animatedProps={animatedProps}>{children}</AnimatedG>;
+/** Is any of the ink outline in here? (The sticker border is the outline again, wider.) */
+function hasOutline(part: Part): boolean {
+  return isDraw(part) ? part.outline === true : part.parts.some(hasOutline);
 }
 
 const ELEMENTS = { g: G, path: Path, circle: Circle, ellipse: Ellipse, rect: Rect, mask: Mask } as const;
 
-const Node = memo(function Node({ node, ctx: given }: { node: ArtNode; ctx: Ctx }) {
-  let ctx = given;
+function Node({ node, ctx }: { node: ArtNode; ctx: Ctx }) {
   const [tag, props, children] = node;
-  const { layer, ox, oy, ...svgProps } = props as ArtProps & { layer?: string; ox?: number; oy?: number };
-  // An effect layer (sparkle, confetti, the mug …) keeps its colours under any look.
-  if (layer && !ctx.effect && EFFECT_LAYER.test(layer)) ctx = { ...ctx, effect: true };
+  const svgProps: ArtProps = { ...props };
   if (ctx.swap && !ctx.effect && !ctx.paint) {
     for (const key of ['fill', 'stroke'] as const) {
       const colour = svgProps[key];
@@ -153,38 +105,98 @@ const Node = memo(function Node({ node, ctx: given }: { node: ArtNode; ctx: Ctx 
       if (svgProps[key] !== undefined && svgProps[key] !== 'none') svgProps[key] = ctx.paint;
     }
     delete svgProps.mask;
-    if (isOutline(node)) svgProps.strokeWidth = STICKER_WIDTH;
+    if (svgProps.strokeWidth === 6) svgProps.strokeWidth = STICKER_WIDTH;
   }
   const Element = ELEMENTS[tag] as unknown as (p: Record<string, unknown>) => ReactNode;
-  const inner = (
+  return (
     <Element {...svgProps}>
       {children?.map((child, i) => (
         <Node key={i} node={child} ctx={ctx} />
       ))}
     </Element>
   );
-  const track = layer ? ctx.art.layers[layer] : undefined;
-  const pose = layer ? ctx.art.still[layer] : undefined;
-  if (track && pose) {
+}
+
+/** One small picture. Its edges sit on whole screen dots, or the phone would shift each
+ * picture by its own fraction of a dot and the parts wouldn't meet. */
+function Picture({ part, ctx }: { part: Draw; ctx: Ctx }) {
+  const room = ctx.paint ? STICKER_ROOM : 0;
+  const [x, y, w, h] = part.box;
+  const dots = PixelRatio.get();
+  const floor = (n: number) => Math.floor(n * dots) / dots;
+  const ceil = (n: number) => Math.ceil(n * dots) / dots;
+  const left = floor((x - room - ctx.left) * ctx.scale);
+  const top = floor((y - room - ctx.top) * ctx.scale);
+  const width = ceil((x + w + room - ctx.left) * ctx.scale) - left;
+  const height = ceil((y + h + room - ctx.top) * ctx.scale) - top;
+  const view = [left / ctx.scale + ctx.left, top / ctx.scale + ctx.top, width / ctx.scale, height / ctx.scale];
+  return (
+    <Svg
+      width={width}
+      height={height}
+      viewBox={view.join(' ')}
+      preserveAspectRatio="none"
+      style={{ position: 'absolute', left, top }}
+    >
+      {part.draw.map((node, i) => (
+        <Node key={i} node={node} ctx={ctx} />
+      ))}
+    </Svg>
+  );
+}
+
+/** Parts that move together, around their pivot. */
+function Moving({ group, ctx: given }: { group: Group; ctx: Ctx }) {
+  const { layer, ox, oy } = group;
+  // An effect layer (sparkle, confetti, the mug …) keeps its colours under any look.
+  const ctx = layer && !given.effect && EFFECT_LAYER.test(layer) ? { ...given, effect: true } : given;
+  const { art, scale, playing } = ctx;
+  const frame = {
+    position: 'absolute' as const,
+    left: 0,
+    top: 0,
+    width: ctx.width,
+    height: ctx.height,
+    transformOrigin: `${(ox - ctx.left) * scale}px ${(oy - ctx.top) * scale}px`,
+  };
+  const inside = <Parts parts={group.parts} ctx={ctx} />;
+  const track = layer ? art.layers[layer] : undefined;
+  if (track && playing) {
     return (
-      <Layer track={track} rest={pose} ox={Number(ox)} oy={Number(oy)} ctx={ctx}>
-        {inner}
-      </Layer>
+      <MovingPart art={art} track={track} playing={playing} scale={scale} frame={frame}>
+        {inside}
+      </MovingPart>
     );
   }
-  return inner;
+  const [x, y, turn, sx, sy, opacity]: Pose = group.pose ?? (layer ? art.still[layer] : undefined) ?? [0, 0, 0, 1, 1, 1];
+  const transform = [{ translateX: x * scale }, { translateY: y * scale }, { rotate: `${turn}deg` }, { scaleX: sx }, { scaleY: sy }];
+  return <View style={[frame, { opacity, transform }]}>{inside}</View>;
+}
+
+function Parts({ parts, ctx }: { parts: Part[]; ctx: Ctx }) {
+  return parts.map((part, i) => {
+    if (ctx.paint && !hasOutline(part)) return null;
+    return isDraw(part) ? <Picture key={i} part={part} ctx={ctx} /> : <Moving key={i} group={part} ctx={ctx} />;
+  });
+}
+
+const drawingStyles = StyleSheet.create({
+  // Nothing outside the drawing's frame shows (confetti on its way out, the nod's crop).
+  frame: { overflow: 'hidden' },
 });
 
 /** One buddy drawing at `width` (height follows). `art`: an exported name, e.g.
  * "him-slim-ready". Unknown names draw nothing rather than crash. `sticker`: the cream
  * border round the outline, for dark screens. `skippable`: a tap jumps a one-shot to its
- * end pose (bible: tap anywhere skips; nothing waits on it). */
-export function BuddyFigure({
+ * end pose (bible: tap anywhere skips; nothing waits on it). `paused`: nobody can see it
+ * now (another screen is on top). */
+export const BuddyFigure = memo(function BuddyFigure({
   art: name,
   width,
   label,
   sticker,
   skippable,
+  paused = false,
   look,
 }: {
   art: string;
@@ -192,51 +204,38 @@ export function BuddyFigure({
   label?: string;
   sticker?: boolean;
   skippable?: boolean;
+  paused?: boolean;
   /** The wardrobe's colours (ADR 0045); missing = the usual look. */
   look?: Look;
 }) {
   const art = useMemo(() => ART[name]?.(), [name]);
-  const swap = useMemo(() => swapFor(look), [look]);
   const reduce = useReducedMotion();
-  const clock = useSharedValue(0);
-  const skipped = useSharedValue(0);
-  const ticking = useFrameCallback((frame) => {
-    clock.value = (frame.timeSinceFirstFrame ?? 0) / 1000 + skipped.value;
-  }, !reduce);
-  const once = art?.once === true;
-  // A one-shot stops its clock once it's over: nothing keeps working on a still picture.
-  const length = art ? lengthOf(art) : 0;
-  useEffect(() => {
-    if (!once || reduce) return;
-    const timer = setTimeout(() => ticking.setActive(false), length * 1000 + 100);
-    return () => clearTimeout(timer);
-  }, [once, reduce, length, ticking]);
-  if (!art) return null;
-  const ctx: Ctx = { art, clock, still: reduce, once, swap };
-  const drawing = (
-    <Svg width={width} height={width * ratioOf(art.viewBox)} viewBox={art.viewBox}>
-      {sticker
-        ? art.tree
-            .filter(isOutline)
-            .map((node, i) => <Node key={`${name}-s${i}`} node={node} ctx={{ ...ctx, paint: STICKER }} />)
-        : null}
-      {art.tree.map((node, i) => (
-        <Node key={`${name}-${i}`} node={node} ctx={ctx} />
-      ))}
-    </Svg>
+  const { playing, skip } = usePlaying(art, reduce, paused);
+  const ctx = useMemo<Ctx | null>(() => {
+    if (!art) return null;
+    const [left = 0, top = 0, w = 280, h = 400] = art.viewBox.split(' ').map(Number);
+    const scale = width / w;
+    return { art, scale, left, top, width, height: h * scale, playing, swap: swapFor(look) };
+  }, [art, width, look, playing]);
+  // Built once per drawing: a parent that redraws (Home, each second of a rest) costs nothing.
+  const drawing = useMemo(
+    () =>
+      ctx && art ? (
+        <View style={[drawingStyles.frame, { width: ctx.width, height: ctx.height }]} pointerEvents="none">
+          {sticker ? <Parts parts={art.parts} ctx={{ ...ctx, paint: STICKER }} /> : null}
+          <Parts parts={art.parts} ctx={ctx} />
+        </View>
+      ) : null,
+    [ctx, art, sticker],
   );
-  if (skippable && once) {
+  if (!art) return null;
+  if (skippable && art.once) {
     return (
       <Pressable
         accessibilityRole="image"
         accessibilityLabel={label}
         accessibilityHint="Tap to skip the animation"
-        onPress={() => {
-          // Past every layer's end: each holds its last frame. (.set(): the React Compiler's
-          // way to write a shared value outside a worklet.)
-          skipped.set(1e6);
-          clock.set(1e6);
-        }}
+        onPress={skip}
       >
         {drawing}
       </Pressable>
@@ -247,7 +246,7 @@ export function BuddyFigure({
       {drawing}
     </View>
   );
-}
+});
 
 // --- celebrations (ADR 0039) --------------------------------------------------------------
 

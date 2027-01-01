@@ -10,6 +10,7 @@ Mr. Locked-In and Ms. Locked-In, drawn in code. The same files make the model sh
 | `chibi_poses.py` | Jointed side poses: push-up, plank, squat, the nap |
 | `chibi_anim.py` | The seven animated states as layers + keyframes (`STATES`) |
 | `export_app.py` | Turns the Home loops and the celebrations into data for the app |
+| `parts.py` | Cuts a drawing wherever something moves, so a phone paints each part once (ADR 0064) |
 | `export_site.py` | The waitlist page's two buddies (`backend/.../web/static/buddy-*.svg`, ADR 0040) |
 
 Plain Python 3.12+, no packages. To change the art:
