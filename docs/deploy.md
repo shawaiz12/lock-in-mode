@@ -330,17 +330,17 @@ happens with `test`, whose ads say "Test Ad".
      this app. Without them people there get no ads.
    - **Blocking controls:** block weight loss, cosmetic procedures and body modification, dating,
      references to sex, significant skin exposure and gambling; ad content rating PG.
-3. **`mobile/app.json`:** replace Google's sample `androidAppId` (3940256099942544 is Google's own
-   number) with our app id, the one with `~`. Commit, then a new EAS build.
+3. **`mobile/app.json`:** `androidAppId` is our app id, the one with `~` (done 2027-01-01). Changing
+   it needs a new EAS build.
 4. **Vercel**, the ad units, the ones with `/` (public, not secrets):
 
-   | Name | Ad unit |
-   |---|---|
-   | `ADMOB_FULL_SCREEN_UNIT` | Interstitial |
-   | `ADMOB_CARD_UNIT` | Native advanced |
-   | `ADMOB_VIDEO_UNIT` | Rewarded |
+   | Name | Ad unit | Value |
+   |---|---|---|
+   | `ADMOB_FULL_SCREEN_UNIT` | Interstitial `after-workout` | `ca-app-pub-2013715398105489/7641460793` |
+   | `ADMOB_CARD_UNIT` | Native advanced `card` | `ca-app-pub-2013715398105489/3424470456` |
+   | `ADMOB_VIDEO_UNIT` | Rewarded `change-video` | `ca-app-pub-2013715398105489/4047286988` |
 
-   https://lockinmode.org/app-ads.txt then names our account.
+   They do nothing while `ADS_MODE=test`. https://lockinmode.org/app-ads.txt then names our account.
 5. **Play Console → App content:** "contains ads" yes, advertising ID yes (advertising), and the
    data safety form as in the answer sheet.
 6. **Once the app is public:** link it to its store page in AdMob and wait for the review (a few
