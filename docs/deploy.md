@@ -239,6 +239,13 @@ is there, add a second Android client with the SHA-1 from Play Console → App s
 
 A new build is needed only when a native package changes. Everything else reloads as before.
 
+**Before every store upload:** `npx eas-cli@latest build --platform android --profile preview`,
+install it on a real phone and open it. Development builds and the web app can't show a crash
+that only a release build has (ADR 0063).
+
+**If an installed app closes at once,** the phone knows why. Turn on USB debugging, connect it,
+and with Google's `platform-tools`: `adb logcat -c`, open the app, `adb logcat -d -b crash`.
+
 ## 10. What Google Play asks for (ADR 0052)
 - **Store graphics:** `art/store/` (icon, feature graphic, 8 phone screenshots in order; its README
   has the alt texts, `make_store.py` rebuilds them). The app's own icons: `python3 art/brand/export_icons.py`.
