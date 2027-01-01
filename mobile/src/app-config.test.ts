@@ -31,7 +31,8 @@ it('the ad library has an app id (without one the app crashes at start) and meas
     (p): p is [string, Record<string, unknown>] => p[0] === 'react-native-google-mobile-ads',
   )?.[1];
   // The app id has a ~; an ad unit, with a /, belongs in Vercel (docs/deploy.md §12).
-  expect(ads?.androidAppId).toMatch(/^ca-app-pub-\d{16}~\d{10}$/);
+  // Ours, not Google's sample one: with that, our real ads would never load.
+  expect(ads?.androidAppId).toBe('ca-app-pub-2013715398105489~3250935434');
   expect(ads?.delayAppMeasurementInit).toBe(true);
 });
 
