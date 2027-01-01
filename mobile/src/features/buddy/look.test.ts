@@ -18,7 +18,7 @@ import {
   TEES,
   USUAL,
 } from './look';
-import type { ArtNode } from './types';
+import { eachNode } from '@/test/art';
 import { wardrobe } from '@/test/fixtures';
 
 const LOGO = '#FFF1D6'; // the tee's logo and trim (chibi.py COL["trim"])
@@ -73,16 +73,15 @@ test('every band stands apart from the skin in greyscale, and no two colours rep
 test('every layer drawn in the band or tee colours is the buddy or an effect, never both', () => {
   const swapped = new Set<string>([ART_BAND.main, ART_BAND.shade, ART_TEE.main, ART_TEE.shade]);
   const found = new Set<string>();
-  const walk = (node: ArtNode, layer: string | null) => {
-    const props = node[1];
-    const here = typeof props.layer === 'string' ? props.layer : layer;
-    for (const key of ['fill', 'stroke']) {
-      const colour = props[key];
-      if (typeof colour === 'string' && swapped.has(colour.toUpperCase()) && here) found.add(here);
-    }
-    node[2]?.forEach((child) => walk(child, here));
-  };
-  for (const load of Object.values(ART)) load().tree.forEach((node) => walk(node, null));
+  for (const load of Object.values(ART)) {
+    eachNode(load().parts, ([, props], layers) => {
+      const here = layers.at(-1);
+      for (const key of ['fill', 'stroke']) {
+        const colour = props[key];
+        if (typeof colour === 'string' && swapped.has(colour.toUpperCase()) && here) found.add(here);
+      }
+    });
+  }
   expect(found.size).toBeGreaterThan(10);
   const unsorted = [...found].filter((l) => EFFECT_LAYER.test(l) === BODY_LAYER.test(l));
   expect(unsorted).toEqual([]);
