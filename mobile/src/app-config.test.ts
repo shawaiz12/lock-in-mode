@@ -36,6 +36,26 @@ it('the ad library has an app id (without one the app crashes at start) and meas
   expect(ads?.delayAppMeasurementInit).toBe(true);
 });
 
+it('an installed app isn’t shrunk: that took out code the ad library starts with, and the app closed at once (ADR 0063)', () => {
+  expect(app.expo.plugins).toContain('./plugins/no-shrinking');
+  type Line = { type: string; key?: string; value: string };
+  type Config = { mods: { android: { gradleProperties: (config: object) => Promise<{ modResults: Line[] }> } } };
+  const plugin = jest.requireActual<(config: object) => Config>('../plugins/no-shrinking');
+  const key = 'android.enableMinifyInReleaseBuilds';
+  // What Expo's template says today, and the line that has to win.
+  const template: Line[] = [
+    { type: 'property', key, value: 'true' },
+    { type: 'property', key: 'hermesEnabled', value: 'true' },
+  ];
+  const made = plugin({ name: 'x', slug: 'x' });
+  return made.mods.android
+    .gradleProperties({ ...made, modRequest: {}, modResults: template })
+    .then(({ modResults }) => {
+      expect(modResults.filter((line) => line.key === key).map((line) => line.value)).toEqual(['false']);
+      expect(modResults).toContainEqual(template[1]);
+    });
+});
+
 it('Android doesn’t copy the training data to Google Drive: the privacy policy names every copy', () => {
   expect(app.expo.android.allowBackup).toBe(false);
 });

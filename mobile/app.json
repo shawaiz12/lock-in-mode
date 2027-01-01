@@ -29,6 +29,7 @@
     "plugins": [
       "expo-router",
       "./plugins/single-top",
+      "./plugins/no-shrinking",
       "expo-secure-store",
       "expo-sqlite",
       [
